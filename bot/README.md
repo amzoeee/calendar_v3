@@ -10,12 +10,12 @@ the web UI. Nothing it does writes to your calendar directly.
 | --- | --- |
 | `/link` | Gives you a one-time code to connect this Discord account to a calendar account. |
 | `/whoami` | Says which calendar account this Discord account is linked to. |
-| `/fetch [date] [merge] [military]` | Reads back through the channel until it hits a `---` marker, takes your lines that start with a valid time, and stages them. |
+| `/fetch [date] [merge] [military] [lookback]` | Reads back through the channel until it hits a `---` marker, takes your lines that start with a valid time, and stages them. |
 | `/marker on:true\|false` | Choose whether a `---` gets posted in the channel after you approve a staged log. |
-| `/delete-marker` | Deletes the newest `---` in the channel, for when one went up by mistake, so the next `/fetch` reads past it again. |
+| `/delete-marker [lookback]` | Deletes the newest `---` in the channel, for when one went up by mistake, so the next `/fetch` reads past it again. |
 | `/log name` | Posts `<current time> name` in the channel as a log line, e.g. `2:30pm study`. |
-| `/manual-fetch [date] [merge]` | Same scan as `/fetch`, but prints the lines back to you instead of staging anything. For copy-pasting somewhere else. |
-| `/debug-fetch [date] [merge] [military] [user]` | Server admins only. Same scan as `/fetch`, but takes lines from `user` (or from everyone if left empty), stages them into **your** calendar, and lists every event it made with its calculated time. Never posts a `---`. |
+| `/manual-fetch [date] [merge] [lookback]` | Same scan as `/fetch`, but prints the lines back to you instead of staging anything. For copy-pasting somewhere else. |
+| `/debug-fetch [date] [merge] [military] [user] [lookback]` | Server admins only. Same scan as `/fetch`, but takes lines from `user` (or from everyone if left empty), stages them into **your** calendar, and lists every event it made with its calculated time. Never posts a `---`. |
 | `/clear` | Throws away every event you have staged but not approved yet, same as discarding in the web UI. The reply to a `/fetch` also has a button that does this. |
 
 All replies are ephemeral — only you see them — except `/log`'s line, which is
@@ -43,8 +43,9 @@ messages. A line you typed yourself you delete as usual.
 ## How `/fetch` decides what to take
 
 It pages back through channel history 100 messages at a time, expanding the
-search until it finds a `---` marker or reaches `FETCH_MAX_MESSAGES` — and it
-says so when it stops at that limit, since there may be more log above. From
+search until it finds a `---` marker or reaches `FETCH_MAX_MESSAGES` (or the
+command's `lookback` option, up to 50000) — and it says so when it stops at
+that limit, since there may be more log above. From
 everything newer than that marker it keeps only **your own** messages' lines
 that start with a valid shorthand time (`9`, `930`, `0930`, `1430`, optionally
 followed by `am`/`pm`), in chronological order. Any line opening with three or more dashes

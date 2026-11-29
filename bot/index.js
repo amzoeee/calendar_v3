@@ -45,6 +45,17 @@ const mergeOption = (option) =>
 const militaryOption = (option) =>
   option.setName('military').setDescription('read times with a leading 0 (like 0145) as 24h. defaults to true.');
 
+const MAX_LOOKBACK = 50000;
+
+const lookbackOption = (option) =>
+  option
+    .setName('lookback')
+    .setDescription(`how many messages to look back through. defaults to ${config.maxMessages}.`)
+    .setMinValue(1)
+    .setMaxValue(MAX_LOOKBACK);
+
+const lookbackOf = (interaction) => interaction.options.getInteger('lookback') ?? config.maxMessages;
+
 const commands = [
   new SlashCommandBuilder()
     .setName('link')
@@ -60,7 +71,8 @@ const commands = [
     ),
   new SlashCommandBuilder()
     .setName('delete-marker')
-    .setDescription("delete the newest --- in this channel, so the next /fetch reads past it"),
+    .setDescription("delete the newest --- in this channel, so the next /fetch reads past it")
+    .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('log')
     .setDescription('post a log line for something you just finished, stamped with the current time')
@@ -75,7 +87,8 @@ const commands = [
         .setName('date')
         .setDescription('day to date the output with (YYYY-MM-DD). defaults to the day you posted it.'),
     )
-    .addBooleanOption(mergeOption),
+    .addBooleanOption(mergeOption)
+    .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('fetch')
     .setDescription('grab your log lines since the last --- marker and stage them in your calendar')
@@ -85,7 +98,8 @@ const commands = [
         .setDescription('day the log belongs to (YYYY-MM-DD). defaults to the day you posted it.'),
     )
     .addBooleanOption(mergeOption)
-    .addBooleanOption(militaryOption),
+    .addBooleanOption(militaryOption)
+    .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('debug-fetch')
     .setDescription("stage anyone's log lines into your calendar and list every event it made")
@@ -99,7 +113,8 @@ const commands = [
     .addBooleanOption(militaryOption)
     .addUserOption((option) =>
       option.setName('user').setDescription("whose lines to read. defaults to everyone's."),
-    ),
+    )
+    .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('clear')
     .setDescription('throw away the events you have staged but not approved yet'),
@@ -127,8 +142,8 @@ const STOP_SCAN_PREFIX = 'stop-scan:';
 const activeScans = new Map();
 
 // Called after each page; fires only on whole thousands short of the cap.
-async function reportProgress(control, scanned) {
-  if (control && scanned % PROGRESS_EVERY === 0 && scanned < config.maxMessages) await control.progress(scanned);
+async function reportProgress(control, scanned, maxMessages) {
+  if (control && scanned % PROGRESS_EVERY === 0 && scanned < maxMessages) await control.progress(scanned);
 }
 
 /** Progress notes on the deferred reply, with a button to stop the scan early. */
@@ -172,22 +187,22 @@ async function handleStopScanButton(interaction) {
  * channel. Only the first is worth warning about. `stopped` means someone
  * pressed stop, which keeps what was read so far.
  */
-async function scrapeLogLines(channel, userId, control) {
+async function scrapeLogLines(channel, userId, control, maxMessages = config.maxMessages) {
   try {
-    return await scanLogLines(channel, userId, control);
+    return await scanLogLines(channel, userId, control, maxMessages);
   } finally {
     await control?.finish();
   }
 }
 
-async function scanLogLines(channel, userId, control) {
+async function scanLogLines(channel, userId, control, maxMessages) {
   const collected = [];
   let before;
   let reachedChannelStart = false;
   let stopped = false;
 
-  while (collected.length < config.maxMessages) {
-    const limit = Math.min(100, config.maxMessages - collected.length);
+  while (collected.length < maxMessages) {
+    const limit = Math.min(100, maxMessages - collected.length);
     const page = await channel.messages.fetch({ limit, ...(before ? { before } : {}) });
     if (page.size === 0) {
       reachedChannelStart = true;
@@ -217,7 +232,7 @@ async function scanLogLines(channel, userId, control) {
       stopped = true;
       break;
     }
-    await reportProgress(control, collected.length);
+    await reportProgress(control, collected.length, maxMessages);
   }
 
   return {
@@ -292,19 +307,19 @@ async function handleMarker(interaction) {
 }
 
 // Same lookback as /fetch, so it finds the marker /fetch would stop at.
-async function findLatestMarker(channel, control) {
+async function findLatestMarker(channel, control, maxMessages = config.maxMessages) {
   try {
-    return await scanForMarker(channel, control);
+    return await scanForMarker(channel, control, maxMessages);
   } finally {
     await control?.finish();
   }
 }
 
-async function scanForMarker(channel, control) {
+async function scanForMarker(channel, control, maxMessages) {
   let before;
   let scanned = 0;
-  while (scanned < config.maxMessages) {
-    const limit = Math.min(100, config.maxMessages - scanned);
+  while (scanned < maxMessages) {
+    const limit = Math.min(100, maxMessages - scanned);
     const page = await channel.messages.fetch({ limit, ...(before ? { before } : {}) });
     for (const message of page.values()) {
       if (message.content.split(/\r?\n/).some(isMarker)) return { message, scanned };
@@ -313,13 +328,17 @@ async function scanForMarker(channel, control) {
     }
     if (page.size < limit) break;
     if (control?.stopped()) return { message: null, scanned, stopped: true };
-    await reportProgress(control, scanned);
+    await reportProgress(control, scanned, maxMessages);
   }
   return { message: null, scanned, stopped: false };
 }
 
 async function handleDeleteMarker(interaction) {
-  const { message, scanned, stopped } = await findLatestMarker(interaction.channel, scanControl(interaction));
+  const { message, scanned, stopped } = await findLatestMarker(
+    interaction.channel,
+    scanControl(interaction),
+    lookbackOf(interaction),
+  );
   if (!message) {
     await interaction.editReply(
       stopped
@@ -355,6 +374,7 @@ async function handleFetch(interaction) {
     interaction.channel,
     interaction.user.id,
     scanControl(interaction),
+    lookbackOf(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
 
@@ -443,6 +463,7 @@ async function handleDebugFetch(interaction) {
     interaction.channel,
     target ? target.id : null,
     scanControl(interaction),
+    lookbackOf(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
   const warning = capWarning(markerFound, hitCap, messagesScanned, stopped);
@@ -627,6 +648,7 @@ async function handleManualFetch(interaction) {
     interaction.channel,
     interaction.user.id,
     scanControl(interaction),
+    lookbackOf(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
 
