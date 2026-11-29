@@ -66,7 +66,8 @@ for good. Approval happens in a browser, so the bot asks the app every
 
 Normally the first line after a marker covers everything since the previous
 event, so after a day you didn't log, that line would stretch over the whole
-gap. A marker with a time, like `---10am` or `--- 1030`, says where tracking
+gap. If nothing is on the calendar yet that day, it starts when the `---` was
+posted instead of at midnight. A marker with a time, like `---10am` or `--- 1030`, says where tracking
 starts again instead. Post it, then log as usual: `11am sleep` becomes sleep
 from 10 to 11, and nothing is staged for the time before 10am.
 
