@@ -121,15 +121,45 @@ const client = new Client({
 
 const PROGRESS_EVERY = 1000;
 
+const STOP_SCAN_PREFIX = 'stop-scan:';
+
+// Scans in flight, by the id of the command that started them.
+const activeScans = new Map();
+
 // Called after each page; fires only on whole thousands short of the cap.
-async function reportProgress(onProgress, scanned) {
-  if (onProgress && scanned % PROGRESS_EVERY === 0 && scanned < config.maxMessages) await onProgress(scanned);
+async function reportProgress(control, scanned) {
+  if (control && scanned % PROGRESS_EVERY === 0 && scanned < config.maxMessages) await control.progress(scanned);
 }
 
-/** Edits the deferred reply so a long scan shows it's still going. */
-function scanProgress(interaction) {
-  return (scanned) =>
-    interaction.editReply(`looking back ${scanned.toLocaleString('en-US')} messages...`).catch(() => {});
+/** Progress notes on the deferred reply, with a button to stop the scan early. */
+function scanControl(interaction) {
+  const scan = { stopped: false };
+  activeScans.set(interaction.id, scan);
+  let shown = false;
+  const stopRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(STOP_SCAN_PREFIX + interaction.id).setLabel('stop').setStyle(ButtonStyle.Danger),
+  );
+
+  return {
+    stopped: () => scan.stopped,
+    async progress(scanned) {
+      shown = true;
+      await interaction
+        .editReply({ content: `looking back ${scanned.toLocaleString('en-US')} messages...`, components: [stopRow] })
+        .catch(() => {});
+    },
+    // Final replies that are bare strings would otherwise keep the button.
+    async finish() {
+      activeScans.delete(interaction.id);
+      if (shown) await interaction.editReply({ components: [] }).catch(() => {});
+    },
+  };
+}
+
+async function handleStopScanButton(interaction) {
+  const scan = activeScans.get(interaction.customId.slice(STOP_SCAN_PREFIX.length));
+  if (scan) scan.stopped = true;
+  await interaction.update({ content: 'stopping...', components: [] }).catch(() => {});
 }
 
 /**
@@ -139,12 +169,22 @@ function scanProgress(interaction) {
  *
  * `hitCap` distinguishes the two ways this ends without a marker: the search
  * ran out of budget (there may well be more log above) or it ran out of
- * channel. Only the first is worth warning about.
+ * channel. Only the first is worth warning about. `stopped` means someone
+ * pressed stop, which keeps what was read so far.
  */
-async function scrapeLogLines(channel, userId, onProgress) {
+async function scrapeLogLines(channel, userId, control) {
+  try {
+    return await scanLogLines(channel, userId, control);
+  } finally {
+    await control?.finish();
+  }
+}
+
+async function scanLogLines(channel, userId, control) {
   const collected = [];
   let before;
   let reachedChannelStart = false;
+  let stopped = false;
 
   while (collected.length < config.maxMessages) {
     const limit = Math.min(100, config.maxMessages - collected.length);
@@ -168,18 +208,23 @@ async function scrapeLogLines(channel, userId, onProgress) {
     }
 
     const result = collectLogLines(collected, userId);
-    if (result.markerFound) return { ...result, messagesScanned: collected.length, hitCap: false };
+    if (result.markerFound) return { ...result, messagesScanned: collected.length, hitCap: false, stopped: false };
     if (page.size < limit) {
       reachedChannelStart = true;
       break;
     }
-    await reportProgress(onProgress, collected.length);
+    if (control?.stopped()) {
+      stopped = true;
+      break;
+    }
+    await reportProgress(control, collected.length);
   }
 
   return {
     ...collectLogLines(collected, userId),
     messagesScanned: collected.length,
-    hitCap: !reachedChannelStart,
+    hitCap: !reachedChannelStart && !stopped,
+    stopped,
   };
 }
 
@@ -247,7 +292,15 @@ async function handleMarker(interaction) {
 }
 
 // Same lookback as /fetch, so it finds the marker /fetch would stop at.
-async function findLatestMarker(channel, onProgress) {
+async function findLatestMarker(channel, control) {
+  try {
+    return await scanForMarker(channel, control);
+  } finally {
+    await control?.finish();
+  }
+}
+
+async function scanForMarker(channel, control) {
   let before;
   let scanned = 0;
   while (scanned < config.maxMessages) {
@@ -259,15 +312,20 @@ async function findLatestMarker(channel, onProgress) {
       scanned += 1;
     }
     if (page.size < limit) break;
-    await reportProgress(onProgress, scanned);
+    if (control?.stopped()) return { message: null, scanned, stopped: true };
+    await reportProgress(control, scanned);
   }
-  return { message: null, scanned };
+  return { message: null, scanned, stopped: false };
 }
 
 async function handleDeleteMarker(interaction) {
-  const { message, scanned } = await findLatestMarker(interaction.channel, scanProgress(interaction));
+  const { message, scanned, stopped } = await findLatestMarker(interaction.channel, scanControl(interaction));
   if (!message) {
-    await interaction.editReply(`couldn't find a \`---\` in the last ${scanned} messages.`);
+    await interaction.editReply(
+      stopped
+        ? `cancelled manually after ${scanned} messages without finding a \`---\`.`
+        : `couldn't find a \`---\` in the last ${scanned} messages.`,
+    );
     return;
   }
 
@@ -293,10 +351,10 @@ async function handleFetch(interaction) {
     return;
   }
 
-  const { lines: scraped, markerFound, marker, startAt, messagesScanned, hitCap } = await scrapeLogLines(
+  const { lines: scraped, markerFound, marker, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
     interaction.channel,
     interaction.user.id,
-    scanProgress(interaction),
+    scanControl(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
 
@@ -305,7 +363,7 @@ async function handleFetch(interaction) {
       (markerFound
         ? 'nothing new since the last `---`.'
         : `couldn't find any log lines in the last ${messagesScanned} messages.`) +
-        capWarning(markerFound, hitCap, messagesScanned),
+        capWarning(markerFound, hitCap, messagesScanned, stopped),
     );
     return;
   }
@@ -339,7 +397,7 @@ async function handleFetch(interaction) {
         (config.postMarker ? ". \nthere will be a `---` posted here once you do :)" : '') +
         '\n\n' +
         '```\n' + `${preview}${elided}` + '\n```' +
-        capWarning(markerFound, hitCap, messagesScanned),
+        capWarning(markerFound, hitCap, messagesScanned, stopped),
     components: [clearButtonRow()],
   });
 }
@@ -381,13 +439,13 @@ function eventLine(event, timeZone) {
 // behind, and listing every event it made so the scheduling can be checked.
 async function handleDebugFetch(interaction) {
   const target = interaction.options.getUser('user');
-  const { lines: scraped, markerFound, marker, startAt, messagesScanned, hitCap } = await scrapeLogLines(
+  const { lines: scraped, markerFound, marker, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
     interaction.channel,
     target ? target.id : null,
-    scanProgress(interaction),
+    scanControl(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
-  const warning = capWarning(markerFound, hitCap, messagesScanned);
+  const warning = capWarning(markerFound, hitCap, messagesScanned, stopped);
   const source = target ? `<@${target.id}>'s lines` : "everyone's lines";
 
   if (lines.length === 0) {
@@ -565,14 +623,14 @@ function shiftDateStr(dateStr, days) {
 }
 
 async function handleManualFetch(interaction) {
-  const { lines: scraped, markerFound, marker, messagesScanned, hitCap, startAt } = await scrapeLogLines(
+  const { lines: scraped, markerFound, marker, messagesScanned, hitCap, startAt, stopped } = await scrapeLogLines(
     interaction.channel,
     interaction.user.id,
-    scanProgress(interaction),
+    scanControl(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
 
-  const warning = capWarning(markerFound, hitCap, messagesScanned);
+  const warning = capWarning(markerFound, hitCap, messagesScanned, stopped);
 
   if (lines.length === 0) {
     await interaction.editReply(
@@ -647,6 +705,10 @@ async function handleClearButton(interaction) {
 }
 
 client.on('interactionCreate', async (interaction) => {
+  if (interaction.isButton() && interaction.customId.startsWith(STOP_SCAN_PREFIX)) {
+    await handleStopScanButton(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.customId === CLEAR_BUTTON_ID) {
     api.reportUsage(interaction.user.id, 'clear-button');
     await handleClearButton(interaction);
