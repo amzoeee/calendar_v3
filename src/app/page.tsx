@@ -1,4 +1,4 @@
-import { getSession } from '../lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '../lib/auth';
 import { redirect } from 'next/navigation';
 import { todayForViewer } from '../lib/server-timezone';
 
@@ -8,6 +8,6 @@ export default async function IndexPage() {
   if (session) {
     redirect(`/calendar/${today}`);
   } else {
-    redirect('/login');
+    redirect(SIGNED_OUT_PATH);
   }
 }

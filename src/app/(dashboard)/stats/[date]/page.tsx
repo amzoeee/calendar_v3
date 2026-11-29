@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { db } from '@/db';
 import {
   events as eventsTable,
@@ -43,7 +43,7 @@ export default async function StatsPage({ params, searchParams }: PageProps) {
 
   const session = await getSession();
   if (!session) {
-    redirect('/login');
+    redirect(SIGNED_OUT_PATH);
   }
 
   const viewerTimeZone = await getViewerTimeZone();

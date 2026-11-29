@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { getBuildInfo } from '@/lib/version';
 import SettingsClient from './SettingsClient';
@@ -11,7 +11,7 @@ import { getTags } from '@/features/tags/server/queries';
 export default async function SettingsPage() {
   const session = await getSession();
   if (!session) {
-    redirect('/login');
+    redirect(SIGNED_OUT_PATH);
   }
 
   // Fetch all tags for user

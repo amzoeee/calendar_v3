@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import crypto from 'crypto';
 
 const SECRET_KEY = process.env.SECRET_KEY || 'default-dev-secret-key-at-least-32-chars-long';
-const COOKIE_NAME = 'calendar_session';
+export const SESSION_COOKIE = 'calendar_session';
+export const SIGNED_OUT_PATH = '/api/auth/signed-out';
 
 // Helper to sign a session string
 function signSession(data: string): string {
@@ -48,7 +49,7 @@ export async function createSession(userId: number, username: string): Promise<v
   const cookieValue = encodeSession(userId, username, expires);
 
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, cookieValue, {
+  cookieStore.set(SESSION_COOKIE, cookieValue, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -84,13 +85,13 @@ export function decodeSession(value: string, now = Date.now()): SessionData | nu
 
 export async function getSession(): Promise<SessionData | null> {
   const cookieStore = await cookies();
-  const cookie = cookieStore.get(COOKIE_NAME);
+  const cookie = cookieStore.get(SESSION_COOKIE);
   return cookie ? decodeSession(cookie.value) : null;
 }
 
 export async function destroySession(): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  cookieStore.delete(SESSION_COOKIE);
 }
 
 export async function requireAuth(): Promise<SessionData> {

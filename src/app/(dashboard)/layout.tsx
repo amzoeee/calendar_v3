@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { isAdmin } from '@/lib/admin';
 import { db } from '@/db';
 import { events, tasks } from '@/db/schema';
@@ -38,7 +38,7 @@ interface DashboardLayoutProps {
 export default async function DashboardLayout({ children }: DashboardLayoutProps) {
   const session = await getSession();
   if (!session) {
-    redirect('/login');
+    redirect(SIGNED_OUT_PATH);
   }
 
   // Get pending count
