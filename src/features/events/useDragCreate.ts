@@ -17,7 +17,7 @@ interface Gesture {
 /**
  * Click or drag on an empty day column to sweep out a new event's range.
  * `bind(date)` goes on an element whose top is that day's midnight; `onCreate`
- * gets the range on release. Touch only taps: a touch drag is left to scroll.
+ * gets the range on release. Touch is left alone, to scroll.
  * While `suspended` (an editor is open), a press only closes that editor.
  * The bound element should be `select-none` so a sweep doesn't select text.
  */
@@ -40,14 +40,14 @@ export function useDragCreate({
 
   const bind = (date: string) => ({
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if (e.button !== 0 || suspended) return;
+      if (e.button !== 0 || suspended || e.pointerType === 'touch') return;
       if ((e.target as Element).closest('.event-card-clickable')) return;
       gesture.current = { date, pointerId: e.pointerId, anchor: anchorMinute(minuteAt(e)), startY: e.clientY, dragging: false };
-      if (e.pointerType !== 'touch') e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.setPointerCapture(e.pointerId);
     },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       const g = gesture.current;
-      if (!g || g.pointerId !== e.pointerId || e.pointerType === 'touch') return;
+      if (!g || g.pointerId !== e.pointerId) return;
       if (!g.dragging && Math.abs(e.clientY - g.startY) < DRAG_THRESHOLD_PX) return;
       g.dragging = true;
       const r = dragRange(g.anchor, minuteAt(e));
@@ -58,7 +58,6 @@ export function useDragCreate({
       if (!g || g.pointerId !== e.pointerId) return;
       gesture.current = null;
       setPreview(null);
-      if (e.pointerType === 'touch' && Math.abs(e.clientY - g.startY) >= DRAG_THRESHOLD_PX) return;
       onCreate(g.date, g.dragging ? dragRange(g.anchor, minuteAt(e)) : clickRange(minuteAt(e)), e);
     },
     onPointerCancel: () => {
