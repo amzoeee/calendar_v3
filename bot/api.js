@@ -1,14 +1,24 @@
 const config = require('./config');
 
+// Well inside the 15 minutes Discord gives to answer a deferred command.
+const TIMEOUT_MS = 15_000;
+
 async function call(path, { method = 'GET', body } = {}) {
-  const response = await fetch(`${config.apiUrl}${path}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${config.botSecret}`,
-      ...(body ? { 'content-type': 'application/json' } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+  let response;
+  try {
+    response = await fetch(`${config.apiUrl}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${config.botSecret}`,
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    // Down, restarting, or hung: callers show this as "could not reach".
+    return { ok: false, status: 0, error: error.name === 'TimeoutError' ? 'timed out' : 'unreachable' };
+  }
 
   let payload = {};
   try {
