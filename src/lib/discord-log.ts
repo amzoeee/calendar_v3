@@ -368,7 +368,10 @@ export async function parseLogText(
   leadingZeroIs24h: boolean = true,
   // When the separator was posted, so a timed one (`---10am`) means the
   // latest 10am up to then. Without it, the time is read on the log's date.
-  markerAt?: number | null
+  markerAt?: number | null,
+  // The bot stopped at a `---`, so markerAt is when it was posted rather than
+  // when the oldest line was.
+  markerFound: boolean = false,
 ): Promise<{
   events: Array<{ start: string; end: string; title: string; tag: string }>;
   dateUsed: string;
@@ -469,8 +472,15 @@ export async function parseLogText(
     warnings.push('Auto-enabled continue mode: existing events found on this day.');
   }
 
-  let currentTime = markerStart ?? (await getLastEventEndTime(userId, resolvedDate, continueFlag, browserTimeZone));
-  if (!continueFlag && !markerStart) {
+  // On an empty day, a plain marker's post time is where the log starts.
+  const plainMarkerStart =
+    !markerStart && !continueFlag && markerFound && markerAt != null && dayStrOfInstant(markerAt, browserTimeZone) === resolvedDate
+      ? new Date(markerAt)
+      : null;
+
+  let currentTime =
+    markerStart ?? plainMarkerStart ?? (await getLastEventEndTime(userId, resolvedDate, continueFlag, browserTimeZone));
+  if (!continueFlag && !markerStart && !plainMarkerStart) {
     const targetMidnight = new Date(instantForWallClock(`${resolvedDate}T00:00`, browserTimeZone));
     if (currentTime.getTime() < targetMidnight.getTime()) {
       currentTime = targetMidnight;
@@ -527,7 +537,9 @@ export async function parseLogText(
           ? ', the end of your latest event that day.'
           : markerStart
             ? ', the time on your --- marker.'
-            : '.'),
+            : plainMarkerStart
+              ? ', when your --- marker was posted.'
+              : '.'),
     );
   }
 
@@ -565,6 +577,7 @@ export async function stageLogForUser(
   fallbackDate?: string | null,
   leadingZeroIs24h: boolean = true,
   markerAt?: number | null,
+  markerFound: boolean = false,
 ): Promise<StageLogResult> {
   try {
     const hasPendingResult = await db
@@ -587,6 +600,7 @@ export async function stageLogForUser(
       fallbackDate,
       leadingZeroIs24h,
       markerAt,
+      markerFound,
     );
 
     const valuesToInsert = parsedEvents.map((e) => ({

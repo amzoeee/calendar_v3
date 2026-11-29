@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
     fallbackAt?: unknown;
     military?: unknown;
     skipMarker?: unknown;
+    markerFound?: unknown;
   };
   try {
     body = await request.json();
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
     fallbackDate,
     military,
     Number.isNaN(fallbackAt) ? null : fallbackAt,
+    body.markerFound === true,
   );
   if (result.error) {
     return NextResponse.json({ error: result.code || result.error }, { status: result.code ? 409 : 422 });

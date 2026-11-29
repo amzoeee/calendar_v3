@@ -303,6 +303,7 @@ async function handleFetch(interaction) {
     // An instant. Which day it falls on is the app's call, using the timezone
     // recorded on the link — the bot serves several people and has no one zone.
     fallbackAt: startAt ? startAt.toISOString() : null,
+    markerFound,
   });
 
   if (!result.ok) {
@@ -388,6 +389,7 @@ async function handleDebugFetch(interaction) {
     dateOverride: interaction.options.getString('date') || null,
     military: interaction.options.getBoolean('military') ?? true,
     fallbackAt: startAt ? startAt.toISOString() : null,
+    markerFound,
     skipMarker: true,
   });
 
