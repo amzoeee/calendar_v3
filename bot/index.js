@@ -745,16 +745,23 @@ client.on('interactionCreate', async (interaction) => {
   const handler = handlers[interaction.commandName];
   if (!handler) return;
 
+  // Discord allows 3 seconds to acknowledge, so this goes first. Replies are
+  // ephemeral by default: a link code is a secret, and someone else's staged
+  // day is nobody's business in a shared channel.
+  const isPublic = publicCommands.has(interaction.commandName);
+  try {
+    await interaction.deferReply(isPublic ? {} : { flags: MessageFlags.Ephemeral });
+  } catch (error) {
+    // Too late to say anything: Discord already shows "did not respond".
+    console.error(`/${interaction.commandName} could not be acknowledged:`, error.message);
+    return;
+  }
+
   api.reportUsage(
     interaction.user.id,
     interaction.commandName,
     interaction.options.data.map((option) => option.name),
   );
-
-  // Replies are ephemeral by default: a link code is a secret, and someone
-  // else's staged day is nobody's business in a shared channel.
-  const isPublic = publicCommands.has(interaction.commandName);
-  await interaction.deferReply(isPublic ? {} : { flags: MessageFlags.Ephemeral });
 
   try {
     await handler(interaction);
