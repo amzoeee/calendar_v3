@@ -15,11 +15,18 @@ function stageText(marker, lines) {
 }
 
 /**
- * Warns when a scan stopped because it ran out of lookback rather than because
- * it found a boundary — what it took may be only part of the log.
+ * Warns when a scan stopped because it ran out of lookback or was cancelled
+ * rather than because it found a boundary — what it took may be only part of the log.
  */
-function capWarning(markerFound, hitCap, messagesScanned) {
-  if (markerFound || !hitCap) return '';
+function capWarning(markerFound, hitCap, messagesScanned, stopped = false) {
+  if (markerFound) return '';
+  if (stopped) {
+    return (
+      `\n\n:octagonal_sign: cancelled manually after ${messagesScanned} messages without finding a ` +
+      '`---` marker, so this may be only part of the log.'
+    );
+  }
+  if (!hitCap) return '';
   return (
     `\n\n:warning: stopped at the ${messagesScanned}-message lookback limit without finding a ` +
     '`---` marker. post a marker where the log starts!'
