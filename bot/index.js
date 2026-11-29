@@ -813,4 +813,9 @@ client.once('clientReady', async (readyClient) => {
   }
 });
 
+// Node 20 exits on an unhandled rejection, which would take the bot offline
+// over one failed reply.
+process.on('unhandledRejection', (error) => console.error('Unhandled rejection:', error));
+client.on('error', (error) => console.error('Discord client error:', error));
+
 client.login(config.token);
