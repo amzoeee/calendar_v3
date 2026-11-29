@@ -1,19 +1,34 @@
 import Link from 'next/link';
-import { count, gte, isNotNull, max, sql } from 'drizzle-orm';
-import { BarChart3, Users } from 'lucide-react';
+import { count, desc, gte, isNotNull, max, sql } from 'drizzle-orm';
+import { BarChart3, TriangleAlert, Users } from 'lucide-react';
 import { db } from '@/db';
-import { events, usageEvents, users } from '@/db/schema';
+import { errorLogs, events, usageEvents, users } from '@/db/schema';
 import { requireAdmin } from '@/lib/admin';
+import { getViewerTimeZone } from '@/lib/server-timezone';
 import { USAGE_CATALOG } from '@/lib/usage-catalog';
 import ResetPasswordButton from './ResetPasswordButton';
 
 const PERIODS = [7, 30, 90];
+const ERROR_LIMIT = 100;
 
 // Stored as UTC 'YYYY-MM-DD HH:MM:SS' by SQLite's CURRENT_TIMESTAMP.
 function ago(timestamp: string | null): string {
   if (!timestamp) return '—';
   const days = Math.floor((Date.now() - Date.parse(`${timestamp.replace(' ', 'T')}Z`)) / 86_400_000);
   return days <= 0 ? 'today' : `${days}d ago`;
+}
+
+function wallClock(timestamp: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(`${timestamp.replace(' ', 'T')}Z`));
 }
 
 export default async function AdminPage({
@@ -25,6 +40,8 @@ export default async function AdminPage({
   const requested = Number((await searchParams).days);
   const days = PERIODS.includes(requested) ? requested : 30;
   const since = sql`datetime('now', ${`-${days} days`})`;
+
+  const timeZone = await getViewerTimeZone();
 
   const allUsers = await db
     .select({ id: users.id, username: users.username, createdAt: users.createdAt })
@@ -62,6 +79,14 @@ export default async function AdminPage({
     ).map((r) => [r.userId, r.n]),
   );
 
+  const errors = await db
+    .select()
+    .from(errorLogs)
+    .where(gte(errorLogs.createdAt, since))
+    .orderBy(desc(errorLogs.id))
+    .limit(ERROR_LIMIT);
+  const usernames = new Map(allUsers.map((u) => [u.id, u.username]));
+
   type Stat = { total: number; byUser: Map<number | null, number>; last: string | null; mobile: number; withDevice: number };
   const stats = new Map<string, Stat>();
   for (const r of rows) {
@@ -92,6 +117,53 @@ export default async function AdminPage({
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
       <div className="p-4 lg:p-8 space-y-6 lg:space-y-8 max-w-6xl mx-auto">
+        <section className="bg-card rounded-xl border border-border p-4 lg:p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <TriangleAlert className="h-5 w-5 text-destructive" />
+            <h2 className="text-xl font-bold tracking-tight flex-1">Errors</h2>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {errors.length === ERROR_LIMIT ? `latest ${ERROR_LIMIT}` : errors.length}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Server errors from the app and the Discord bot over the last {days} days, newest first, in {timeZone}. Kept for 90 days.
+          </p>
+          {errors.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No errors.</p>
+          ) : (
+            <ul className="divide-y divide-border/50 max-h-[60vh] overflow-y-auto overscroll-contain">
+              {errors.map((e) => (
+                <li key={e.id}>
+                  <details className="group py-2">
+                    <summary className="cursor-pointer list-none space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                        <span className="tabular-nums whitespace-nowrap">{wallClock(e.createdAt, timeZone)}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded font-semibold uppercase tracking-wider text-[10px] ${
+                            e.source === 'bot' ? 'bg-primary/20 text-primary' : 'bg-secondary text-foreground'
+                          }`}
+                        >
+                          {e.source}
+                        </span>
+                        {e.location && <span className="font-mono break-all">{e.location}</span>}
+                        {e.userId !== null && <span>· {usernames.get(e.userId) ?? `user ${e.userId}`}</span>}
+                      </div>
+                      <div className="text-sm break-words">{e.message}</div>
+                    </summary>
+                    {e.stack ? (
+                      <pre className="mt-2 p-3 rounded-lg bg-secondary text-[11px] leading-relaxed overflow-x-auto whitespace-pre">
+                        {e.stack}
+                      </pre>
+                    ) : (
+                      <p className="mt-2 text-xs text-muted-foreground">No stack trace.</p>
+                    )}
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <section className="bg-card rounded-xl border border-border p-4 lg:p-6 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <BarChart3 className="h-5 w-5 text-primary" />

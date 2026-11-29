@@ -127,6 +127,12 @@ const clearButtonRow = () =>
     new ButtonBuilder().setCustomId(CLEAR_BUTTON_ID).setLabel('clear staged events').setStyle(ButtonStyle.Secondary),
   );
 
+// To the console, and to the admin page's error log.
+function logError(location, error, discordUserId = null) {
+  console.error(`${location} failed:`, error);
+  api.reportError(location, error, discordUserId);
+}
+
 const client = new Client({
   // MessageContent is privileged: enable it on the bot's page in the Discord
   // developer portal, or /fetch reads every message as empty.
@@ -365,7 +371,11 @@ async function handleDeleteMarker(interaction) {
 
 async function handleFetch(interaction) {
   const status = await api.getLinkStatus(interaction.user.id);
-  if (status.ok && !status.linked) {
+  if (!status.ok) {
+    await interaction.editReply(`could not reach the calendar :( (error: ${status.error || status.status}).`);
+    return;
+  }
+  if (!status.linked) {
     await interaction.editReply('not linked yet, run `/link` first.');
     return;
   }
@@ -615,7 +625,7 @@ async function handleDeleteLogButton(interaction) {
       components: [],
     });
   } catch (error) {
-    console.error('delete-log button failed:', error);
+    logError('delete-log button', error, interaction.user.id);
     await interaction
       .followUp({ content: 'something broke :( check the bot logs.', flags: MessageFlags.Ephemeral })
       .catch(() => {});
@@ -719,7 +729,7 @@ async function handleClearButton(interaction) {
     await interaction.editReply({ components: [] });
     await interaction.followUp({ content: message, flags: MessageFlags.Ephemeral });
   } catch (error) {
-    console.error('clear button failed:', error);
+    logError('clear button', error, interaction.user.id);
     await interaction
       .followUp({ content: 'something broke :( check the bot logs.', flags: MessageFlags.Ephemeral })
       .catch(() => {});
@@ -745,21 +755,28 @@ client.on('interactionCreate', async (interaction) => {
   const handler = handlers[interaction.commandName];
   if (!handler) return;
 
+  // Discord allows 3 seconds to acknowledge, so this goes first. Replies are
+  // ephemeral by default: a link code is a secret, and someone else's staged
+  // day is nobody's business in a shared channel.
+  const isPublic = publicCommands.has(interaction.commandName);
+  try {
+    await interaction.deferReply(isPublic ? {} : { flags: MessageFlags.Ephemeral });
+  } catch (error) {
+    // Too late to say anything: Discord already shows "did not respond".
+    logError(`/${interaction.commandName} (acknowledge)`, error, interaction.user.id);
+    return;
+  }
+
   api.reportUsage(
     interaction.user.id,
     interaction.commandName,
     interaction.options.data.map((option) => option.name),
   );
 
-  // Replies are ephemeral by default: a link code is a secret, and someone
-  // else's staged day is nobody's business in a shared channel.
-  const isPublic = publicCommands.has(interaction.commandName);
-  await interaction.deferReply(isPublic ? {} : { flags: MessageFlags.Ephemeral });
-
   try {
     await handler(interaction);
   } catch (error) {
-    console.error(`/${interaction.commandName} failed:`, error);
+    logError(`/${interaction.commandName}`, error, interaction.user.id);
     const message = 'something broke :( check the bot logs.';
     await (isPublic ? replyPrivately(interaction, message) : interaction.editReply(message)).catch(() => {});
   }
@@ -801,9 +818,14 @@ client.once('clientReady', async (readyClient) => {
 
   if (config.postMarker) {
     setInterval(() => {
-      postApprovedMarkers().catch((error) => console.error('Marker poll failed:', error));
+      postApprovedMarkers().catch((error) => logError('marker poll', error));
     }, config.markerPollSeconds * 1000);
   }
 });
+
+// Node 20 exits on an unhandled rejection, which would take the bot offline
+// over one failed reply.
+process.on('unhandledRejection', (error) => logError('unhandled rejection', error));
+client.on('error', (error) => logError('discord client', error));
 
 client.login(config.token);

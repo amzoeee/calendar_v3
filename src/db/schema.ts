@@ -201,6 +201,21 @@ export const usageEvents = sqliteTable('usage_events', {
   createdAtIdx: index('usage_events_created_at_idx').on(t.createdAt),
 }));
 
+// Server-side errors from the app and the Discord bot, for the admin page.
+// `userId` is whoever triggered it, when known.
+export const errorLogs = sqliteTable('error_logs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  source: text('source', { enum: ['app', 'bot'] }).notNull(),
+  // Route path or bot command, e.g. "/api/discord/stage" or "/fetch".
+  location: text('location'),
+  message: text('message').notNull(),
+  stack: text('stack'),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (t) => ({
+  createdAtIdx: index('error_logs_created_at_idx').on(t.createdAt),
+}));
+
 // ==========================================
 // MCP
 // ==========================================

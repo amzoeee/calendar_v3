@@ -1,14 +1,24 @@
 const config = require('./config');
 
+// Well inside the 15 minutes Discord gives to answer a deferred command.
+const TIMEOUT_MS = 15_000;
+
 async function call(path, { method = 'GET', body } = {}) {
-  const response = await fetch(`${config.apiUrl}${path}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${config.botSecret}`,
-      ...(body ? { 'content-type': 'application/json' } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+  let response;
+  try {
+    response = await fetch(`${config.apiUrl}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${config.botSecret}`,
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    // Down, restarting, or hung: callers show this as "could not reach".
+    return { ok: false, status: 0, error: error.name === 'TimeoutError' ? 'timed out' : 'unreachable' };
+  }
 
   let payload = {};
   try {
@@ -43,12 +53,32 @@ const acknowledgeMarkers = (ids) => call('/api/discord/markers', { method: 'POST
 const reportUsage = (discordUserId, command, options = []) =>
   call('/api/discord/usage', { method: 'POST', body: { discordUserId, command, options } }).catch(() => {});
 
+// The same failure again within this window isn't re-sent, so a fault in the
+// marker poll doesn't log every 15 seconds.
+const REPEAT_WINDOW_MS = 10 * 60_000;
+const lastReported = new Map();
+
+// Fire-and-forget, like reportUsage.
+function reportError(location, error, discordUserId = null) {
+  const message = (error instanceof Error ? error.message : String(error)) || 'unknown error';
+  const key = `${location}\n${message}`;
+  const now = Date.now();
+  if (now - (lastReported.get(key) ?? 0) < REPEAT_WINDOW_MS) return;
+  lastReported.set(key, now);
+
+  call('/api/discord/errors', {
+    method: 'POST',
+    body: { location, message, stack: error instanceof Error ? error.stack : null, discordUserId },
+  }).catch(() => {});
+}
+
 module.exports = {
   acknowledgeMarkers,
   clearStaged,
   createLinkCode,
   getLinkStatus,
   listApprovedMarkers,
+  reportError,
   reportUsage,
   setMarkerPreference,
   stageLog,
