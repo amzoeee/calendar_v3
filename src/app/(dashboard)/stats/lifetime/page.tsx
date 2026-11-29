@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { db } from '@/db';
 import { events as eventsTable, tags as tagsTable } from '@/db/schema';
 import { and, asc, eq, lte } from 'drizzle-orm';
@@ -21,7 +21,7 @@ interface PageProps {
 export default async function LifetimePage({ searchParams }: PageProps) {
   const session = await getSession();
   if (!session) {
-    redirect('/login');
+    redirect(SIGNED_OUT_PATH);
   }
 
   const now = new Date();

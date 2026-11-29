@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ensureDefaultBoard } from '@/features/tasks/server/queries';
@@ -14,7 +14,7 @@ import { VISIBLE_BOARDS_COOKIE, isVirtualList } from '@/lib/tasks';
 // stale cookie degrades to the first list instead of erroring.
 export default async function TasksIndexPage() {
   const session = await getSession();
-  if (!session) redirect('/login');
+  if (!session) redirect(SIGNED_OUT_PATH);
 
   const boardId = await ensureDefaultBoard(session.userId);
 

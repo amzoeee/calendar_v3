@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import DailyCalendarClient from './DailyCalendarClient';
 import { todayForViewer } from '@/lib/server-timezone';
@@ -20,7 +20,7 @@ export default async function DailyPage({ params }: PageProps) {
 
   const session = await getSession();
   if (!session) {
-    redirect('/login');
+    redirect(SIGNED_OUT_PATH);
   }
 
   // Validate date format YYYY-MM-DD

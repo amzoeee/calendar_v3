@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth';
+import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import TasksClient from './TasksClient';
@@ -27,7 +27,7 @@ interface PageProps {
 
 export default async function TasksBoardPage({ params }: PageProps) {
   const session = await getSession();
-  if (!session) redirect('/login');
+  if (!session) redirect(SIGNED_OUT_PATH);
 
   const { boardId: boardIdParam } = await params;
 
