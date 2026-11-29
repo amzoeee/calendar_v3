@@ -119,6 +119,19 @@ const client = new Client({
 });
 
 
+const PROGRESS_EVERY = 1000;
+
+// Called after each page; fires only on whole thousands short of the cap.
+async function reportProgress(onProgress, scanned) {
+  if (onProgress && scanned % PROGRESS_EVERY === 0 && scanned < config.maxMessages) await onProgress(scanned);
+}
+
+/** Edits the deferred reply so a long scan shows it's still going. */
+function scanProgress(interaction) {
+  return (scanned) =>
+    interaction.editReply(`looking back ${scanned.toLocaleString('en-US')} messages...`).catch(() => {});
+}
+
 /**
  * Pulls channel history newest-first, a page at a time, stopping as soon as
  * the scraper has seen a marker — the "dynamic lookback" the feature needs, so
@@ -128,7 +141,7 @@ const client = new Client({
  * ran out of budget (there may well be more log above) or it ran out of
  * channel. Only the first is worth warning about.
  */
-async function scrapeLogLines(channel, userId) {
+async function scrapeLogLines(channel, userId, onProgress) {
   const collected = [];
   let before;
   let reachedChannelStart = false;
@@ -160,6 +173,7 @@ async function scrapeLogLines(channel, userId) {
       reachedChannelStart = true;
       break;
     }
+    await reportProgress(onProgress, collected.length);
   }
 
   return {
@@ -233,7 +247,7 @@ async function handleMarker(interaction) {
 }
 
 // Same lookback as /fetch, so it finds the marker /fetch would stop at.
-async function findLatestMarker(channel) {
+async function findLatestMarker(channel, onProgress) {
   let before;
   let scanned = 0;
   while (scanned < config.maxMessages) {
@@ -245,12 +259,13 @@ async function findLatestMarker(channel) {
       scanned += 1;
     }
     if (page.size < limit) break;
+    await reportProgress(onProgress, scanned);
   }
   return { message: null, scanned };
 }
 
 async function handleDeleteMarker(interaction) {
-  const { message, scanned } = await findLatestMarker(interaction.channel);
+  const { message, scanned } = await findLatestMarker(interaction.channel, scanProgress(interaction));
   if (!message) {
     await interaction.editReply(`couldn't find a \`---\` in the last ${scanned} messages.`);
     return;
@@ -281,6 +296,7 @@ async function handleFetch(interaction) {
   const { lines: scraped, markerFound, marker, startAt, messagesScanned, hitCap } = await scrapeLogLines(
     interaction.channel,
     interaction.user.id,
+    scanProgress(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
 
@@ -368,6 +384,7 @@ async function handleDebugFetch(interaction) {
   const { lines: scraped, markerFound, marker, startAt, messagesScanned, hitCap } = await scrapeLogLines(
     interaction.channel,
     target ? target.id : null,
+    scanProgress(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
   const warning = capWarning(markerFound, hitCap, messagesScanned);
@@ -551,6 +568,7 @@ async function handleManualFetch(interaction) {
   const { lines: scraped, markerFound, marker, messagesScanned, hitCap, startAt } = await scrapeLogLines(
     interaction.channel,
     interaction.user.id,
+    scanProgress(interaction),
   );
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
 
