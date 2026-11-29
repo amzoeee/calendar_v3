@@ -163,9 +163,12 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     zoomLevel,
   });
 
-  const dragCreate = useDragCreate({
+  // Destructured: `attachTouch` goes in a ref prop, which would otherwise mark the whole object a ref.
+  const { bind: bindDragCreate, preview: dragPreview, attachTouch } = useDragCreate({
     zoomLevel,
     suspended: editor.isOpen,
+    touchHold: true,
+    scroller: () => timelineContainerRef.current,
     onCreate: (day, range, e) => {
       saveScroll();
       placement.anchorBeside(range.startMin, e.currentTarget.getBoundingClientRect(), e.clientX);
@@ -173,7 +176,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     },
   });
   const draftRange =
-    dragCreate.preview ?? (editor.isNew ? fieldsToRange(date, editor.fields) : null);
+    dragPreview ?? (editor.isNew ? fieldsToRange(date, editor.fields) : null);
 
   const handleOpenEditOverlay = (ev: PositionedEvent, e: React.MouseEvent) => {
     saveScroll();
@@ -342,8 +345,9 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
       saveScroll();
       navigateTo(prevDayStr);
     },
+    // Off mid-sweep too, so dragging a held touch sideways can't change the day.
     enabled:
-      !editor.isOpen && !showMobileAddSheet,
+      !editor.isOpen && !showMobileAddSheet && !dragPreview,
   });
 
   return (
@@ -481,7 +485,11 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
             </div>
 
             {/* Grid lines; click or drag here to create an event */}
-            <div className="absolute left-16 right-0 top-0 h-full select-none" {...dragCreate.bind(date)}>
+            <div
+              ref={attachTouch}
+              className="absolute left-16 right-0 top-0 h-full select-none [-webkit-touch-callout:none]"
+              {...bindDragCreate(date)}
+            >
               {Array.from({ length: 24 }).map((_, hour) => (
                 <React.Fragment key={hour}>
                   {/* Hour line */}
@@ -522,8 +530,8 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
               {draftRange && (
                 <DraftBlock
                   range={draftRange}
-                  title={dragCreate.preview ? undefined : editor.fields.title}
-                  color={dragCreate.preview ? undefined : tags.find((t) => t.name === editor.fields.tag)?.color}
+                  title={dragPreview ? undefined : editor.fields.title}
+                  color={dragPreview ? undefined : tags.find((t) => t.name === editor.fields.tag)?.color}
                   zoomLevel={zoomLevel}
                 />
               )}
