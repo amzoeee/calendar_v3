@@ -45,9 +45,7 @@ export interface SessionData {
 
 export async function createSession(userId: number, username: string): Promise<void> {
   const expires = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
-  const sessionString = `${userId}:${username}:${expires}`;
-  const signature = signSession(sessionString);
-  const cookieValue = `${sessionString}.${signature}`;
+  const cookieValue = encodeSession(userId, username, expires);
 
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, cookieValue, {
@@ -59,32 +57,35 @@ export async function createSession(userId: number, username: string): Promise<v
   });
 }
 
+// Usernames may contain '.' and ':' (e.g. emails), so split on the outermost separators.
+export function encodeSession(userId: number, username: string, expires: number): string {
+  const sessionString = `${userId}:${username}:${expires}`;
+  return `${sessionString}.${signSession(sessionString)}`;
+}
+
+export function decodeSession(value: string, now = Date.now()): SessionData | null {
+  const dot = value.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const sessionString = value.slice(0, dot);
+  const signature = value.slice(dot + 1);
+  if (signature !== signSession(sessionString)) return null;
+
+  const firstColon = sessionString.indexOf(':');
+  const lastColon = sessionString.lastIndexOf(':');
+  if (firstColon <= 0 || lastColon === firstColon) return null;
+
+  const userId = parseInt(sessionString.slice(0, firstColon), 10);
+  const username = sessionString.slice(firstColon + 1, lastColon);
+  const expires = parseInt(sessionString.slice(lastColon + 1), 10);
+  if (isNaN(userId) || isNaN(expires) || expires < now) return null;
+
+  return { userId, username };
+}
+
 export async function getSession(): Promise<SessionData | null> {
   const cookieStore = await cookies();
   const cookie = cookieStore.get(COOKIE_NAME);
-  if (!cookie) return null;
-
-  try {
-    const [sessionString, signature] = cookie.value.split('.');
-    if (!sessionString || !signature) return null;
-
-    const expectedSignature = signSession(sessionString);
-    if (signature !== expectedSignature) return null;
-
-    const [userIdStr, username, expiresStr] = sessionString.split(':');
-    const expires = parseInt(expiresStr, 10);
-
-    if (isNaN(expires) || expires < Date.now()) {
-      return null;
-    }
-
-    return {
-      userId: parseInt(userIdStr, 10),
-      username,
-    };
-  } catch {
-    return null;
-  }
+  return cookie ? decodeSession(cookie.value) : null;
 }
 
 export async function destroySession(): Promise<void> {
