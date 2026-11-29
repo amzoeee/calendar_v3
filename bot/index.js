@@ -365,7 +365,11 @@ async function handleDeleteMarker(interaction) {
 
 async function handleFetch(interaction) {
   const status = await api.getLinkStatus(interaction.user.id);
-  if (status.ok && !status.linked) {
+  if (!status.ok) {
+    await interaction.editReply(`could not reach the calendar :( (error: ${status.error || status.status}).`);
+    return;
+  }
+  if (!status.linked) {
     await interaction.editReply('not linked yet, run `/link` first.');
     return;
   }
