@@ -269,6 +269,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   const dragCreate = useDragCreate({
     zoomLevel,
     suspended: editor.isOpen,
+    scroller: () => timelineContainerRef.current,
     onCreate: (day, range, e) => {
       saveScroll();
       placement.anchorBeside(range.startMin, e.currentTarget.getBoundingClientRect(), e.clientX);

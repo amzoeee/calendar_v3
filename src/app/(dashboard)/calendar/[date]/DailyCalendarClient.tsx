@@ -166,6 +166,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
   const dragCreate = useDragCreate({
     zoomLevel,
     suspended: editor.isOpen,
+    scroller: () => timelineContainerRef.current,
     onCreate: (day, range, e) => {
       saveScroll();
       placement.anchorBeside(range.startMin, e.currentTarget.getBoundingClientRect(), e.clientX);
