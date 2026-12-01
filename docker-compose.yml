@@ -43,9 +43,11 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    # Unprivileged host ports: Docker Desktop can drop to a loopback-only
+    # listener for ports < 1024. Router forwards public 80/443 here.
     ports:
-      - "80:80"
-      - "443:443"
+      - "8080:80"
+      - "8443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
