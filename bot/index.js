@@ -59,10 +59,10 @@ const lookbackOf = (interaction) => interaction.options.getInteger('lookback') ?
 const commands = [
   new SlashCommandBuilder()
     .setName('link')
-    .setDescription('get a code to connect this discord account to your calendar'),
+    .setDescription('get a code to connect this discord account to your trackurtime account'),
   new SlashCommandBuilder()
     .setName('whoami')
-    .setDescription('show which calendar account this is linked to'),
+    .setDescription('show which trackurtime account this is linked to'),
   new SlashCommandBuilder()
     .setName('marker')
     .setDescription('choose whether a --- gets posted here after you approve a staged log')
@@ -91,7 +91,7 @@ const commands = [
     .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('fetch')
-    .setDescription('grab your log lines since the last --- marker and stage them in your calendar')
+    .setDescription('grab your log lines since the last --- marker and stage them in trackurtime')
     .addStringOption((option) =>
       option
         .setName('date')
@@ -102,7 +102,7 @@ const commands = [
     .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('debug-fetch')
-    .setDescription("stage anyone's log lines into your calendar and list every event it made")
+    .setDescription("stage anyone's log lines into your trackurtime and list every event it made")
     // Admins only, and only in servers: a permission default means nothing in DMs.
     .setDefaultMemberPermissions(0)
     .setContexts(InteractionContextType.Guild)
@@ -253,7 +253,7 @@ async function scanLogLines(channel, userId, control, maxMessages) {
 async function handleLink(interaction) {
   const result = await api.createLinkCode(interaction.user.id, interaction.user.tag);
   if (!result.ok) {
-    await interaction.editReply(`could not reach the calendar :( (error: ${result.error || result.status}).`);
+    await interaction.editReply(`could not reach trackurtime :( (error: ${result.error || result.status}).`);
     return;
   }
 
@@ -270,12 +270,12 @@ async function handleLink(interaction) {
 async function handleWhoami(interaction) {
   const result = await api.getLinkStatus(interaction.user.id);
   if (!result.ok) {
-    await interaction.editReply(`Could not reach the calendar :( (error: ${result.error || result.status}).`);
+    await interaction.editReply(`could not reach trackurtime :( (error: ${result.error || result.status}).`);
     return;
   }
 
   if (!result.linked) {
-    await interaction.editReply('not linked yet, run `/link` to hook this up to your calendar.');
+    await interaction.editReply('not linked yet, run `/link` to hook this up to trackurtime.');
     return;
   }
 
@@ -283,7 +283,7 @@ async function handleWhoami(interaction) {
   // logs in the calendar's own zone until the link is remade.
   const zone = result.timeZone
     ? `times are read in **${result.timeZone}**.`
-    : 'no timezone on this link, so times fall back to the calendar\'s own. run `/link` again to set it.';
+    : 'no timezone on this link, so times fall back to your trackurtime timezone. run `/link` again to set it.';
 
   const marker = result.postMarker
     ? '\na `---` gets posted after you approve.'
@@ -300,7 +300,7 @@ async function handleMarker(interaction) {
     await interaction.editReply(
       result.error === 'not_linked'
         ? 'not linked yet, run `/link` first.'
-        : `could not reach the calendar :( (error: ${result.error || result.status}).`,
+        : `could not reach trackurtime :( (error: ${result.error || result.status}).`,
     );
     return;
   }
@@ -372,7 +372,7 @@ async function handleDeleteMarker(interaction) {
 async function handleFetch(interaction) {
   const status = await api.getLinkStatus(interaction.user.id);
   if (!status.ok) {
-    await interaction.editReply(`could not reach the calendar :( (error: ${status.error || status.status}).`);
+    await interaction.editReply(`could not reach trackurtime :( (error: ${status.error || status.status}).`);
     return;
   }
   if (!status.linked) {
@@ -531,7 +531,7 @@ async function clearStaged(discordUserId) {
   if (!result.ok) {
     return result.error === 'not_linked'
       ? 'not linked yet, run `/link` first.'
-      : `could not reach the calendar :( (error: ${result.error || result.status}).`;
+      : `could not reach trackurtime :( (error: ${result.error || result.status}).`;
   }
   return result.count === 0
     ? 'nothing staged, nothing to clear.'
@@ -553,7 +553,7 @@ async function handleLog(interaction) {
   const name = interaction.options.getString('name').trim();
   const status = await api.getLinkStatus(interaction.user.id);
   if (!status.ok) {
-    await replyPrivately(interaction, `could not reach the calendar :( (error: ${status.error || status.status}).`);
+    await replyPrivately(interaction, `could not reach trackurtime :( (error: ${status.error || status.status}).`);
     return;
   }
   if (!status.linked) {

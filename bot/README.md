@@ -1,15 +1,15 @@
 # trackurtime Discord bot
 
 A "go fetch" bot: it reads your shorthand log lines out of a Discord channel
-and stages them in the calendar as pending events, which you then approve in
-the web UI. Nothing it does writes to your calendar directly.
+and stages them in trackurtime as pending events, which you then approve in
+the web UI. Nothing it does writes to your events directly.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `/link` | Gives you a one-time code to connect this Discord account to a calendar account. |
-| `/whoami` | Says which calendar account this Discord account is linked to. |
+| `/link` | Gives you a one-time code to connect this Discord account to a trackurtime account. |
+| `/whoami` | Says which trackurtime account this Discord account is linked to. |
 | `/fetch [date] [merge] [military] [lookback]` | Reads back through the channel until it hits a `---` marker, takes your lines that start with a valid time, and stages them. |
 | `/marker on:true\|false` | Choose whether a `---` gets posted in the channel after you approve a staged log. |
 | `/delete-marker [lookback]` | Deletes the newest `---` in the channel, for when one went up by mistake, so the next `/fetch` reads past it again. |
