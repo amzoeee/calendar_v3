@@ -92,7 +92,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
           {/* Logo */}
           <div className="h-16 flex items-center px-6 border-b border-border gap-2">
             <CalendarDays className="h-6 w-6 text-foreground" />
-            <span className="font-extrabold text-lg tracking-wider text-foreground">
+            <span className="font-extrabold text-base tracking-wider text-foreground">
               TRACKURTIME
             </span>
           </div>
