@@ -124,7 +124,7 @@ export async function GET(request: NextRequest) {
     const filtered = filterEventsByDate(rawEvents, startDate, endDate);
     const icsContent = generateIcs(filtered as IcsExportEvent[], tagFilterName, startDate || undefined, endDate || undefined);
 
-    const safeFilename = `calendar-${tagFilterName.replace(/\s+/g, '_')}.ics`;
+    const safeFilename = `trackurtime-${tagFilterName.replace(/\s+/g, '_')}.ics`;
     return new NextResponse(icsContent, {
       headers: {
         'Content-Type': 'text/calendar; charset=utf-8',
@@ -144,7 +144,7 @@ export async function GET(request: NextRequest) {
     if (filtered.length > 0) {
       hasContent = true;
       const ics = generateIcs(filtered as IcsExportEvent[], tag.name, startDate || undefined, endDate || undefined);
-      const safeFilename = `calendar-${tag.name.replace(/\s+/g, '_')}.ics`;
+      const safeFilename = `trackurtime-${tag.name.replace(/\s+/g, '_')}.ics`;
       zip.file(safeFilename, ics);
     }
   }
@@ -157,7 +157,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(blob, {
     headers: {
       'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${selectedTags.length === userTags.length ? 'calendar-all-tags' : 'calendar-tags'}.zip"`,
+      'Content-Disposition': `attachment; filename="${selectedTags.length === userTags.length ? 'trackurtime-all-tags' : 'trackurtime-tags'}.zip"`,
     },
   });
 }
