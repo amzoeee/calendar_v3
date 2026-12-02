@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Calendar",
-  description: "Personal calendar with tag tracking, recurrence, stats, and Discord import",
+  title: "trackurtime",
+  description: "Personal time tracker with tags, recurrence, stats, and Discord import",
 };
 
 export default function RootLayout({

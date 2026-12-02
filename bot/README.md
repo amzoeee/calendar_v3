@@ -1,4 +1,4 @@
-# Calendar Discord bot
+# trackurtime Discord bot
 
 A "go fetch" bot: it reads your shorthand log lines out of a Discord channel
 and stages them in the calendar as pending events, which you then approve in

@@ -93,7 +93,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
           <div className="h-16 flex items-center px-6 border-b border-border gap-2">
             <CalendarDays className="h-6 w-6 text-foreground" />
             <span className="font-extrabold text-lg tracking-wider text-foreground">
-              CALENDAR
+              TRACKURTIME
             </span>
           </div>
 
@@ -142,7 +142,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
           <div className="md:hidden h-14 flex items-center justify-between px-4 border-b border-border shrink-0 glass-panel">
             <div className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5 text-foreground" />
-              <span className="font-extrabold text-sm tracking-wider text-foreground">CALENDAR</span>
+              <span className="font-extrabold text-sm tracking-wider text-foreground">TRACKURTIME</span>
             </div>
             <MobileProfileMenu username={session.username} isAdmin={isAdmin(session.username)} logoutAction={logoutAction} />
           </div>
