@@ -198,7 +198,7 @@ export function generateIcs(
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    `PRODID:-//Calendar App//${calendarName}//EN`,
+    `PRODID:-//trackurtime//${calendarName}//EN`,
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
   ];

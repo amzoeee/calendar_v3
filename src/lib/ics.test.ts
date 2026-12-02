@@ -17,7 +17,7 @@ describe('generateIcs', () => {
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
     expect(lines(ics)).toEqual(
       expect.arrayContaining([
-        'PRODID:-//Calendar App//Work//EN',
+        'PRODID:-//trackurtime//Work//EN',
         'UID:event-1@calendar-app',
         'DTSTART:20261015T160000Z',
         'DTEND:20261015T163000Z',
