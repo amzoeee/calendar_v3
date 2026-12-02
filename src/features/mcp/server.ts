@@ -26,7 +26,7 @@ const TIME_HELP = 'YYYY-MM-DDTHH:MM in your timezone, YYYY-MM-DD for midnight, o
 
 function instructions(caller: McpCaller) {
   return [
-    `Personal time-tracking calendar for ${caller.username}. Events record what they actually did, so totals are real time spent.`,
+    `trackurtime, ${caller.username}'s personal time tracker. Events record what they actually did, so totals are real time spent.`,
     `Times: inputs take ${TIME_HELP}. Outputs are ISO 8601 with the offset of the token's timezone (currently ${caller.timeZone}; set_timezone changes it). Every response includes "now".`,
     'Ranges are [start, end): an event counts when it starts inside them (get_events also includes ones overlapping the start).',
     'Writes apply immediately and the app has no undo for them. Write tools return the previous values or the deleted events, so you can put things back.',
@@ -78,7 +78,7 @@ async function targetRows(userId: number, ids: number[], scope: 'this' | 'series
 
 export function buildMcpServer(caller: McpCaller): McpServer {
   const server = new McpServer(
-    { name: 'calendar', version: '1.0.0' },
+    { name: 'trackurtime', version: '1.0.0' },
     { instructions: instructions(caller) },
   );
   const { userId } = caller;

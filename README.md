@@ -256,7 +256,7 @@ questions about where your time went.
 2. Add it to your client. For Claude Code, Settings shows the exact command:
 
    ```bash
-   claude mcp add --transport http calendar https://<your-host>/api/mcp --header "Authorization: Bearer <token>"
+   claude mcp add --transport http trackurtime https://<your-host>/api/mcp --header "Authorization: Bearer <token>"
    ```
 
 Each token reads and writes times in its own timezone, starting with the
