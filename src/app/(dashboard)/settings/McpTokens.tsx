@@ -57,7 +57,7 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
 
   const endpoint = `${origin}/api/mcp`;
   const addCommand = newToken
-    ? `claude mcp add --transport http calendar ${endpoint} --header "Authorization: Bearer ${newToken}"`
+    ? `claude mcp add --transport http trackurtime ${endpoint} --header "Authorization: Bearer ${newToken}"`
     : '';
 
   const handleCreate = async () => {

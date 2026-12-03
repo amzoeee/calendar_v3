@@ -1,6 +1,6 @@
-# Calendar
+# trackurtime
 
-A personal calendar web app you run on your own computer (or server). It gives you daily and weekly timeline views, a stats page, color-coded tags, recurring events, event search and ICS import/export.
+trackurtime is a personal time-tracking app you run on your own computer (or server). It gives you daily and weekly timeline views, a stats page, color-coded tags, recurring events, event search and ICS import/export.
 
 Built with Next.js, TypeScript, Tailwind CSS, SQLite, and Drizzle ORM.
 
@@ -256,7 +256,7 @@ questions about where your time went.
 2. Add it to your client. For Claude Code, Settings shows the exact command:
 
    ```bash
-   claude mcp add --transport http calendar https://<your-host>/api/mcp --header "Authorization: Bearer <token>"
+   claude mcp add --transport http trackurtime https://<your-host>/api/mcp --header "Authorization: Bearer <token>"
    ```
 
 Each token reads and writes times in its own timezone, starting with the
