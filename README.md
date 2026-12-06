@@ -266,16 +266,20 @@ ask Claude to use `set_timezone` while travelling.
 | Tool | What it does |
 |---|---|
 | `get_events` | Events in a time range |
+| `get_pending_events` | Imported events waiting for review |
 | `search_events` | Same substring search as the header search box, optionally within a range |
 | `get_time_stats` | Time spent on an activity or tag, matched the way the Lifetime view does, optionally per day/week/month |
 | `list_tags` | Tag names, colors and parents |
 | `create_event` | Adds one event |
-| `update_events` | Retitles, retags or re-describes many events (or a whole series) at once, or moves one |
-| `delete_events` | Deletes events or a whole series |
+| `update_events` | Retitles, retags or re-describes many events (or a whole series) at once, or moves one; pending events too |
+| `delete_events` | Deletes events or a whole series; pending events too |
 | `log_activities` | Adds events from a shorthand log, same format as the import and the Discord bot |
+| `approve_pending` | Approves every pending event, like Approve in the import review |
+| `discard_pending` | Deletes every pending event, like Discard in the import review |
 | `set_timezone` | Changes the token's timezone |
 
-Writes apply immediately, with no pending review and no undo in the app. Each
+Writes apply immediately, with no pending review and no undo in the app
+(`approve_pending` can't be undone over MCP). Each
 write tool returns the previous values or the deleted events so Claude can put
 them back.
 
@@ -302,7 +306,7 @@ sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
 | Event search | Search for events from the view header and jump straight to them |
 | Tags | Color-coded labels; drag to reorder; archive old ones |
 | Discord log import | Paste a Discord message export to bulk-create events |
-| MCP server | Let Claude read, search, log and edit events and report time spent, with per-token timezones |
+| MCP server | Let Claude read, search, log and edit events, review pending imports and report time spent, with per-token timezones |
 | Discord bot | `/fetch` in Discord pulls your log lines out of a channel and stages them for approval (see below) |
 | ICS import/export | Standard calendar format for sharing with other apps (Google Calendar, Apple Calendar, etc.) |
 | Mini month calendar | Jump to any day from a small month view, available on the main calendar and Settings page |
