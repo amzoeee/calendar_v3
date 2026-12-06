@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { events } from '@/db/schema';
 import { getEventsOverlapping, searchEvents } from '@/features/events/server/queries';
@@ -10,6 +10,7 @@ import { getTags } from '@/features/tags/server/queries';
 import { findMergeNeighbour, parseLogText } from '@/lib/discord-log';
 import { planPendingMerge } from '@/lib/merge-pending';
 import { isValidTimeZone, setMcpTokenTimeZone, type McpCaller } from '@/lib/mcp-tokens';
+import { approvePendingImport, discardPendingImport } from '@/lib/pending-import';
 import { dateStrInTimeZone } from '@/lib/timezone';
 import { track } from '@/lib/usage';
 import type { UsageName } from '@/lib/usage-catalog';
@@ -31,6 +32,7 @@ function instructions(caller: McpCaller) {
     'Ranges are [start, end): an event counts when it starts inside them (get_events also includes ones overlapping the start).',
     'Writes apply immediately and the app has no undo for them. Write tools return the previous values or the deleted events, so you can put things back.',
     'Tags are names from list_tags. Recurring events are stored as separate occurrences of a series; pass scope "series" to change every occurrence.',
+    'Pending events are imports from the log paste or Discord bot staged for review. Only get_pending_events lists them and nothing counts them until approve_pending.',
   ].join('\n');
 }
 
@@ -42,6 +44,7 @@ function eventOut(row: Pick<EventRow, 'id' | 'startDatetime' | 'endDatetime' | '
     title: row.title,
     tag: row.tag || null,
     ...(row.recurrenceId ? { series: true } : {}),
+    ...(row.isPending ? { pending: true } : {}),
     ...(withDescription && row.description ? { description: row.description } : {}),
   };
 }
@@ -56,12 +59,12 @@ async function resolveTag(userId: number, name: string | null | undefined): Prom
   return tag.name;
 }
 
-/** The caller's rows for `ids`, widened to whole series when `scope` is "series". */
+/** The caller's rows for `ids`, pending included, widened to whole series when `scope` is "series". */
 async function targetRows(userId: number, ids: number[], scope: 'this' | 'series') {
   const own = await db
     .select()
     .from(events)
-    .where(and(eq(events.userId, userId), eq(events.isPending, 0), inArray(events.id, ids)));
+    .where(and(eq(events.userId, userId), inArray(events.id, ids)));
   const found = new Set(own.map((r) => r.id));
   const notFound = ids.filter((id) => !found.has(id));
 
@@ -126,6 +129,27 @@ export function buildMcpServer(caller: McpCaller): McpServer {
         events: rows.slice(0, MAX_EVENTS).map((r) => eventOut(r, caller.timeZone, include_description)),
         ...(rows.length > MAX_EVENTS ? { truncated: `Only the first ${MAX_EVENTS} of ${rows.length}; narrow the range.` } : {}),
       };
+    }),
+  );
+
+  server.registerTool(
+    'get_pending_events',
+    {
+      description:
+        'Lists pending events, oldest first: imports staged for review that are not on the calendar or in any totals yet. ' +
+        'update_events and delete_events take their ids; approve_pending or discard_pending settles them all.',
+      inputSchema: {
+        include_description: z.boolean().optional().describe('Include each event\'s description.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    run('mcp.get_pending_events', async ({ include_description }: { include_description?: boolean }) => {
+      const rows = await db
+        .select()
+        .from(events)
+        .where(and(eq(events.userId, userId), eq(events.isPending, 1)))
+        .orderBy(asc(events.startDatetime));
+      return { events: rows.map((r) => eventOut(r, caller.timeZone, include_description)) };
     }),
   );
 
@@ -239,7 +263,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     'update_events',
     {
       description:
-        'Changes title, tag or description on one or more events at once, or the time of a single event. ' +
+        'Changes title, tag or description on one or more events at once, or the time of a single event. Pending events are left pending. ' +
         'Fields left out are kept; tag null clears it. Returns the previous values.',
       inputSchema: {
         ids: z.array(z.number().int()).min(1).max(500),
@@ -304,7 +328,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
   server.registerTool(
     'delete_events',
     {
-      description: 'Deletes events. Returns them in full, so they can be recreated if this was a mistake.',
+      description: 'Deletes events, pending ones included. Returns them in full, so they can be recreated if this was a mistake.',
       inputSchema: {
         ids: z.array(z.number().int()).min(1).max(500),
         scope: z.enum(['this', 'series']).optional().describe('"series" deletes every occurrence of a recurring event. Default "this".'),
@@ -395,6 +419,68 @@ export function buildMcpServer(caller: McpCaller): McpServer {
         ...(parsed.skipped.length ? { skipped_lines: parsed.skipped, skipped_reason: 'Existing events already cover these lines\' whole time.' } : {}),
         // The "Scheduling starts after" note is in the server's locale and zone; the events say it better.
         notes: parsed.warnings.filter((w) => !w.startsWith('Scheduling starts after')),
+      };
+    }),
+  );
+
+  server.registerTool(
+    'approve_pending',
+    {
+      description:
+        'Approves every pending event, the same as Approve in the app\'s import review: they join the calendar and totals, ' +
+        'back-to-back events with the same name merge, and a first event matching the one right before it extends that event. ' +
+        'Can\'t be undone here, so check get_pending_events first.',
+      inputSchema: {},
+    },
+    run('mcp.approve_pending', async () => {
+      const result = await approvePendingImport(userId);
+      if (result.ids.length === 0 && result.absorbed.length === 0) return { approved_count: 0 };
+      changed();
+
+      const approvedIds = new Set(result.ids);
+      const previousEnd = new Map(result.extended.map((e) => [e.id, e.endDatetime]));
+      const rows = await db
+        .select()
+        .from(events)
+        .where(and(eq(events.userId, userId), inArray(events.id, [...approvedIds, ...previousEnd.keys()])))
+        .orderBy(asc(events.startDatetime));
+      const neighbour = rows.find((r) => !approvedIds.has(r.id));
+      const approved = rows.filter((r) => approvedIds.has(r.id));
+
+      return {
+        approved_count: approved.length,
+        approved: approved.slice(0, MAX_LISTED).map((r) => eventOut(r, caller.timeZone)),
+        ...(result.absorbed.length ? { merged_count: result.absorbed.length } : {}),
+        ...(neighbour
+          ? {
+              extended: {
+                id: neighbour.id,
+                title: neighbour.title,
+                start: formatToolTime(neighbour.startDatetime, caller.timeZone),
+                previous_end: formatToolTime(previousEnd.get(neighbour.id)!, caller.timeZone),
+                end: formatToolTime(neighbour.endDatetime, caller.timeZone),
+              },
+            }
+          : {}),
+      };
+    }),
+  );
+
+  server.registerTool(
+    'discard_pending',
+    {
+      description:
+        'Deletes every pending event, the same as Discard in the app\'s import review. Returns them in full; ' +
+        'create_event can re-add them, though as approved events.',
+      inputSchema: {},
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    run('mcp.discard_pending', async () => {
+      const { rows } = await discardPendingImport(userId);
+      if (rows.length > 0) changed();
+      return {
+        discarded_count: rows.length,
+        discarded: rows.slice(0, MAX_LISTED).map((r) => eventOut(r, caller.timeZone, true)),
       };
     }),
   );

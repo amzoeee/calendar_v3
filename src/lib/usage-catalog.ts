@@ -84,6 +84,7 @@ export const USAGE_CATALOG = {
   'mcp.token_create': { group: 'MCP', label: 'Create token' },
   'mcp.token_revoke': { group: 'MCP', label: 'Revoke token' },
   'mcp.get_events': { group: 'MCP', label: 'get_events' },
+  'mcp.get_pending_events': { group: 'MCP', label: 'get_pending_events' },
   'mcp.search_events': { group: 'MCP', label: 'search_events' },
   'mcp.get_time_stats': { group: 'MCP', label: 'get_time_stats' },
   'mcp.list_tags': { group: 'MCP', label: 'list_tags' },
@@ -91,6 +92,8 @@ export const USAGE_CATALOG = {
   'mcp.update_events': { group: 'MCP', label: 'update_events' },
   'mcp.delete_events': { group: 'MCP', label: 'delete_events' },
   'mcp.log_activities': { group: 'MCP', label: 'log_activities' },
+  'mcp.approve_pending': { group: 'MCP', label: 'approve_pending' },
+  'mcp.discard_pending': { group: 'MCP', label: 'discard_pending' },
   'mcp.set_timezone': { group: 'MCP', label: 'set_timezone' },
 
   'undo.event': { group: 'Undo', label: 'Undo event delete' },
