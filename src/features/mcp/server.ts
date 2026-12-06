@@ -10,6 +10,7 @@ import { getTags } from '@/features/tags/server/queries';
 import { findMergeNeighbour, parseLogText } from '@/lib/discord-log';
 import { planPendingMerge } from '@/lib/merge-pending';
 import { isValidTimeZone, setMcpTokenTimeZone, type McpCaller } from '@/lib/mcp-tokens';
+import { approvePendingImport, discardPendingImport } from '@/lib/pending-import';
 import { dateStrInTimeZone } from '@/lib/timezone';
 import { track } from '@/lib/usage';
 import type { UsageName } from '@/lib/usage-catalog';
@@ -418,6 +419,68 @@ export function buildMcpServer(caller: McpCaller): McpServer {
         ...(parsed.skipped.length ? { skipped_lines: parsed.skipped, skipped_reason: 'Existing events already cover these lines\' whole time.' } : {}),
         // The "Scheduling starts after" note is in the server's locale and zone; the events say it better.
         notes: parsed.warnings.filter((w) => !w.startsWith('Scheduling starts after')),
+      };
+    }),
+  );
+
+  server.registerTool(
+    'approve_pending',
+    {
+      description:
+        'Approves every pending event, the same as Approve in the app\'s import review: they join the calendar and totals, ' +
+        'back-to-back events with the same name merge, and a first event matching the one right before it extends that event. ' +
+        'Can\'t be undone here, so check get_pending_events first.',
+      inputSchema: {},
+    },
+    run('mcp.approve_pending', async () => {
+      const result = await approvePendingImport(userId);
+      if (result.ids.length === 0 && result.absorbed.length === 0) return { approved_count: 0 };
+      changed();
+
+      const approvedIds = new Set(result.ids);
+      const previousEnd = new Map(result.extended.map((e) => [e.id, e.endDatetime]));
+      const rows = await db
+        .select()
+        .from(events)
+        .where(and(eq(events.userId, userId), inArray(events.id, [...approvedIds, ...previousEnd.keys()])))
+        .orderBy(asc(events.startDatetime));
+      const neighbour = rows.find((r) => !approvedIds.has(r.id));
+      const approved = rows.filter((r) => approvedIds.has(r.id));
+
+      return {
+        approved_count: approved.length,
+        approved: approved.slice(0, MAX_LISTED).map((r) => eventOut(r, caller.timeZone)),
+        ...(result.absorbed.length ? { merged_count: result.absorbed.length } : {}),
+        ...(neighbour
+          ? {
+              extended: {
+                id: neighbour.id,
+                title: neighbour.title,
+                start: formatToolTime(neighbour.startDatetime, caller.timeZone),
+                previous_end: formatToolTime(previousEnd.get(neighbour.id)!, caller.timeZone),
+                end: formatToolTime(neighbour.endDatetime, caller.timeZone),
+              },
+            }
+          : {}),
+      };
+    }),
+  );
+
+  server.registerTool(
+    'discard_pending',
+    {
+      description:
+        'Deletes every pending event, the same as Discard in the app\'s import review. Returns them in full; ' +
+        'create_event can re-add them, though as approved events.',
+      inputSchema: {},
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    run('mcp.discard_pending', async () => {
+      const { rows } = await discardPendingImport(userId);
+      if (rows.length > 0) changed();
+      return {
+        discarded_count: rows.length,
+        discarded: rows.slice(0, MAX_LISTED).map((r) => eventOut(r, caller.timeZone, true)),
       };
     }),
   );

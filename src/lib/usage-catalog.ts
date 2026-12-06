@@ -92,6 +92,8 @@ export const USAGE_CATALOG = {
   'mcp.update_events': { group: 'MCP', label: 'update_events' },
   'mcp.delete_events': { group: 'MCP', label: 'delete_events' },
   'mcp.log_activities': { group: 'MCP', label: 'log_activities' },
+  'mcp.approve_pending': { group: 'MCP', label: 'approve_pending' },
+  'mcp.discard_pending': { group: 'MCP', label: 'discard_pending' },
   'mcp.set_timezone': { group: 'MCP', label: 'set_timezone' },
 
   'undo.event': { group: 'Undo', label: 'Undo event delete' },
