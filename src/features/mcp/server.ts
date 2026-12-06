@@ -58,12 +58,12 @@ async function resolveTag(userId: number, name: string | null | undefined): Prom
   return tag.name;
 }
 
-/** The caller's rows for `ids`, widened to whole series when `scope` is "series". */
+/** The caller's rows for `ids`, pending included, widened to whole series when `scope` is "series". */
 async function targetRows(userId: number, ids: number[], scope: 'this' | 'series') {
   const own = await db
     .select()
     .from(events)
-    .where(and(eq(events.userId, userId), eq(events.isPending, 0), inArray(events.id, ids)));
+    .where(and(eq(events.userId, userId), inArray(events.id, ids)));
   const found = new Set(own.map((r) => r.id));
   const notFound = ids.filter((id) => !found.has(id));
 
@@ -262,7 +262,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     'update_events',
     {
       description:
-        'Changes title, tag or description on one or more events at once, or the time of a single event. ' +
+        'Changes title, tag or description on one or more events at once, or the time of a single event. Pending events are left pending. ' +
         'Fields left out are kept; tag null clears it. Returns the previous values.',
       inputSchema: {
         ids: z.array(z.number().int()).min(1).max(500),
@@ -327,7 +327,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
   server.registerTool(
     'delete_events',
     {
-      description: 'Deletes events. Returns them in full, so they can be recreated if this was a mistake.',
+      description: 'Deletes events, pending ones included. Returns them in full, so they can be recreated if this was a mistake.',
       inputSchema: {
         ids: z.array(z.number().int()).min(1).max(500),
         scope: z.enum(['this', 'series']).optional().describe('"series" deletes every occurrence of a recurring event. Default "this".'),
