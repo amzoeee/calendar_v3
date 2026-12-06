@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { events } from '@/db/schema';
 import { getEventsOverlapping, searchEvents } from '@/features/events/server/queries';
@@ -31,6 +31,7 @@ function instructions(caller: McpCaller) {
     'Ranges are [start, end): an event counts when it starts inside them (get_events also includes ones overlapping the start).',
     'Writes apply immediately and the app has no undo for them. Write tools return the previous values or the deleted events, so you can put things back.',
     'Tags are names from list_tags. Recurring events are stored as separate occurrences of a series; pass scope "series" to change every occurrence.',
+    'Pending events are imports from the log paste or Discord bot staged for review. Only get_pending_events lists them and nothing counts them until approve_pending.',
   ].join('\n');
 }
 
@@ -42,6 +43,7 @@ function eventOut(row: Pick<EventRow, 'id' | 'startDatetime' | 'endDatetime' | '
     title: row.title,
     tag: row.tag || null,
     ...(row.recurrenceId ? { series: true } : {}),
+    ...(row.isPending ? { pending: true } : {}),
     ...(withDescription && row.description ? { description: row.description } : {}),
   };
 }
@@ -126,6 +128,27 @@ export function buildMcpServer(caller: McpCaller): McpServer {
         events: rows.slice(0, MAX_EVENTS).map((r) => eventOut(r, caller.timeZone, include_description)),
         ...(rows.length > MAX_EVENTS ? { truncated: `Only the first ${MAX_EVENTS} of ${rows.length}; narrow the range.` } : {}),
       };
+    }),
+  );
+
+  server.registerTool(
+    'get_pending_events',
+    {
+      description:
+        'Lists pending events, oldest first: imports staged for review that are not on the calendar or in any totals yet. ' +
+        'update_events and delete_events take their ids; approve_pending or discard_pending settles them all.',
+      inputSchema: {
+        include_description: z.boolean().optional().describe('Include each event\'s description.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    run('mcp.get_pending_events', async ({ include_description }: { include_description?: boolean }) => {
+      const rows = await db
+        .select()
+        .from(events)
+        .where(and(eq(events.userId, userId), eq(events.isPending, 1)))
+        .orderBy(asc(events.startDatetime));
+      return { events: rows.map((r) => eventOut(r, caller.timeZone, include_description)) };
     }),
   );
 
