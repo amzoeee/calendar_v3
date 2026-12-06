@@ -2,15 +2,14 @@
 
 import { db } from '@/db';
 import { tags, events, discordStages } from '@/db/schema';
-import { eq, and, asc, inArray, isNull } from 'drizzle-orm';
+import { eq, and, asc, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
-import { stageLogForUser, recalculatePendingEventsDate, mergePendingIntoNeighbours, discardPendingForUser } from '@/lib/discord-log';
+import { stageLogForUser, recalculatePendingEventsDate } from '@/lib/discord-log';
+import { approvePendingImport, discardPendingImport, type ApprovedImport, type DiscardedImport } from '@/lib/pending-import';
 import { redeemLinkCode, unlinkDiscordAccount } from '@/lib/discord-link';
-import { markStagesApproved } from '@/lib/discord-markers';
 import { track } from '@/lib/usage';
 import type { EventSnapshot } from '@/features/events/server/actions';
-import type { EventRow } from '@/features/events/server/mutations';
 
 const BULK_CHUNK = 500;
 
@@ -80,45 +79,13 @@ export async function retagPendingEventsAction(ids: number[], tag: string | null
   return { previous };
 }
 
-export interface ApprovedImport {
-  ids: number[];
-  absorbed: EventRow[];
-  extended: { id: number; endDatetime: string }[];
-  stageIds: number[];
-}
-
 /** Returns what approving changed, so Undo can put the import back in pending. */
 export async function approveAllPendingAction(): Promise<ApprovedImport> {
   const session = await requireAuth();
   track(session.userId, 'import.approve');
-
-  const pending = await db
-    .select()
-    .from(events)
-    .where(and(eq(events.userId, session.userId), eq(events.isPending, 1)));
-  const stages = await db
-    .select({ id: discordStages.id })
-    .from(discordStages)
-    .where(and(eq(discordStages.userId, session.userId), isNull(discordStages.approvedAt)));
-
-  const merged = await mergePendingIntoNeighbours(session.userId);
-
-  await db
-    .update(events)
-    .set({ isPending: 0 })
-    .where(and(eq(events.userId, session.userId), eq(events.isPending, 1)));
-
-  // Releases the `---` for the bot to post in whichever channel staged this.
-  await markStagesApproved(session.userId);
-
+  const approved = await approvePendingImport(session.userId);
   revalidatePath('/calendar', 'layout');
-  const absorbed = new Set(merged.absorbed);
-  return {
-    ids: pending.filter((r) => !absorbed.has(r.id)).map((r) => r.id),
-    absorbed: pending.filter((r) => absorbed.has(r.id)),
-    extended: merged.extended,
-    stageIds: stages.map((s) => s.id),
-  };
+  return approved;
 }
 
 /**
@@ -154,29 +121,13 @@ export async function unapproveImportAction(snapshot: ApprovedImport) {
   revalidatePath('/calendar', 'layout');
 }
 
-export interface DiscardedImport {
-  rows: EventRow[];
-  stages: (typeof discordStages.$inferSelect)[];
-}
-
 /** Returns the discarded rows and markers, so Undo can put them back. */
 export async function discardAllPendingAction(): Promise<DiscardedImport> {
   const session = await requireAuth();
   track(session.userId, 'import.discard');
-
-  const rows = await db
-    .select()
-    .from(events)
-    .where(and(eq(events.userId, session.userId), eq(events.isPending, 1)));
-  const stages = await db
-    .select()
-    .from(discordStages)
-    .where(and(eq(discordStages.userId, session.userId), isNull(discordStages.approvedAt)));
-
-  await discardPendingForUser(session.userId);
-
+  const discarded = await discardPendingImport(session.userId);
   revalidatePath('/calendar', 'layout');
-  return { rows, stages };
+  return discarded;
 }
 
 export async function restoreDiscardedImportAction({ rows, stages }: DiscardedImport) {
