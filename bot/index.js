@@ -134,7 +134,7 @@ const commands = [
     .setName('clear')
     .setDescription('throw away the events you have staged but not approved yet'),
   remindCommand('log', "ping you in this channel whenever you go this long without a log line"),
-  remindCommand('fetch', 'ping you in this channel whenever you go this long without running /fetch'),
+  remindCommand('fetch', 'ping you in this channel whenever you go this long without running fetch'),
 ].map((command) => command.toJSON());
 
 const CLEAR_BUTTON_ID = 'clear-staged';
