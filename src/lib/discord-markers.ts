@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { discordStages } from '../db/schema';
+import { discordStages, events } from '../db/schema';
 import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 
 // How long an unclaimed row survives. Long enough to outlast the bot being
@@ -45,6 +45,25 @@ export async function dropUnapprovedStages(userId: number): Promise<void> {
   await db
     .delete(discordStages)
     .where(and(eq(discordStages.userId, userId), isNull(discordStages.approvedAt)));
+}
+
+export type StageRow = typeof discordStages.$inferSelect;
+
+/**
+ * Deleting the last pending event is a discard, so its marker goes too.
+ * Returns the dropped rows, for Undo.
+ */
+export async function dropStagesIfNothingPending(userId: number): Promise<StageRow[]> {
+  const [stillPending] = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(eq(events.userId, userId), eq(events.isPending, 1)))
+    .limit(1);
+  if (stillPending) return [];
+  return db
+    .delete(discordStages)
+    .where(and(eq(discordStages.userId, userId), isNull(discordStages.approvedAt)))
+    .returning();
 }
 
 /** Markers the bot still owes a channel. */
