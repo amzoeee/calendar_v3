@@ -362,11 +362,11 @@ async function handleLink(interaction) {
 async function handleProfile(interaction) {
   const status = await api.getLinkStatus(interaction.user.id);
   if (!status.ok) {
-    await interaction.editReply(`could not reach trackurtime :( (error: ${status.error || status.status}).`);
+    await interaction.editReply(`could not reach trackurtime :( (error: ${status.error || status.status})`);
     return;
   }
   if (!status.linked) {
-    await interaction.editReply('not linked yet, run `/link` to hook this up to trackurtime.');
+    await interaction.editReply('not linked yet, run `/link` to hook this up to trackurtime');
     return;
   }
   await interaction.editReply(profileText(status, interaction.user.username));
