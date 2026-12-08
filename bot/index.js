@@ -14,7 +14,7 @@ const {
 const config = require('./config');
 const api = require('./api');
 const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, sameTime } = require('./log-lines');
-const { boundaryText, capWarning, chunkLines, stageText } = require('./reply');
+const { boundaryText, capWarning, chunkLines, profileText, stageText } = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
 
 // en-CA formats as YYYY-MM-DD, the shape the calendar wants.
@@ -78,6 +78,9 @@ const commands = [
   new SlashCommandBuilder()
     .setName('whoami')
     .setDescription('show which trackurtime account this is linked to'),
+  new SlashCommandBuilder()
+    .setName('profile')
+    .setDescription('show your linked account, timezone and reminder settings'),
   new SlashCommandBuilder()
     .setName('marker')
     .setDescription('choose whether a --- gets posted here after you approve a staged log')
@@ -382,6 +385,19 @@ async function handleWhoami(interaction) {
     : '\nno `---` gets posted after you approve.';
 
   await interaction.editReply(`linked to **${result.username}**, ${zone} ${marker}`);
+}
+
+async function handleProfile(interaction) {
+  const status = await api.getLinkStatus(interaction.user.id);
+  if (!status.ok) {
+    await interaction.editReply(`could not reach trackurtime :( (error: ${status.error || status.status}).`);
+    return;
+  }
+  if (!status.linked) {
+    await interaction.editReply('not linked yet, run `/link` to hook this up to trackurtime.');
+    return;
+  }
+  await interaction.editReply(profileText(status, interaction.user.username));
 }
 
 async function handleMarker(interaction) {
@@ -803,6 +819,7 @@ async function handleManualFetch(interaction) {
 const handlers = {
   link: handleLink,
   whoami: handleWhoami,
+  profile: handleProfile,
   fetch: handleFetch,
   marker: handleMarker,
   'manual-fetch': handleManualFetch,

@@ -36,6 +36,7 @@ export const USAGE_CATALOG = {
   'bot.log': { group: 'Discord bot', label: '/log' },
   'bot.link': { group: 'Discord bot', label: '/link' },
   'bot.whoami': { group: 'Discord bot', label: '/whoami' },
+  'bot.profile': { group: 'Discord bot', label: '/profile' },
   'bot.marker': { group: 'Discord bot', label: '/marker' },
   'bot.clear': { group: 'Discord bot', label: '/clear' },
   'bot.remind_log': { group: 'Discord bot', label: '/remind-log' },
