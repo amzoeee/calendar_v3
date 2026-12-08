@@ -10,6 +10,7 @@ the web UI. Nothing it does writes to your events directly.
 | --- | --- |
 | `/link` | Gives you a one-time code to connect this Discord account to a trackurtime account. |
 | `/whoami` | Says which trackurtime account this Discord account is linked to. |
+| `/profile` | Shows your linked trackurtime account, Discord username, timezone, `/remind-log` and `/remind-fetch` settings, and whether a `---` is posted after approving. |
 | `/fetch [date] [merge] [military] [lookback]` | Reads back through the channel until it hits a `---` marker, takes your lines that start with a valid time, and stages them. |
 | `/marker on:true\|false` | Choose whether a `---` gets posted in the channel after you approve a staged log. |
 | `/delete-marker [lookback]` | Deletes the newest `---` in the channel, for when one went up by mistake, so the next `/fetch` reads past it again. |
