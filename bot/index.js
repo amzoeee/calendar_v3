@@ -66,7 +66,7 @@ const remindCommand = (kind, description) =>
     .addStringOption((option) =>
       option
         .setName('length')
-        .setDescription('how long to wait, like 2h, 90m or 1h30m. "off" turns it off.')
+        .setDescription('how long to wait like 1d, 2h, or 1hr30m; "off" turns it off!')
         .setRequired(true)
         .setMaxLength(20),
     );
