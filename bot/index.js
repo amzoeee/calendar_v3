@@ -345,16 +345,16 @@ const handleRemind = (kind) => async (interaction) => {
 async function handleLink(interaction) {
   const result = await api.createLinkCode(interaction.user.id, interaction.user.tag);
   if (!result.ok) {
-    await interaction.editReply(`could not reach trackurtime :( (error: ${result.error || result.status}).`);
+    await interaction.editReply(`could not reach trackurtime :( (error: ${result.error || result.status})`);
     return;
   }
 
   const relinkNote = result.currentUsername
-    ? `\n\nthis discord account is currently linked to **${result.currentUsername}**. redeeming a new code replaces it!`
+    ? `\n\nthis discord account is currently linked to **${result.currentUsername}**, redeeming a new code replaces it!`
     : '';
 
   await interaction.editReply(
-    `your code is **${result.code}**, good for 15 minutes.\n\n` +
+    `your code is **${result.code}**, good for 15 minutes\n\n` +
       `paste it into the Discord Bot section at ${config.publicUrl}/settings${relinkNote}`,
   );
 }
@@ -391,16 +391,16 @@ async function handleMarker(interaction) {
   if (!result.ok) {
     await interaction.editReply(
       result.error === 'not_linked'
-        ? 'not linked yet, run `/link` first.'
-        : `could not reach trackurtime :( (error: ${result.error || result.status}).`,
+        ? 'not linked yet, run `/link` first'
+        : `could not reach trackurtime :( (error: ${result.error || result.status})`,
     );
     return;
   }
 
   await interaction.editReply(
     enabled
-      ? 'ok, a `---` will be posted after you approve a staged log.'
-      : "ok, no more `---` after approving. you'll want to post your own.",
+      ? 'ok, a `---` will be posted after you approve a staged log'
+      : "ok, no more `---` after approving, you'll want to post your own",
   );
 }
 
@@ -440,8 +440,8 @@ async function handleDeleteMarker(interaction) {
   if (!message) {
     await interaction.editReply(
       stopped
-        ? `cancelled manually after ${scanned} messages without finding a \`---\`.`
-        : `couldn't find a \`---\` in the last ${scanned} messages.`,
+        ? `cancelled manually after ${scanned} messages without finding a \`---\``
+        : `couldn't find a \`---\` in the last ${scanned} messages`,
     );
     return;
   }
@@ -458,17 +458,17 @@ async function handleDeleteMarker(interaction) {
 
   await message.delete();
   const posted = Math.floor(message.createdTimestamp / 1000);
-  await interaction.editReply(`deleted the \`---\` from <t:${posted}:f>. the next \`/fetch\` will read past it.`);
+  await interaction.editReply(`deleted the \`---\` from <t:${posted}:f>, the next \`/fetch\` will read past it`);
 }
 
 async function handleFetch(interaction) {
   const status = await api.getLinkStatus(interaction.user.id);
   if (!status.ok) {
-    await interaction.editReply(`could not reach trackurtime :( (error: ${status.error || status.status}).`);
+    await interaction.editReply(`could not reach trackurtime :( (error: ${status.error || status.status})`);
     return;
   }
   if (!status.linked) {
-    await interaction.editReply('not linked yet, run `/link` first.');
+    await interaction.editReply('not linked yet, run `/link` first');
     return;
   }
 
@@ -484,8 +484,8 @@ async function handleFetch(interaction) {
     if (markerFound) reminders.reset('fetch', interaction.user.id);
     await interaction.editReply(
       (markerFound
-        ? 'nothing new since the last `---`.'
-        : `couldn't find any log lines in the last ${messagesScanned} messages.`) +
+        ? 'nothing new since the last `---`'
+        : `couldn't find any log lines in the last ${messagesScanned} messages`) +
         capWarning(markerFound, hitCap, messagesScanned, stopped),
     );
     return;
@@ -516,9 +516,9 @@ async function handleFetch(interaction) {
   await interaction.editReply({
     content:
       `staged **${result.count}** events on **${result.dateUsed}** (${result.timeZone}) ` +
-        `for **${result.username}**, ${boundary}.\n` +
+        `for **${result.username}**, ${boundary}\n` +
         `approve them at ${config.publicUrl}/calendar/${result.dateUsed}` +
-        (config.postMarker ? ". \nthere will be a `---` posted here once you do :)" : '') +
+        (config.postMarker ? "\nthere will be a `---` posted here once you do :)" : '') +
         '\n\n' +
         '```\n' + `${preview}${elided}` + '\n```' +
         capWarning(markerFound, hitCap, messagesScanned, stopped),
@@ -530,11 +530,11 @@ function stageFailure(result) {
   if (result.error === 'pending_exists') {
     return (
       'you already have staged events waiting. approve them at ' +
-      `${config.publicUrl}, or run \`/clear\` to throw them away and then fetch again.`
+      `${config.publicUrl}, or run \`/clear\` to throw them away and then fetch again`
     );
   }
   return result.error === 'not_linked'
-    ? 'not linked yet, run `/link` first.'
+    ? 'not linked yet, run `/link` first'
     : `couldn't stage that :( ${result.error || result.status}`;
 }
 
@@ -576,8 +576,8 @@ async function handleDebugFetch(interaction) {
   if (lines.length === 0) {
     await interaction.editReply(
       (markerFound
-        ? `none of ${source} since the last \`---\`.`
-        : `couldn't find any of ${source} in the last ${messagesScanned} messages.`) + warning,
+        ? `none of ${source} since the last \`---\``
+        : `couldn't find any of ${source} in the last ${messagesScanned} messages`) + warning,
     );
     return;
   }
@@ -604,7 +604,7 @@ async function handleDebugFetch(interaction) {
   await interaction.editReply({
     content:
       `staged **${events.length}** events from **${lines.length}** of ${source} ${boundary}, ` +
-      `on **${result.dateUsed}** (${result.timeZone}) for **${result.username}**. no \`---\` will be posted.\n` +
+      `on **${result.dateUsed}** (${result.timeZone}) for **${result.username}**, no \`---\` will be posted\n` +
       `approve them at ${config.publicUrl}/calendar/${result.dateUsed}` +
       warning,
     components: [clearButtonRow()],
@@ -624,12 +624,12 @@ async function clearStaged(discordUserId) {
   const result = await api.clearStaged(discordUserId);
   if (!result.ok) {
     return result.error === 'not_linked'
-      ? 'not linked yet, run `/link` first.'
-      : `could not reach trackurtime :( (error: ${result.error || result.status}).`;
+      ? 'not linked yet, run `/link` first'
+      : `could not reach trackurtime :( (error: ${result.error || result.status})`;
   }
   return result.count === 0
-    ? 'nothing staged, nothing to clear.'
-    : `cleared **${result.count}** staged events from **${result.username}**.`;
+    ? 'nothing staged, nothing to clear'
+    : `cleared **${result.count}** staged events from **${result.username}**`;
 }
 
 async function handleClear(interaction) {
@@ -647,17 +647,17 @@ async function handleLog(interaction) {
   const name = interaction.options.getString('name').trim();
   const status = await api.getLinkStatus(interaction.user.id);
   if (!status.ok) {
-    await replyPrivately(interaction, `could not reach trackurtime :( (error: ${status.error || status.status}).`);
+    await replyPrivately(interaction, `could not reach trackurtime :( (error: ${status.error || status.status})`);
     return;
   }
   if (!status.linked) {
-    await replyPrivately(interaction, 'not linked yet, run `/link` first so i know your timezone.');
+    await replyPrivately(interaction, 'not linked yet, run `/link` first so i know your timezone');
     return;
   }
 
   const line = `${shorthandTimeInZone(new Date(), status.timeZone || FALLBACK_TIMEZONE)} ${name}`;
   if (!isLogLine(line)) {
-    await replyPrivately(interaction, "that doesn't make a log line, try another name.");
+    await replyPrivately(interaction, "that doesn't make a log line, try another name");
     return;
   }
 
@@ -685,7 +685,7 @@ async function handleLog(interaction) {
       deleteLogButton(posted.id, `delete this one (${line})`),
     ];
     await interaction.followUp({
-      content: `:warning: your last line (\`${latest.line}\`) has the same time, so this one will be read as 24 hours later.`,
+      content: `:warning: your last line (\`${latest.line}\`) has the same time, so this one will be read as 24 hours later`,
       components: [new ActionRowBuilder().addComponents(buttons)],
       flags: MessageFlags.Ephemeral,
     });
@@ -713,16 +713,16 @@ async function handleDeleteLogButton(interaction) {
     if (deletable) await message.delete();
     await interaction.editReply({
       content: !message
-        ? 'that line is already gone.'
+        ? 'that line is already gone'
         : deletable
-          ? `deleted \`${message.content}\`.`
-          : "that's not one of your /log lines, so i left it.",
+          ? `deleted \`${message.content}\``
+          : "that's not one of your /log lines, so i left it",
       components: [],
     });
   } catch (error) {
     logError('delete-log button', error, interaction.user.id);
     await interaction
-      .followUp({ content: 'something broke :( check the bot logs.', flags: MessageFlags.Ephemeral })
+      .followUp({ content: 'something broke :( check the bot logs', flags: MessageFlags.Ephemeral })
       .catch(() => {});
   }
 }
@@ -762,8 +762,8 @@ async function handleManualFetch(interaction) {
   if (lines.length === 0) {
     await interaction.editReply(
       (markerFound
-        ? 'nothing new since the last `---`.'
-        : `couldn't find any log lines in the last ${messagesScanned} messages.`) + warning,
+        ? 'nothing new since the last `---`'
+        : `couldn't find any log lines in the last ${messagesScanned} messages`) + warning,
     );
     return;
   }
@@ -788,7 +788,7 @@ async function handleManualFetch(interaction) {
   await interaction.editReply(
     `**${lines.length}** lines ${boundary}` +
       (dateStr ? `, dated **${dateStr}**` : '') +
-      '. note: nothing was staged.' +
+      ', note: nothing was staged' +
       warning,
   );
 
@@ -828,7 +828,7 @@ async function handleClearButton(interaction) {
   } catch (error) {
     logError('clear button', error, interaction.user.id);
     await interaction
-      .followUp({ content: 'something broke :( check the bot logs.', flags: MessageFlags.Ephemeral })
+      .followUp({ content: 'something broke :( check the bot logs', flags: MessageFlags.Ephemeral })
       .catch(() => {});
   }
 }
@@ -874,7 +874,7 @@ client.on('interactionCreate', async (interaction) => {
     await handler(interaction);
   } catch (error) {
     logError(`/${interaction.commandName}`, error, interaction.user.id);
-    const message = 'something broke :( check the bot logs.';
+    const message = 'something broke :( check the bot logs';
     await (isPublic ? replyPrivately(interaction, message) : interaction.editReply(message)).catch(() => {});
   }
 });
