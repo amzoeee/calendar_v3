@@ -267,8 +267,8 @@ async function scanLogLines(channel, userId, control, maxMessages) {
 }
 
 const REMIND_TEXT = {
-  log: { what: 'a log line', nudge: (length) => `no log in the last ${length}! time to log :>` },
-  fetch: { what: 'running /fetch', nudge: (length) => `no /fetch in the last ${length}! time to fetch :>` },
+  log: { what: 'logging', nudge: (length) => `no log in the last ${length}! time to log :>` },
+  fetch: { what: 'running fetch', nudge: (length) => `no /fetch in the last ${length}! time to fetch :>` },
 };
 
 const reminders = createReminders((reminder) => {
@@ -338,7 +338,7 @@ const handleRemind = (kind) => async (interaction) => {
   const length = formatLength(minutes);
   await interaction.editReply(
     `remind-${kind} timer set for ${length}! :>\n` +
-      `i'll ping you here whenever you go ${length} without ${REMIND_TEXT[kind].what}.`,
+      `i'll ping you here whenever you go ${length} without ${REMIND_TEXT[kind].what}`,
   );
 };
 
