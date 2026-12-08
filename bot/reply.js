@@ -23,13 +23,13 @@ function capWarning(markerFound, hitCap, messagesScanned, stopped = false) {
   if (stopped) {
     return (
       `\n\n:octagonal_sign: cancelled manually after ${messagesScanned} messages without finding a ` +
-      '`---` marker, so this may be only part of the log.'
+      '`---` marker, so this may be only part of the log'
     );
   }
   if (!hitCap) return '';
   return (
     `\n\n:warning: stopped at the ${messagesScanned}-message lookback limit without finding a ` +
-    '`---` marker. post a marker where the log starts!'
+    '`---` marker, post a marker where the log starts!'
   );
 }
 
