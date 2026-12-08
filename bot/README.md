@@ -9,7 +9,6 @@ the web UI. Nothing it does writes to your events directly.
 | Command | What it does |
 | --- | --- |
 | `/link` | Gives you a one-time code to connect this Discord account to a trackurtime account. |
-| `/whoami` | Says which trackurtime account this Discord account is linked to. |
 | `/profile` | Shows your linked trackurtime account, Discord username, timezone, `/remind-log` and `/remind-fetch` settings, and whether a `---` is posted after approving. |
 | `/fetch [date] [merge] [military] [lookback]` | Reads back through the channel until it hits a `---` marker, takes your lines that start with a valid time, and stages them. |
 | `/marker on:true\|false` | Choose whether a `---` gets posted in the channel after you approve a staged log. |
@@ -75,7 +74,7 @@ Once you **approve** the staged batch in the calendar, the bot posts a `---` of
 its own in the channel it took the lines from, so the next `/fetch` picks up
 exactly where this one stopped. `/marker on:false` turns that off for your
 account alone — everyone else sharing the bot keeps their own setting, and
-`/whoami` shows yours. With it off you need to post markers yourself, or
+`/profile` shows yours. With it off you need to post markers yourself, or
 `/fetch` will keep re-reading the same lines. Discarding the batch (in the web UI or with `/clear`) posts nothing: a marker
 drawn under a log you threw away would hide those lines from the next `/fetch`
 for good. Approval happens in a browser, so the bot asks the app every

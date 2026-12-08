@@ -76,9 +76,6 @@ const commands = [
     .setName('link')
     .setDescription('get a code to connect this discord account to your trackurtime account'),
   new SlashCommandBuilder()
-    .setName('whoami')
-    .setDescription('show which trackurtime account this is linked to'),
-  new SlashCommandBuilder()
     .setName('profile')
     .setDescription('show your linked account, timezone and reminder settings'),
   new SlashCommandBuilder()
@@ -360,31 +357,6 @@ async function handleLink(interaction) {
     `your code is **${result.code}**, good for 15 minutes.\n\n` +
       `paste it into the Discord Bot section at ${config.publicUrl}/settings${relinkNote}`,
   );
-}
-
-async function handleWhoami(interaction) {
-  const result = await api.getLinkStatus(interaction.user.id);
-  if (!result.ok) {
-    await interaction.editReply(`could not reach trackurtime :( (error: ${result.error || result.status}).`);
-    return;
-  }
-
-  if (!result.linked) {
-    await interaction.editReply('not linked yet, run `/link` to hook this up to trackurtime.');
-    return;
-  }
-
-  // No zone means the link predates them being recorded; the app reads those
-  // logs in the calendar's own zone until the link is remade.
-  const zone = result.timeZone
-    ? `times are read in **${result.timeZone}**.`
-    : 'no timezone on this link, so times fall back to your trackurtime timezone. run `/link` again to set it.';
-
-  const marker = result.postMarker
-    ? '\na `---` gets posted after you approve.'
-    : '\nno `---` gets posted after you approve.';
-
-  await interaction.editReply(`linked to **${result.username}**, ${zone} ${marker}`);
 }
 
 async function handleProfile(interaction) {
@@ -818,7 +790,6 @@ async function handleManualFetch(interaction) {
 
 const handlers = {
   link: handleLink,
-  whoami: handleWhoami,
   profile: handleProfile,
   fetch: handleFetch,
   marker: handleMarker,
