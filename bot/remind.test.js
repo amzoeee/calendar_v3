@@ -88,6 +88,22 @@ describe('createReminders', () => {
     expect(reminders.get('fetch', 'u1')).toBeNull();
   });
 
+  it('waits the whole length when it is longer than setTimeout allows', () => {
+    const onFire = vi.fn();
+    const reminders = createReminders(onFire);
+    const day = 24 * 60 * 60_000;
+    reminders.set('fetch', 'u1', 60 * 24 * 60, 'c1');
+
+    vi.advanceTimersByTime(59 * day);
+    expect(onFire).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(day);
+    expect(onFire).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(59 * day);
+    expect(onFire).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(day);
+    expect(onFire).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps people and kinds apart', () => {
     const onFire = vi.fn();
     const reminders = createReminders(onFire);

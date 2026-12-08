@@ -1,6 +1,8 @@
 // /remind-log and /remind-fetch: a timer per person that pings them when it
 // runs out, then keeps pinging on the same interval until it's reset.
 
+const MAX_DELAY_MS = 2 ** 31 - 1;
+
 const UNITS = [
   [/^(d|days?)$/, 24 * 60],
   [/^(h|hrs?|hours?)$/, 60],
@@ -49,12 +51,21 @@ function createReminders(onFire) {
   const timers = new Map();
   const keyOf = (kind, userId) => `${kind}:${userId}`;
 
-  function arm(reminder) {
-    clearTimeout(reminder.timeout);
+  // setTimeout overflows past ~24.8 days and fires at once, so longer waits go in steps.
+  function wait(reminder, ms) {
     reminder.timeout = setTimeout(() => {
+      if (ms > MAX_DELAY_MS) {
+        wait(reminder, ms - MAX_DELAY_MS);
+        return;
+      }
       arm(reminder);
       onFire(reminder);
-    }, reminder.minutes * 60_000);
+    }, Math.min(ms, MAX_DELAY_MS));
+  }
+
+  function arm(reminder) {
+    clearTimeout(reminder.timeout);
+    wait(reminder, reminder.minutes * 60_000);
   }
 
   return {
