@@ -15,6 +15,7 @@ const config = require('./config');
 const api = require('./api');
 const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, sameTime } = require('./log-lines');
 const { boundaryText, capWarning, chunkLines, stageText } = require('./reply');
+const { createReminders, formatLength, parseLength } = require('./remind');
 
 // en-CA formats as YYYY-MM-DD, the shape the calendar wants.
 function dateStrInZone(date, timeZone) {
@@ -55,6 +56,20 @@ const lookbackOption = (option) =>
     .setMaxValue(MAX_LOOKBACK);
 
 const lookbackOf = (interaction) => interaction.options.getInteger('lookback') ?? config.maxMessages;
+
+const remindCommand = (kind, description) =>
+  new SlashCommandBuilder()
+    .setName(`remind-${kind}`)
+    .setDescription(description)
+    // Pings go to the channel it was set in, so a server channel.
+    .setContexts(InteractionContextType.Guild)
+    .addStringOption((option) =>
+      option
+        .setName('length')
+        .setDescription('how long to wait like 1d, 2h, or 1hr30m; "off" turns it off!')
+        .setRequired(true)
+        .setMaxLength(20),
+    );
 
 const commands = [
   new SlashCommandBuilder()
@@ -118,6 +133,8 @@ const commands = [
   new SlashCommandBuilder()
     .setName('clear')
     .setDescription('throw away the events you have staged but not approved yet'),
+  remindCommand('log', "ping you in this channel whenever you go this long without logging"),
+  remindCommand('fetch', 'ping you in this channel whenever you go this long without running fetch'),
 ].map((command) => command.toJSON());
 
 const CLEAR_BUTTON_ID = 'clear-staged';
@@ -249,6 +266,81 @@ async function scanLogLines(channel, userId, control, maxMessages) {
   };
 }
 
+const REMIND_TEXT = {
+  log: { what: 'logging', nudge: (length) => `no log in the last ${length}! time to log :>` },
+  fetch: { what: 'running fetch', nudge: (length) => `no /fetch in the last ${length}! time to fetch :>` },
+};
+
+const reminders = createReminders((reminder) => {
+  pingReminder(reminder).catch((error) => logError(`remind-${reminder.kind}`, error, reminder.userId));
+});
+
+// The app has the final say, so an unlink or a change made since is honoured.
+async function pingReminder({ kind, userId, minutes, channelId }) {
+  const status = await api.getLinkStatus(userId);
+  if (status.ok) {
+    const current = status.linked ? status.reminders?.[kind] : null;
+    if (!current) {
+      reminders.clear(kind, userId);
+      return;
+    }
+    if (current.minutes !== minutes || current.channelId !== channelId) {
+      reminders.set(kind, userId, current.minutes, current.channelId);
+      return;
+    }
+  }
+
+  const channel = await client.channels.fetch(channelId);
+  await channel.send({
+    content: `<@${userId}> ${REMIND_TEXT[kind].nudge(formatLength(minutes))}`,
+    allowedMentions: { users: [userId] },
+  });
+}
+
+// Retries until the app answers: it may still be starting when the bot is.
+async function loadReminders() {
+  const result = await api.listReminders();
+  if (!result.ok) {
+    setTimeout(loadReminders, 30_000);
+    return;
+  }
+  for (const { discordUserId, kind, minutes, channelId } of result.reminders) {
+    reminders.set(kind, discordUserId, minutes, channelId);
+  }
+  console.log(`${result.reminders.length} reminders armed.`);
+}
+
+const handleRemind = (kind) => async (interaction) => {
+  const parsed = parseLength(interaction.options.getString('length'));
+  if (parsed.error) {
+    await interaction.editReply(parsed.error);
+    return;
+  }
+
+  const minutes = parsed.off ? null : parsed.minutes;
+  const result = await api.setReminder(interaction.user.id, kind, minutes, interaction.channelId);
+  if (!result.ok) {
+    await interaction.editReply(
+      result.error === 'not_linked'
+        ? 'not linked yet, run `/link` first'
+        : `could not reach trackurtime :( (error: ${result.error || result.status})`,
+    );
+    return;
+  }
+
+  if (minutes === null) {
+    reminders.clear(kind, interaction.user.id);
+    await interaction.editReply(`remind-${kind} timer off`);
+    return;
+  }
+
+  reminders.set(kind, interaction.user.id, minutes, interaction.channelId);
+  const length = formatLength(minutes);
+  await interaction.editReply(
+    `remind-${kind} timer set for ${length}! :>\n` +
+      `i'll ping you here whenever you go ${length} without ${REMIND_TEXT[kind].what}`,
+  );
+};
 
 async function handleLink(interaction) {
   const result = await api.createLinkCode(interaction.user.id, interaction.user.tag);
@@ -389,6 +481,7 @@ async function handleFetch(interaction) {
   const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
 
   if (lines.length === 0) {
+    if (markerFound) reminders.reset('fetch', interaction.user.id);
     await interaction.editReply(
       (markerFound
         ? 'nothing new since the last `---`.'
@@ -414,6 +507,7 @@ async function handleFetch(interaction) {
     await interaction.editReply(stageFailure(result));
     return;
   }
+  reminders.reset('fetch', interaction.user.id);
 
   const boundary = boundaryText(marker, messagesScanned);
   const preview = lines.slice(0, 10).join('\n');
@@ -579,6 +673,7 @@ async function handleLog(interaction) {
   }
 
   const posted = await interaction.editReply(line);
+  reminders.reset('log', interaction.user.id, interaction.channelId);
 
   // A time is read as the next time that clock reading comes round, so a
   // repeat lands a full day after the line before it.
@@ -715,6 +810,8 @@ const handlers = {
   clear: handleClear,
   'delete-marker': handleDeleteMarker,
   log: handleLog,
+  'remind-log': handleRemind('log'),
+  'remind-fetch': handleRemind('fetch'),
 };
 
 // Commands whose reply is meant for the channel rather than just the caller.
@@ -782,6 +879,16 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
+// A typed log line restarts that person's /remind-log timer; /log does it in handleLog.
+client.on('messageCreate', (message) => {
+  if (message.author.bot) return;
+  const reminder = reminders.get('log', message.author.id);
+  if (!reminder || reminder.channelId !== message.channelId) return;
+  if (message.content.split(/\r?\n/).some(isLogLine)) {
+    reminders.reset('log', message.author.id, message.channelId);
+  }
+});
+
 /**
  * Posts the `---` for every batch the user has approved since the last check.
  *
@@ -815,6 +922,8 @@ client.once('clientReady', async (readyClient) => {
   const rest = new REST().setToken(config.token);
   await rest.put(Routes.applicationCommands(readyClient.user.id), { body: commands });
   console.log(`Logged in as ${readyClient.user.tag}; ${commands.length} commands registered.`);
+
+  await loadReminders();
 
   if (config.postMarker) {
     setInterval(() => {

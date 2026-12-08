@@ -45,6 +45,12 @@ const clearStaged = (discordUserId) =>
 const setMarkerPreference = (discordUserId, enabled) =>
   call('/api/discord/marker-pref', { method: 'POST', body: { discordUserId, enabled } });
 
+// minutes null turns the reminder off.
+const setReminder = (discordUserId, kind, minutes, channelId) =>
+  call('/api/discord/reminders', { method: 'POST', body: { discordUserId, kind, minutes, channelId } });
+
+const listReminders = () => call('/api/discord/reminders');
+
 const listApprovedMarkers = () => call('/api/discord/markers');
 
 const acknowledgeMarkers = (ids) => call('/api/discord/markers', { method: 'POST', body: { ids } });
@@ -78,8 +84,10 @@ module.exports = {
   createLinkCode,
   getLinkStatus,
   listApprovedMarkers,
+  listReminders,
   reportError,
   reportUsage,
   setMarkerPreference,
+  setReminder,
   stageLog,
 };

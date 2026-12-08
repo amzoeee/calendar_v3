@@ -53,5 +53,8 @@ export async function GET(request: NextRequest) {
     // Lets /manual-fetch date its output in the same zone /fetch would.
     timeZone: link?.timeZone ?? null,
     postMarker: link ? link.postMarker === 1 : null,
+    // Checked by the bot before each ping, so an unlink or a change made
+    // elsewhere stops a stale timer.
+    reminders: link?.reminders ?? null,
   });
 }

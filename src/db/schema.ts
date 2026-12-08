@@ -154,6 +154,12 @@ export const discordLinks = sqliteTable('discord_links', {
   // a batch. Per link rather than per bot: one person wanting the watermark
   // shouldn't impose it on everyone else sharing the bot.
   postMarker: integer('post_marker').notNull().default(1),
+  // /remind-log and /remind-fetch. Null minutes means off; pings go to the
+  // channel the reminder was set in.
+  remindLogMinutes: integer('remind_log_minutes'),
+  remindLogChannelId: text('remind_log_channel_id'),
+  remindFetchMinutes: integer('remind_fetch_minutes'),
+  remindFetchChannelId: text('remind_fetch_channel_id'),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
