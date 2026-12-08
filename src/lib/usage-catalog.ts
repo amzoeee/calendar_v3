@@ -38,6 +38,8 @@ export const USAGE_CATALOG = {
   'bot.whoami': { group: 'Discord bot', label: '/whoami' },
   'bot.marker': { group: 'Discord bot', label: '/marker' },
   'bot.clear': { group: 'Discord bot', label: '/clear' },
+  'bot.remind_log': { group: 'Discord bot', label: '/remind-log' },
+  'bot.remind_fetch': { group: 'Discord bot', label: '/remind-fetch' },
   'bot.clear_button': { group: 'Discord bot', label: 'Clear button under /fetch' },
   'bot.delete_log_button': { group: 'Discord bot', label: 'Delete log button' },
 

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { db } from '../db';
 import { discordLinks, discordLinkCodes, users } from '../db/schema';
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, or } from 'drizzle-orm';
 
 // Long enough that guessing one inside its lifetime is hopeless, short enough
 // to retype from a phone. Ambiguous glyphs (0/O, 1/I) are left out.
@@ -100,12 +100,24 @@ export async function redeemLinkCode(
   if (!row) return { error: 'That code is not valid, or it has expired. Run /link again in Discord.' };
 
   await db.delete(discordLinkCodes).where(eq(discordLinkCodes.code, normalized));
+  // Reminders belong to the Discord account, so a relink keeps them.
+  const [previous] = await db
+    .select({
+      remindLogMinutes: discordLinks.remindLogMinutes,
+      remindLogChannelId: discordLinks.remindLogChannelId,
+      remindFetchMinutes: discordLinks.remindFetchMinutes,
+      remindFetchChannelId: discordLinks.remindFetchChannelId,
+    })
+    .from(discordLinks)
+    .where(eq(discordLinks.discordUserId, row.discordUserId))
+    .limit(1);
   await db.delete(discordLinks).where(eq(discordLinks.discordUserId, row.discordUserId));
   await db.insert(discordLinks).values({
     discordUserId: row.discordUserId,
     discordUsername: row.discordUsername,
     userId,
     timeZone,
+    ...previous,
   });
 
   return { discordUsername: row.discordUsername };
@@ -148,6 +160,64 @@ export async function setMarkerPreference(
   return result.changes > 0;
 }
 
+export type ReminderKind = 'log' | 'fetch';
+
+export interface Reminder {
+  minutes: number;
+  channelId: string;
+}
+
+const reminderColumns = {
+  log: { minutes: 'remindLogMinutes', channelId: 'remindLogChannelId' },
+  fetch: { minutes: 'remindFetchMinutes', channelId: 'remindFetchChannelId' },
+} as const;
+
+function reminderOf(minutes: number | null, channelId: string | null): Reminder | null {
+  return minutes && channelId ? { minutes, channelId } : null;
+}
+
+/**
+ * Sets or clears (minutes null) one reminder for a Discord account. Returns
+ * false when there is no link to set it on.
+ */
+export async function setReminder(
+  discordUserId: string,
+  kind: ReminderKind,
+  minutes: number | null,
+  channelId: string | null,
+): Promise<boolean> {
+  const columns = reminderColumns[kind];
+  const result = await db
+    .update(discordLinks)
+    .set({ [columns.minutes]: minutes, [columns.channelId]: minutes ? channelId : null })
+    .where(eq(discordLinks.discordUserId, discordUserId));
+
+  return result.changes > 0;
+}
+
+/** Every reminder that is on, so the bot can re-arm them after a restart. */
+export async function listReminders(): Promise<
+  { discordUserId: string; kind: ReminderKind; minutes: number; channelId: string }[]
+> {
+  const rows = await db
+    .select({
+      discordUserId: discordLinks.discordUserId,
+      remindLogMinutes: discordLinks.remindLogMinutes,
+      remindLogChannelId: discordLinks.remindLogChannelId,
+      remindFetchMinutes: discordLinks.remindFetchMinutes,
+      remindFetchChannelId: discordLinks.remindFetchChannelId,
+    })
+    .from(discordLinks)
+    .where(or(isNotNull(discordLinks.remindLogMinutes), isNotNull(discordLinks.remindFetchMinutes)));
+
+  return rows.flatMap((row) =>
+    (['log', 'fetch'] as const).flatMap((kind) => {
+      const reminder = reminderOf(row[reminderColumns[kind].minutes], row[reminderColumns[kind].channelId]);
+      return reminder ? [{ discordUserId: row.discordUserId, kind, ...reminder }] : [];
+    }),
+  );
+}
+
 /** Resolves the calendar account a Discord user has linked, if any. */
 export async function resolveLinkedUser(
   discordUserId: string,
@@ -156,6 +226,7 @@ export async function resolveLinkedUser(
   username: string;
   timeZone: string | null;
   postMarker: number;
+  reminders: Record<ReminderKind, Reminder | null>;
 } | null> {
   const rows = await db
     .select({
@@ -163,11 +234,26 @@ export async function resolveLinkedUser(
       username: users.username,
       timeZone: discordLinks.timeZone,
       postMarker: discordLinks.postMarker,
+      remindLogMinutes: discordLinks.remindLogMinutes,
+      remindLogChannelId: discordLinks.remindLogChannelId,
+      remindFetchMinutes: discordLinks.remindFetchMinutes,
+      remindFetchChannelId: discordLinks.remindFetchChannelId,
     })
     .from(discordLinks)
     .innerJoin(users, eq(users.id, discordLinks.userId))
     .where(eq(discordLinks.discordUserId, discordUserId))
     .limit(1);
 
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    userId: row.userId,
+    username: row.username,
+    timeZone: row.timeZone,
+    postMarker: row.postMarker,
+    reminders: {
+      log: reminderOf(row.remindLogMinutes, row.remindLogChannelId),
+      fetch: reminderOf(row.remindFetchMinutes, row.remindFetchChannelId),
+    },
+  };
 }
