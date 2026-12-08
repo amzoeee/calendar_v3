@@ -4,13 +4,14 @@
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
 const UNITS = [
+  [/^(w|wks?|weeks?)$/, 7 * 24 * 60],
   [/^(d|days?)$/, 24 * 60],
   [/^(h|hrs?|hours?)$/, 60],
   [/^(m|mins?|minutes?|)$/, 1],
 ];
 
 /**
- * Reads "2h", "90m", "1h30m", "1.5h", "1d" or a bare number of minutes.
+ * Reads "2h", "90m", "1h30m", "1.5h", "1d", "1w" or a bare number of minutes.
  * Returns { off: true }, { minutes }, or { error }.
  */
 function parseLength(input) {
@@ -19,13 +20,13 @@ function parseLength(input) {
 
   const parts = [...text.matchAll(/(\d+(?:\.\d+)?)\s*([a-z]*)\s*/g)];
   if (parts.length === 0 || parts.map((part) => part[0]).join('') !== text.replace(/^\s+/, '')) {
-    return { error: 'try something like `2h`, `90m`, `1h30m`, or `off`.' };
+    return { error: 'try something like `1w`, `1d`, `2h`, `1hr30m`, or `off`.' };
   }
 
   let minutes = 0;
   for (const [, amount, unit] of parts) {
     const match = UNITS.find(([pattern]) => pattern.test(unit));
-    if (!match) return { error: `don't know the unit \`${unit}\`. use m, h or d.` };
+    if (!match) return { error: `don't know the unit \`${unit}\`. use m, h, d or w.` };
     minutes += Number(amount) * match[1];
   }
 
@@ -35,12 +36,13 @@ function parseLength(input) {
   return { minutes };
 }
 
-/** 150 -> "2h 30m", 1440 -> "1d". */
+/** 150 -> "2h 30m", 1440 -> "1d", 10080 -> "1w". */
 function formatLength(minutes) {
-  const days = Math.floor(minutes / 1440);
+  const weeks = Math.floor(minutes / 10080);
+  const days = Math.floor((minutes % 10080) / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
   const mins = minutes % 60;
-  return [days && `${days}d`, hours && `${hours}h`, mins && `${mins}m`].filter(Boolean).join(' ');
+  return [weeks && `${weeks}w`, days && `${days}d`, hours && `${hours}h`, mins && `${mins}m`].filter(Boolean).join(' ');
 }
 
 /**

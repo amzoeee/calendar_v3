@@ -14,6 +14,9 @@ describe('parseLength', () => {
     expect(parseLength('2 hours')).toEqual({ minutes: 120 });
     expect(parseLength('1d')).toEqual({ minutes: 1440 });
     expect(parseLength('365d')).toEqual({ minutes: 365 * 1440 });
+    expect(parseLength('1w')).toEqual({ minutes: 7 * 1440 });
+    expect(parseLength('2 weeks 3d')).toEqual({ minutes: 17 * 1440 });
+    expect(parseLength('1hr30m')).toEqual({ minutes: 90 });
     expect(parseLength(' 45 MIN ')).toEqual({ minutes: 45 });
   });
 
@@ -38,6 +41,8 @@ describe('formatLength', () => {
     expect(formatLength(90)).toBe('1h 30m');
     expect(formatLength(45)).toBe('45m');
     expect(formatLength(1440 + 60)).toBe('1d 1h');
+    expect(formatLength(7 * 1440)).toBe('1w');
+    expect(formatLength(17 * 1440 + 30)).toBe('2w 3d 30m');
   });
 });
 
