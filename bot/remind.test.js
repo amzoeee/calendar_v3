@@ -13,6 +13,7 @@ describe('parseLength', () => {
     expect(parseLength('1.5h')).toEqual({ minutes: 90 });
     expect(parseLength('2 hours')).toEqual({ minutes: 120 });
     expect(parseLength('1d')).toEqual({ minutes: 1440 });
+    expect(parseLength('365d')).toEqual({ minutes: 365 * 1440 });
     expect(parseLength(' 45 MIN ')).toEqual({ minutes: 45 });
   });
 
@@ -26,7 +27,8 @@ describe('parseLength', () => {
     expect(parseLength('2x').error).toMatch(/unit/);
     expect(parseLength('2h and stuff').error).toBeDefined();
     expect(parseLength('0m').error).toMatch(/at least/);
-    expect(parseLength('8d').error).toMatch(/7 days/);
+    expect(parseLength('1e400d').error).toBeDefined();
+    expect(parseLength('99999999999999999d').error).toMatch(/too long/);
   });
 });
 

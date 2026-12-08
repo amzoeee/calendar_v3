@@ -45,7 +45,7 @@ messages. A line you typed yourself you delete as usual.
 ## Reminders
 
 `/remind-log` and `/remind-fetch` each start a timer, e.g. `length:2h` (also
-`90m`, `1h30m`, `1.5h`, `1d`; between 1 minute and 7 days). When it runs out
+`90m`, `1h30m`, `1.5h`, `30d`; at least 1 minute, no upper limit). When it runs out
 the bot pings you in the channel you set it in, then again every `length` until
 the timer is reset:
 

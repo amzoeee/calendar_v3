@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthorizedBotRequest, listReminders, setReminder } from '@/lib/discord-link';
 
-// Max 7 days, matching what the bot accepts.
-const MAX_MINUTES = 7 * 24 * 60;
-
 // The bot loads these on startup to re-arm its timers.
 export async function GET(request: NextRequest) {
   if (!isAuthorizedBotRequest(request.headers.get('authorization'))) {
@@ -33,8 +30,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'kind must be "log" or "fetch"' }, { status: 400 });
   }
   const minutes = body.minutes;
-  if (minutes !== null && !(Number.isInteger(minutes) && (minutes as number) >= 1 && (minutes as number) <= MAX_MINUTES)) {
-    return NextResponse.json({ error: `minutes must be null or a whole number from 1 to ${MAX_MINUTES}` }, { status: 400 });
+  if (minutes !== null && !(Number.isSafeInteger(minutes) && (minutes as number) >= 1)) {
+    return NextResponse.json({ error: 'minutes must be null or a whole number of at least 1' }, { status: 400 });
   }
   const channelId = typeof body.channelId === 'string' ? body.channelId : '';
   if (minutes !== null && !channelId) {

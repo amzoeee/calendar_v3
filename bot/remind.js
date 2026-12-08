@@ -1,8 +1,6 @@
 // /remind-log and /remind-fetch: a timer per person that pings them when it
 // runs out, then keeps pinging on the same interval until it's reset.
 
-const MAX_MINUTES = 7 * 24 * 60;
-
 const UNITS = [
   [/^(d|days?)$/, 24 * 60],
   [/^(h|hrs?|hours?)$/, 60],
@@ -31,7 +29,7 @@ function parseLength(input) {
 
   minutes = Math.round(minutes);
   if (minutes < 1) return { error: 'that has to be at least 1 minute.' };
-  if (minutes > MAX_MINUTES) return { error: 'that has to be 7 days or less.' };
+  if (!Number.isSafeInteger(minutes)) return { error: "that's too long." };
   return { minutes };
 }
 
@@ -83,4 +81,4 @@ function createReminders(onFire) {
   };
 }
 
-module.exports = { MAX_MINUTES, createReminders, formatLength, parseLength };
+module.exports = { createReminders, formatLength, parseLength };
