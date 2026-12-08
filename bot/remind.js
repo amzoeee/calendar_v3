@@ -20,19 +20,19 @@ function parseLength(input) {
 
   const parts = [...text.matchAll(/(\d+(?:\.\d+)?)\s*([a-z]*)\s*/g)];
   if (parts.length === 0 || parts.map((part) => part[0]).join('') !== text.replace(/^\s+/, '')) {
-    return { error: 'try something like `1w`, `1d`, `2h`, `1hr30m`, or `off`.' };
+    return { error: 'try something like `1w`, `1d`, `2h`, `1hr30m`, or `off`' };
   }
 
   let minutes = 0;
   for (const [, amount, unit] of parts) {
     const match = UNITS.find(([pattern]) => pattern.test(unit));
-    if (!match) return { error: `don't know the unit \`${unit}\`. use m, h, d or w.` };
+    if (!match) return { error: `don't know the unit \`${unit}\`, use m, h, d or w` };
     minutes += Number(amount) * match[1];
   }
 
   minutes = Math.round(minutes);
-  if (minutes < 1) return { error: 'that has to be at least 1 minute.' };
-  if (!Number.isSafeInteger(minutes)) return { error: "that's too long." };
+  if (minutes < 1) return { error: 'that has to be at least 1 minute' };
+  if (!Number.isSafeInteger(minutes)) return { error: "that's too long" };
   return { minutes };
 }
 

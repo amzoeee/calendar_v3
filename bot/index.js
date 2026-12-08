@@ -322,15 +322,15 @@ const handleRemind = (kind) => async (interaction) => {
   if (!result.ok) {
     await interaction.editReply(
       result.error === 'not_linked'
-        ? 'not linked yet, run `/link` first.'
-        : `could not reach trackurtime :( (error: ${result.error || result.status}).`,
+        ? 'not linked yet, run `/link` first'
+        : `could not reach trackurtime :( (error: ${result.error || result.status})`,
     );
     return;
   }
 
   if (minutes === null) {
     reminders.clear(kind, interaction.user.id);
-    await interaction.editReply(`remind-${kind} timer off.`);
+    await interaction.editReply(`remind-${kind} timer off`);
     return;
   }
 
