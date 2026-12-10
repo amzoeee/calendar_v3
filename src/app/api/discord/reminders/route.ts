@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let body: { discordUserId?: unknown; kind?: unknown; minutes?: unknown; channelId?: unknown };
+  let body: { discordUserId?: unknown; kind?: unknown; minutes?: unknown; channelId?: unknown; persistent?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -38,10 +38,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'channelId is required' }, { status: 400 });
   }
 
-  const linked = await setReminder(discordUserId, body.kind, minutes as number | null, channelId || null);
+  if (body.persistent !== undefined && typeof body.persistent !== 'boolean') {
+    return NextResponse.json({ error: 'persistent must be a boolean' }, { status: 400 });
+  }
+  const persistent = body.persistent ?? true;
+
+  const linked = await setReminder(discordUserId, body.kind, minutes as number | null, channelId || null, persistent);
   if (!linked) {
     return NextResponse.json({ error: 'not_linked' }, { status: 403 });
   }
 
-  return NextResponse.json({ kind: body.kind, minutes });
+  return NextResponse.json({ kind: body.kind, minutes, persistent });
 }
