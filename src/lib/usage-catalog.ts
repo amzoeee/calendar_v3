@@ -35,7 +35,9 @@ export const USAGE_CATALOG = {
   'bot.debug_fetch': { group: 'Discord bot', label: '/debug-fetch' },
   'bot.log': { group: 'Discord bot', label: '/log' },
   'bot.link': { group: 'Discord bot', label: '/link' },
-  'bot.whoami': { group: 'Discord bot', label: '/whoami' },
+  // Replaced by /profile; kept so past counts still show.
+  'bot.whoami': { group: 'Discord bot', label: '/whoami (removed)' },
+  'bot.profile': { group: 'Discord bot', label: '/profile' },
   'bot.marker': { group: 'Discord bot', label: '/marker' },
   'bot.clear': { group: 'Discord bot', label: '/clear' },
   'bot.remind_log': { group: 'Discord bot', label: '/remind-log' },

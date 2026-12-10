@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { boundaryText, capWarning, stageText } = createRequire(import.meta.url)('./reply.js');
+const { boundaryText, capWarning, profileText, stageText } = createRequire(import.meta.url)('./reply.js');
 
 describe('stageText', () => {
   it('sends a timed marker along with the lines', () => {
@@ -34,5 +34,31 @@ describe('capWarning', () => {
 
   it('says a stopped scan was cancelled manually', () => {
     expect(capWarning(false, false, 2000, true)).toContain('cancelled manually after 2000 messages');
+  });
+});
+
+describe('profileText', () => {
+  const status = {
+    username: 'test',
+    timeZone: 'America/New_York',
+    postMarker: true,
+    reminders: { log: { minutes: 90, channelId: '42' }, fetch: null },
+  };
+
+  it('lists the account, zone, reminders and marker', () => {
+    expect(profileText(status, 'tester')).toBe(
+      [
+        'trackurtime account: **test**',
+        'discord username: **tester**',
+        'timezone: **America/New_York**',
+        'remind-log: every 1h 30m in <#42>',
+        'remind-fetch: off',
+        '`---` after approving: on',
+      ].join('\n'),
+    );
+  });
+
+  it('says when the link has no timezone', () => {
+    expect(profileText({ ...status, timeZone: null }, 'tester')).toContain('timezone: none on this link');
   });
 });

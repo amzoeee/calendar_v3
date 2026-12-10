@@ -14,7 +14,7 @@ const {
 const config = require('./config');
 const api = require('./api');
 const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, sameTime } = require('./log-lines');
-const { boundaryText, capWarning, chunkLines, stageText } = require('./reply');
+const { boundaryText, capWarning, chunkLines, profileText, stageText } = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
 
 // en-CA formats as YYYY-MM-DD, the shape the calendar wants.
@@ -76,8 +76,8 @@ const commands = [
     .setName('link')
     .setDescription('get a code to connect this discord account to your trackurtime account'),
   new SlashCommandBuilder()
-    .setName('whoami')
-    .setDescription('show which trackurtime account this is linked to'),
+    .setName('profile')
+    .setDescription('show your linked account, timezone and reminder settings'),
   new SlashCommandBuilder()
     .setName('marker')
     .setDescription('choose whether a --- gets posted here after you approve a staged log')
@@ -359,29 +359,17 @@ async function handleLink(interaction) {
   );
 }
 
-async function handleWhoami(interaction) {
-  const result = await api.getLinkStatus(interaction.user.id);
-  if (!result.ok) {
-    await interaction.editReply(`could not reach trackurtime :( (error: ${result.error || result.status}).`);
+async function handleProfile(interaction) {
+  const status = await api.getLinkStatus(interaction.user.id);
+  if (!status.ok) {
+    await interaction.editReply(`could not reach trackurtime :( (error: ${status.error || status.status})`);
     return;
   }
-
-  if (!result.linked) {
-    await interaction.editReply('not linked yet, run `/link` to hook this up to trackurtime.');
+  if (!status.linked) {
+    await interaction.editReply('not linked yet, run `/link` to hook this up to trackurtime');
     return;
   }
-
-  // No zone means the link predates them being recorded; the app reads those
-  // logs in the calendar's own zone until the link is remade.
-  const zone = result.timeZone
-    ? `times are read in **${result.timeZone}**.`
-    : 'no timezone on this link, so times fall back to your trackurtime timezone. run `/link` again to set it.';
-
-  const marker = result.postMarker
-    ? '\na `---` gets posted after you approve.'
-    : '\nno `---` gets posted after you approve.';
-
-  await interaction.editReply(`linked to **${result.username}**, ${zone} ${marker}`);
+  await interaction.editReply(profileText(status, interaction.user.username));
 }
 
 async function handleMarker(interaction) {
@@ -802,7 +790,7 @@ async function handleManualFetch(interaction) {
 
 const handlers = {
   link: handleLink,
-  whoami: handleWhoami,
+  profile: handleProfile,
   fetch: handleFetch,
   marker: handleMarker,
   'manual-fetch': handleManualFetch,

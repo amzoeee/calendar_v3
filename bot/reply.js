@@ -1,6 +1,7 @@
 // Pure helpers for shaping what the bot says back.
 
 const { markerTime } = require('./log-lines');
+const { formatLength } = require('./remind');
 
 /** Where a scan's lines start from, for the reply. */
 function boundaryText(marker, messagesScanned) {
@@ -63,4 +64,20 @@ function chunkLines(lines, budget) {
   return chunks;
 }
 
-module.exports = { boundaryText, capWarning, chunkLines, stageText };
+function reminderText(reminder) {
+  return reminder ? `every ${formatLength(reminder.minutes)} in <#${reminder.channelId}>` : 'off';
+}
+
+/** /profile's reply, from a linked account's status. */
+function profileText(status, discordUsername) {
+  return [
+    `trackurtime account: **${status.username}**`,
+    `discord username: **${discordUsername}**`,
+    `timezone: ${status.timeZone ? `**${status.timeZone}**` : 'none on this link, run `/link` again to set it'}`,
+    `remind-log: ${reminderText(status.reminders?.log)}`,
+    `remind-fetch: ${reminderText(status.reminders?.fetch)}`,
+    `\`---\` after approving: ${status.postMarker ? 'on' : 'off'}`,
+  ].join('\n');
+}
+
+module.exports = { boundaryText, capWarning, chunkLines, profileText, stageText };
