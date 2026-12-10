@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/db';
-import { tags, events } from '@/db/schema';
+import { tags, events, discordStages } from '@/db/schema';
 import { eq, and, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
@@ -9,6 +9,7 @@ import { deleteRecurringSeries, updateRecurringSeries } from '@/lib/recurring';
 import { browserDatetimeToServerDbString, addHoursToDbString } from '@/lib/timezone';
 import { replaceInTitle, retitleKeepingBrackets } from '@/lib/titleParts';
 import { track } from '@/lib/usage';
+import { dropStagesIfNothingPending, type StageRow } from '@/lib/discord-markers';
 import { deleteEventsForUser, insertEventForUser, updateEventForUser, type EventRow } from './mutations';
 
 export async function addEventAction(data: {
@@ -82,27 +83,41 @@ export async function updateEventAction(
   revalidatePath('/calendar', 'layout');
 }
 
-/** Returns the deleted row, so Undo can put it back. */
-export async function deleteEventAction(id: number): Promise<EventRow[]> {
+export interface DeletedEvents {
+  rows: EventRow[];
+  stages: StageRow[];
+}
+
+/** Returns the deleted row and any marker it took with it, so Undo can put them back. */
+export async function deleteEventAction(id: number): Promise<DeletedEvents> {
   const session = await requireAuth();
   track(session.userId, 'event.delete');
 
-  const deleted = await deleteEventsForUser(session.userId, [id]);
+  const rows = await deleteEventsForUser(session.userId, [id]);
+  const stages = rows.some((r) => r.isPending) ? await dropStagesIfNothingPending(session.userId) : [];
 
   revalidatePath('/calendar', 'layout');
-  return deleted;
+  return { rows, stages };
 }
 
-/** Puts back events removed by a delete, under their original ids. */
-export async function reinsertEventsAction(rows: EventRow[]) {
+/** Puts back events and markers removed by a delete, under their original ids. */
+export async function reinsertEventsAction({ rows, stages }: DeletedEvents) {
   const session = await requireAuth();
   track(session.userId, 'undo.event');
   if (rows.length === 0) return;
 
-  await db
-    .insert(events)
-    .values(rows.map((r) => ({ ...r, userId: session.userId })))
-    .onConflictDoNothing();
+  db.transaction((tx) => {
+    tx.insert(events)
+      .values(rows.map((r) => ({ ...r, userId: session.userId })))
+      .onConflictDoNothing()
+      .run();
+    if (stages.length) {
+      tx.insert(discordStages)
+        .values(stages.map((s) => ({ ...s, userId: session.userId })))
+        .onConflictDoNothing()
+        .run();
+    }
+  });
 
   revalidatePath('/calendar', 'layout');
 }
@@ -132,13 +147,13 @@ export async function copyEventAction(id: number) {
   revalidatePath('/calendar', 'layout');
 }
 
-/** Returns the deleted rows, so Undo can put them back. */
-export async function deleteRecurringSeriesAction(recurrenceId: string): Promise<EventRow[]> {
+/** Returns the deleted rows, so Undo can put them back. Staged events are never recurring. */
+export async function deleteRecurringSeriesAction(recurrenceId: string): Promise<DeletedEvents> {
   const session = await requireAuth();
   track(session.userId, 'event.series_delete');
-  const deleted = await deleteRecurringSeries(recurrenceId, session.userId);
+  const rows = await deleteRecurringSeries(recurrenceId, session.userId);
   revalidatePath('/calendar', 'layout');
-  return deleted;
+  return { rows, stages: [] };
 }
 
 export async function updateRecurringSeriesAction(
