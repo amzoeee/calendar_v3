@@ -11,6 +11,7 @@ import {
   ZoomOut,
   X,
   Plus,
+  MessageSquareCode,
 } from 'lucide-react';
 import type { PositionedEvent } from '@/lib/overlap';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
@@ -34,6 +35,8 @@ import { useTimelineZoom } from '@/features/events/useTimelineZoom';
 import type { SubtagDisplay } from '@/lib/tags';
 import type { CalendarTask } from '@/lib/calendarTasks';
 import CalendarDayTasks from '@/features/tasks/components/CalendarDayTasks';
+import LogImportForm from '@/features/import/components/LogImportForm';
+import Overlay from '@/app/components/Overlay';
 
 interface Tag {
   id: number;
@@ -57,6 +60,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
   // Mobile-only: the always-visible desktop "Add Event" panel becomes a FAB +
   // bottom sheet on small screens (there's no room for a persistent side panel).
   const [showMobileAddSheet, setShowMobileAddSheet] = useState<boolean>(false);
+  const [showMobileLogSheet, setShowMobileLogSheet] = useState(false);
 
   // --- Scroll Restoration ---
   const timelineContainerRef = useRef<HTMLDivElement>(null);
@@ -347,7 +351,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     },
     // Off mid-sweep too, so dragging a held touch sideways can't change the day.
     enabled:
-      !editor.isOpen && !showMobileAddSheet && !dragPreview,
+      !editor.isOpen && !showMobileAddSheet && !showMobileLogSheet && !dragPreview,
   });
 
   return (
@@ -358,6 +362,13 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
         <div>
           <h2 className="text-xl font-extrabold tracking-tight">Add Event</h2>
           <div className="mt-4">{renderAddEventForm('desktop-')}</div>
+        </div>
+
+        <div className="border-t border-border pt-4">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Import Discord Log</h3>
+          <div className="mt-2">
+            <LogImportForm variant="compact" />
+          </div>
         </div>
 
         {/* Zoom Controls */}
@@ -399,6 +410,13 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
           aria-label="Add event"
         >
           <Plus className="h-6 w-6" />
+        </button>
+        <button
+          onClick={() => setShowMobileLogSheet(true)}
+          className="md:hidden absolute right-6 bottom-20 z-30 h-10 w-10 rounded-full bg-secondary border border-border text-foreground shadow-xl flex items-center justify-center cursor-pointer"
+          aria-label="Import Discord log"
+        >
+          <MessageSquareCode className="h-5 w-5" />
         </button>
 
         {/* Navigation Header */}
@@ -565,6 +583,29 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
             {renderAddEventForm('mobile-')}
           </div>
         </div>
+      )}
+
+      {showMobileLogSheet && (
+        <Overlay
+          variant="sheet"
+          layerClassName="md:hidden"
+          onClose={() => setShowMobileLogSheet(false)}
+          aria-label="Import Discord log"
+          className="max-h-[85vh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold tracking-tight">Import Discord log</h2>
+            <button
+              type="button"
+              onClick={() => setShowMobileLogSheet(false)}
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <LogImportForm variant="compact" rows={8} autoFocus onStaged={() => setShowMobileLogSheet(false)} />
+        </Overlay>
       )}
 
 
