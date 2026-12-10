@@ -109,6 +109,22 @@ describe('createReminders', () => {
     expect(onFire).toHaveBeenCalledTimes(2);
   });
 
+  it('pings once when not persistent, until reset', () => {
+    const onFire = vi.fn();
+    const reminders = createReminders(onFire);
+    reminders.set('log', 'u1', 60, 'c1', false);
+
+    vi.advanceTimersByTime(10 * 60 * 60_000);
+    expect(onFire).toHaveBeenCalledTimes(1);
+    expect(onFire).toHaveBeenCalledWith(expect.objectContaining({ persistent: false }));
+
+    reminders.reset('log', 'u1', 'c1');
+    vi.advanceTimersByTime(59 * 60_000);
+    expect(onFire).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(10 * 60 * 60_000);
+    expect(onFire).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps people and kinds apart', () => {
     const onFire = vi.fn();
     const reminders = createReminders(onFire);

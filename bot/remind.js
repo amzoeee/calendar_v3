@@ -1,5 +1,6 @@
 // /remind-log and /remind-fetch: a timer per person that pings them when it
-// runs out, then keeps pinging on the same interval until it's reset.
+// runs out. A persistent one keeps pinging on the same interval until it's
+// reset; otherwise it waits for the reset.
 
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
@@ -60,7 +61,8 @@ function createReminders(onFire) {
         wait(reminder, ms - MAX_DELAY_MS);
         return;
       }
-      arm(reminder);
+      if (reminder.persistent) arm(reminder);
+      else reminder.timeout = null;
       onFire(reminder);
     }, Math.min(ms, MAX_DELAY_MS));
   }
@@ -71,10 +73,10 @@ function createReminders(onFire) {
   }
 
   return {
-    set(kind, userId, minutes, channelId) {
+    set(kind, userId, minutes, channelId, persistent = true) {
       const key = keyOf(kind, userId);
       clearTimeout(timers.get(key)?.timeout);
-      const reminder = { kind, userId, minutes, channelId };
+      const reminder = { kind, userId, minutes, channelId, persistent };
       timers.set(key, reminder);
       arm(reminder);
     },
@@ -86,7 +88,7 @@ function createReminders(onFire) {
     get(kind, userId) {
       return timers.get(keyOf(kind, userId)) ?? null;
     },
-    /** Restarts a running timer; a channel, when given, has to match the reminder's. */
+    /** Restarts the timer, also after a one-off ping; a channel, when given, has to match. */
     reset(kind, userId, channelId = null) {
       const reminder = timers.get(keyOf(kind, userId));
       if (reminder && (channelId === null || reminder.channelId === channelId)) arm(reminder);
