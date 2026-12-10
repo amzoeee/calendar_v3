@@ -17,8 +17,8 @@ the web UI. Nothing it does writes to your events directly.
 | `/manual-fetch [date] [merge] [lookback]` | Same scan as `/fetch`, but prints the lines back to you instead of staging anything. For copy-pasting somewhere else. |
 | `/debug-fetch [date] [merge] [military] [user] [lookback]` | Server admins only. Same scan as `/fetch`, but takes lines from `user` (or from everyone if left empty), stages them into **your** calendar, and lists every event it made with its calculated time. Never posts a `---`. |
 | `/clear` | Throws away every event you have staged but not approved yet, same as discarding in the web UI. The reply to a `/fetch` also has a button that does this. |
-| `/remind-log length` | Pings you in this channel whenever you go `length` without a log line here. `length:off` turns it off. |
-| `/remind-fetch length` | Pings you in this channel whenever you go `length` without running `/fetch`. `length:off` turns it off. |
+| `/remind-log length [persistent]` | Pings you in this channel whenever you go `length` without a log line here. `length:off` turns it off. |
+| `/remind-fetch length [persistent]` | Pings you in this channel whenever you go `length` without running `/fetch`. `length:off` turns it off. |
 
 All replies are ephemeral — only you see them — except `/log`'s line, which is
 posted to the channel.
@@ -47,14 +47,15 @@ messages. A line you typed yourself you delete as usual.
 `/remind-log` and `/remind-fetch` each start a timer, e.g. `length:2h` (also
 `90m`, `1hr30m`, `1.5h`, `30d`, `2w`; at least 1 minute, no upper limit). When it runs out
 the bot pings you in the channel you set it in, then again every `length` until
-the timer is reset:
+the timer is reset. With `persistent:false` it pings once and then waits for
+the reset. Either way the reset starts the countdown again. What resets it:
 
 - `/remind-log`: a log line you type in that channel, or a `/log` there.
 - `/remind-fetch`: a `/fetch` that stages something or finds nothing new, from
   any channel.
 
-Running the command again replaces the length and moves the reminder to the
-current channel. Settings are kept in trackurtime, so they survive a bot
+Running the command again replaces the length and `persistent` (which defaults
+to true) and moves the reminder to the current channel. Settings are kept in trackurtime, so they survive a bot
 restart, though the countdown starts over from when the bot came back up.
 Unlinking stops them.
 
