@@ -80,4 +80,19 @@ function profileText(status, discordUsername) {
   ].join('\n');
 }
 
-module.exports = { boundaryText, capWarning, chunkLines, profileText, stageText };
+/**
+ * Pairs each staged event with the messages behind the line it came from.
+ * Walks forward, so lines the app skipped don't shift the rest. `sources[i]`
+ * are the messages behind `lines[i]`.
+ */
+function eventSources(events, lines, sources) {
+  let next = 0;
+  return events.map((event) => {
+    const i = lines.indexOf(event.line, next);
+    if (i === -1) return [];
+    next = i + 1;
+    return sources[i];
+  });
+}
+
+module.exports = { boundaryText, capWarning, chunkLines, eventSources, profileText, stageText };

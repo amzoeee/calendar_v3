@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, sameTime } = createRequire(
+const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, repeatRuns, sameTime } = createRequire(
   import.meta.url
 )(
   './log-lines.js'
@@ -72,6 +72,7 @@ describe('collectLogLines', () => {
     expect(result.markerFound).toBe(true);
     expect(result.startAt).toBe('t1');
     expect(result.latest.line).toBe('1200 lunch');
+    expect(result.sources.map((m) => m.createdAt)).toEqual(['t2', 't3', 't3']);
   });
 
   it('only takes the given author’s lines, but stops at anyone’s marker', () => {
@@ -132,6 +133,11 @@ describe('mergeRepeats', () => {
       '1600 lunch',
       '1700 study',
     ]);
+  });
+
+  it('groups each run by index', () => {
+    expect(repeatRuns(['1400 study', '1500 Study', '1600 lunch'])).toEqual([[0, 1], [2]]);
+    expect(repeatRuns([])).toEqual([]);
   });
 
   it('reads the activity case-insensitively', () => {

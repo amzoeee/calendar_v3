@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
       end: new Date(dbStringToUtcMillis(e.end)).toISOString(),
       title: e.title,
       tag: e.tag,
+      line: e.line,
     })),
   });
 }
