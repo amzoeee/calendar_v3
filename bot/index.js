@@ -204,6 +204,7 @@ async function handleStopScanButton(interaction) {
  * Pulls channel history newest-first, a page at a time, stopping as soon as
  * the scraper has seen a marker — the "dynamic lookback" the feature needs, so
  * a short day costs one request and a long gap keeps expanding up to the cap.
+ * A `time .` just after the marker keeps it going until the line it repeats.
  *
  * `hitCap` distinguishes the two ways this ends without a marker: the search
  * ran out of budget (there may well be more log above) or it ran out of
@@ -246,7 +247,7 @@ async function scanLogLines(channel, userId, control, maxMessages) {
     }
 
     const result = collectLogLines(collected, userId);
-    if (result.markerFound) return { ...result, messagesScanned: collected.length, hitCap: false, stopped: false };
+    if (result.markerFound && !result.unresolved) return { ...result, messagesScanned: collected.length, hitCap: false, stopped: false };
     if (page.size < limit) {
       reachedChannelStart = true;
       break;
@@ -258,10 +259,11 @@ async function scanLogLines(channel, userId, control, maxMessages) {
     await reportProgress(control, collected.length, maxMessages);
   }
 
+  const result = collectLogLines(collected, userId);
   return {
-    ...collectLogLines(collected, userId),
+    ...result,
     messagesScanned: collected.length,
-    hitCap: !reachedChannelStart && !stopped,
+    hitCap: !result.markerFound && !reachedChannelStart && !stopped,
     stopped,
   };
 }
