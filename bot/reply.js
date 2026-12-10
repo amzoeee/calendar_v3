@@ -65,7 +65,9 @@ function chunkLines(lines, budget) {
 }
 
 function reminderText(reminder) {
-  return reminder ? `every ${formatLength(reminder.minutes)} in <#${reminder.channelId}>` : 'off';
+  if (!reminder) return 'off';
+  const length = formatLength(reminder.minutes);
+  return `${reminder.persistent === false ? `once after ${length}` : `every ${length}`} in <#${reminder.channelId}>`;
 }
 
 /** /profile's reply, from a linked account's status. */
