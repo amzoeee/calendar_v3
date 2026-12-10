@@ -29,7 +29,6 @@ import {
   arrangeTagsAction,
 } from '@/features/tags/server/actions';
 import {
-  stageLogAction,
   linkDiscordAction,
   unlinkDiscordAction,
 } from '@/features/import/server/actions';
@@ -59,6 +58,7 @@ import { useConfirm } from '@/app/components/ConfirmDialog';
 import { useUndo } from '@/app/components/UndoToast';
 import type { McpTokenView } from '@/lib/mcp-tokens';
 import McpTokens from './McpTokens';
+import LogImportForm from '@/features/import/components/LogImportForm';
 
 interface Tag {
   id: number;
@@ -238,12 +238,6 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
     setBrowserTz(getBrowserTimeZone());
   }, []);
   
-  // --- Discord Log State ---
-  const [logText, setLogText] = useState('');
-  const [logDateOverride, setLogDateOverride] = useState('');
-  const [logError, setLogError] = useState('');
-  const [isLogStaging, setIsLogStaging] = useState(false);
-
   // --- Discord Link State ---
   const [linkCode, setLinkCode] = useState('');
   const [linkError, setLinkError] = useState('');
@@ -432,30 +426,6 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
           if (res.error) raiseUndo({ message: res.error, undo: null });
         },
       });
-    }
-  };
-
-  // Stage Discord Log handler
-  const handleStageLog = async () => {
-    setLogError('');
-    if (!logText.trim()) {
-      setLogError('Paste some log text first.');
-      return;
-    }
-
-    setIsLogStaging(true);
-    try {
-      const res = await stageLogAction(logText, logDateOverride || null, getBrowserTimeZone());
-      if (res?.error) {
-        setLogError(res.error);
-        setIsLogStaging(false);
-      } else if (res?.success && res.dateUsed) {
-        // Redirect to calendar view for the resolved date
-        router.push(`/calendar/${res.dateUsed}`);
-      }
-    } catch (e: any) {
-      setLogError(e.message || 'Network error staging log');
-      setIsLogStaging(false);
     }
   };
 
@@ -863,39 +833,7 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
           Paste your shorthand log below. The chronological alignment logic will stage these events in pending mode.
         </p>
 
-        <div className="space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-end gap-3">
-            <div className="w-full lg:w-48">
-              <label className="block text-xs font-semibold text-muted-foreground uppercase">
-                Date Override <span className="text-muted-foreground font-normal">(optional)</span>
-              </label>
-              <DateInput
-                value={logDateOverride}
-                onChange={setLogDateOverride}
-                className="mt-1 block w-full rounded bg-secondary border border-border px-3 py-1.5 text-xs text-foreground"
-              />
-            </div>
-            <button
-              onClick={handleStageLog}
-              disabled={isLogStaging}
-              className="px-4 py-2 bg-primary hover:bg-muted disabled:opacity-50 text-primary-foreground rounded text-xs font-bold transition cursor-pointer"
-            >
-              {isLogStaging ? 'Staging...' : 'Stage Discord Log'}
-            </button>
-          </div>
-
-          <div>
-            <textarea
-              value={logText}
-              onChange={(e) => setLogText(e.target.value)}
-              placeholder="Paste Discord text log here...&#10;&#10;Example:&#10;--- Today at 9:00 AM ---&#10;900 Wake up&#10;930 Breakfast&#10;1030 Work&#10;1200 Lunch"
-              rows={6}
-              className="block w-full rounded bg-secondary border border-border px-3 py-2 text-xs font-mono text-foreground resize-vertical"
-            />
-          </div>
-
-          {logError && <p className="text-xs text-red-400 mt-1">{logError}</p>}
-        </div>
+        <LogImportForm />
       </section>
 
       {/* Export Calendar */}
