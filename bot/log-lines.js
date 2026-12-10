@@ -84,8 +84,8 @@ function titleOf(line) {
  * without one the caller knows it hit the end of its search rather than a
  * real boundary. `startAt` is when the marker was posted, since it marks the
  * end of the previous event, or the oldest line's message without one.
- * `latest` is the newest line and the message it came from. `marker` is the
- * marker line itself, trimmed.
+ * `latest` is the newest line and the message it came from, `sources` every
+ * line's message. `marker` is the marker line itself, trimmed.
  */
 function collectLogLines(messages, userId) {
   const entries = [];
@@ -134,6 +134,7 @@ function collectLogLines(messages, userId) {
 
   return {
     lines: entries.map((entry) => entry.line),
+    sources: entries.map((entry) => entry.message),
     markerFound,
     startAt,
     latest: entries.at(-1) ?? null,
@@ -147,13 +148,23 @@ function activityOf(line) {
   return match ? match[3].trim().toLowerCase() : null;
 }
 
+/** Indexes of each run of back-to-back lines with the same activity. */
+function repeatRuns(lines) {
+  const runs = [];
+  lines.forEach((line, i) => {
+    if (i > 0 && activityOf(line) === activityOf(lines[i - 1])) runs.at(-1).push(i);
+    else runs.push([i]);
+  });
+  return runs;
+}
+
 /**
  * Collapses runs of the same activity into one line. A line's time is when
  * that activity *ended*, so the last of the run is kept: `1400 study` then
  * `1500 study` becomes a single study event ending at 1500.
  */
 function mergeRepeats(lines) {
-  return lines.filter((line, i) => i === lines.length - 1 || activityOf(line) !== activityOf(lines[i + 1]));
+  return repeatRuns(lines).map((run) => lines[run.at(-1)]);
 }
 
 /**
@@ -205,5 +216,6 @@ module.exports = {
   markerDayOffset,
   markerTime,
   mergeRepeats,
+  repeatRuns,
   sameTime,
 };
