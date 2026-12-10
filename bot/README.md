@@ -15,7 +15,7 @@ the web UI. Nothing it does writes to your events directly.
 | `/delete-marker [lookback]` | Deletes the newest `---` in the channel, for when one went up by mistake, so the next `/fetch` reads past it again. |
 | `/log name` | Posts `<current time> name` in the channel as a log line, e.g. `2:30pm study`. |
 | `/manual-fetch [date] [merge] [lookback]` | Same scan as `/fetch`, but prints the lines back to you instead of staging anything. For copy-pasting somewhere else. |
-| `/debug-fetch [date] [merge] [military] [user] [lookback]` | Server admins only. Same scan as `/fetch`, but takes lines from `user` (or from everyone if left empty), stages them into **your** calendar, and lists every event it made with its calculated time. Never posts a `---`. |
+| `/debug-fetch [date] [merge] [military] [user] [lookback]` | Server admins only. Same scan as `/fetch`, but takes lines from `user` (or from everyone if left empty), stages them into **your** calendar, and lists every event it made with its calculated time and links to the messages it came from. Never posts a `---`. |
 | `/clear` | Throws away every event you have staged but not approved yet, same as discarding in the web UI. The reply to a `/fetch` also has a button that does this. |
 | `/remind-log length [persistent]` | Pings you in this channel whenever you go `length` without a log line here. `length:off` turns it off. |
 | `/remind-fetch length [persistent]` | Pings you in this channel whenever you go `length` without running `/fetch`. `length:off` turns it off. |
@@ -70,6 +70,10 @@ that start with a valid shorthand time (`9`, `930`, `0930`, `1430`, optionally
 followed by `am`/`pm`), in chronological order. Any line opening with three or more dashes
 counts as a marker, whoever posted it — including the bot — so a shared log
 channel works fine.
+
+A line whose name is just `.`, like `415 .`, repeats the name of your previous
+line, looking above the marker if it's the first one. With `merge` on (the
+default), `410 research` then `415 .` becomes one research event ending at 415.
 
 Once you **approve** the staged batch in the calendar, the bot posts a `---` of
 its own in the channel it took the lines from, so the next `/fetch` picks up

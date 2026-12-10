@@ -13,8 +13,8 @@ const {
 
 const config = require('./config');
 const api = require('./api');
-const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, sameTime } = require('./log-lines');
-const { boundaryText, capWarning, chunkLines, profileText, stageText } = require('./reply');
+const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, repeatRuns, sameTime } = require('./log-lines');
+const { boundaryText, capWarning, chunkLines, eventSources, profileText, stageText } = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
 
 // en-CA formats as YYYY-MM-DD, the shape the calendar wants.
@@ -207,6 +207,7 @@ async function handleStopScanButton(interaction) {
  * Pulls channel history newest-first, a page at a time, stopping as soon as
  * the scraper has seen a marker — the "dynamic lookback" the feature needs, so
  * a short day costs one request and a long gap keeps expanding up to the cap.
+ * A `time .` just after the marker keeps it going until the line it repeats.
  *
  * `hitCap` distinguishes the two ways this ends without a marker: the search
  * ran out of budget (there may well be more log above) or it ran out of
@@ -240,6 +241,7 @@ async function scanLogLines(channel, userId, control, maxMessages) {
       const viaLog = message.author.id === client.user.id && message.interactionMetadata;
       collected.push({
         id: message.id,
+        url: message.url,
         content: message.content,
         authorId: viaLog ? message.interactionMetadata.user.id : message.author.id,
         viaLog: Boolean(viaLog),
@@ -249,7 +251,7 @@ async function scanLogLines(channel, userId, control, maxMessages) {
     }
 
     const result = collectLogLines(collected, userId);
-    if (result.markerFound) return { ...result, messagesScanned: collected.length, hitCap: false, stopped: false };
+    if (result.markerFound && !result.unresolved) return { ...result, messagesScanned: collected.length, hitCap: false, stopped: false };
     if (page.size < limit) {
       reachedChannelStart = true;
       break;
@@ -261,10 +263,11 @@ async function scanLogLines(channel, userId, control, maxMessages) {
     await reportProgress(control, collected.length, maxMessages);
   }
 
+  const result = collectLogLines(collected, userId);
   return {
-    ...collectLogLines(collected, userId),
+    ...result,
     messagesScanned: collected.length,
-    hitCap: !reachedChannelStart && !stopped,
+    hitCap: !result.markerFound && !reachedChannelStart && !stopped,
     stopped,
   };
 }
@@ -558,13 +561,15 @@ function eventLine(event, timeZone) {
 // behind, and listing every event it made so the scheduling can be checked.
 async function handleDebugFetch(interaction) {
   const target = interaction.options.getUser('user');
-  const { lines: scraped, markerFound, marker, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
+  const { lines: scraped, sources, markerFound, marker, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
     interaction.channel,
     target ? target.id : null,
     scanControl(interaction),
     lookbackOf(interaction),
   );
-  const lines = (interaction.options.getBoolean('merge') ?? true) ? mergeRepeats(scraped) : scraped;
+  const runs = (interaction.options.getBoolean('merge') ?? true) ? repeatRuns(scraped) : scraped.map((_, i) => [i]);
+  const lines = runs.map((run) => scraped[run.at(-1)]);
+  const runSources = runs.map((run) => [...new Set(run.map((i) => sources[i]))]);
   const warning = capWarning(markerFound, hitCap, messagesScanned, stopped);
   const source = target ? `<@${target.id}>'s lines` : "everyone's lines";
 
@@ -605,14 +610,25 @@ async function handleDebugFetch(interaction) {
     components: [clearButtonRow()],
   });
 
-  const warnings = result.warnings || [];
-  const body = [...events.map((event) => eventLine(event, result.timeZone)), ...(warnings.length ? ['', ...warnings] : [])];
-  for (const chunk of chunkLines(body, 1900)) {
+  const linked = eventSources(events, lines, runSources).map(
+    (messages, i) =>
+      inlineCode(eventLine(events[i], result.timeZone)) + messages.map((message) => ` [msg](${message.url})`).join(''),
+  );
+  for (const chunk of chunkLines(linked, 1900)) {
     await interaction.followUp({
-      content: '```\n' + chunk.join('\n') + '\n```',
-      flags: MessageFlags.Ephemeral,
+      content: chunk.join('\n'),
+      flags: MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds,
     });
   }
+
+  const warnings = result.warnings || [];
+  for (const chunk of chunkLines(warnings, 1900)) {
+    await interaction.followUp({ content: '```\n' + chunk.join('\n') + '\n```', flags: MessageFlags.Ephemeral });
+  }
+}
+
+function inlineCode(text) {
+  return text.includes('`') ? `\`\` ${text} \`\`` : `\`${text}\``;
 }
 
 async function clearStaged(discordUserId) {

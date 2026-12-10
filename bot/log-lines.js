@@ -56,6 +56,16 @@ function isLogLine(line) {
   return match !== null && isValidShorthandTime(match[1]);
 }
 
+/** Whether a log line is `time .`, meaning "same as my last line". */
+function isRepeatLine(line) {
+  const match = line.trim().match(LOG_LINE);
+  return match !== null && match[3].trim() === '.';
+}
+
+function titleOf(line) {
+  return line.trim().match(LOG_LINE)[3].trim();
+}
+
 /**
  * Walks a channel's messages newest-first and pulls out the log lines written
  * since the last marker.
@@ -66,45 +76,86 @@ function isLogLine(line) {
  * *anyone* (including the bot's own) ends the scan, which is what makes the
  * bot's own marker work as a watermark.
  *
+ * A `time .` line takes the name of its author's previous line, looking past
+ * the marker if it has to. `unresolved` says some still need an earlier line
+ * than `messages` holds; they stay as `.` if none turns up.
+ *
  * Returns the lines chronologically, plus whether a marker was actually found:
  * without one the caller knows it hit the end of its search rather than a
  * real boundary. `startAt` is when the marker was posted, since it marks the
  * end of the previous event, or the oldest line's message without one.
- * `latest` is the newest line and the message it came from. `marker` is the
- * marker line itself, trimmed.
+ * `latest` is the newest line and the message it came from, `sources` every
+ * line's message. `marker` is the marker line itself, trimmed.
  */
 function collectLogLines(messages, userId) {
-  const lines = [];
+  const entries = [];
   let markerFound = false;
   let startAt = null;
-  let latest = null;
   let marker = null;
+  // Authors whose oldest line so far is a `.`, mapped to the title it gets.
+  const before = new Map();
 
-  outer: for (const message of messages) {
+  for (const message of messages) {
     const messageLines = message.content.split(/\r?\n/).reverse();
 
     for (const raw of messageLines) {
+      if (markerFound) {
+        if (before.get(message.authorId) === null && isLogLine(raw) && !isRepeatLine(raw)) {
+          before.set(message.authorId, titleOf(raw));
+        }
+        continue;
+      }
       if (isMarker(raw)) {
         markerFound = true;
         marker = raw.trim();
         startAt = message.createdAt;
-        break outer;
+        continue;
       }
       if (userId !== null && message.authorId !== userId) continue;
       if (isLogLine(raw)) {
-        lines.push(raw.trim());
+        entries.push({ line: raw.trim(), message });
+        before.set(message.authorId, isRepeatLine(raw) ? null : titleOf(raw));
         startAt = message.createdAt;
-        latest ??= { line: raw.trim(), message };
       }
+    }
+    if (markerFound && ![...before.values()].includes(null)) break;
+  }
+
+  entries.reverse();
+  const last = new Map(before);
+  for (const entry of entries) {
+    const author = entry.message.authorId;
+    if (isRepeatLine(entry.line)) {
+      if (last.get(author)) entry.line = entry.line.replace(/\.$/, last.get(author));
+    } else {
+      last.set(author, titleOf(entry.line));
     }
   }
 
-  return { lines: lines.reverse(), markerFound, startAt, latest, marker };
+  return {
+    lines: entries.map((entry) => entry.line),
+    sources: entries.map((entry) => entry.message),
+    markerFound,
+    startAt,
+    latest: entries.at(-1) ?? null,
+    marker,
+    unresolved: [...before.values()].includes(null),
+  };
 }
 
 function activityOf(line) {
   const match = line.trim().match(LOG_LINE);
   return match ? match[3].trim().toLowerCase() : null;
+}
+
+/** Indexes of each run of back-to-back lines with the same activity. */
+function repeatRuns(lines) {
+  const runs = [];
+  lines.forEach((line, i) => {
+    if (i > 0 && activityOf(line) === activityOf(lines[i - 1])) runs.at(-1).push(i);
+    else runs.push([i]);
+  });
+  return runs;
 }
 
 /**
@@ -113,7 +164,7 @@ function activityOf(line) {
  * `1500 study` becomes a single study event ending at 1500.
  */
 function mergeRepeats(lines) {
-  return lines.filter((line, i) => i === lines.length - 1 || activityOf(line) !== activityOf(lines[i + 1]));
+  return repeatRuns(lines).map((run) => lines[run.at(-1)]);
 }
 
 /**
@@ -165,5 +216,6 @@ module.exports = {
   markerDayOffset,
   markerTime,
   mergeRepeats,
+  repeatRuns,
   sameTime,
 };

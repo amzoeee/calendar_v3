@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, sameTime } = createRequire(
+const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, repeatRuns, sameTime } = createRequire(
   import.meta.url
 )(
   './log-lines.js'
@@ -72,6 +72,7 @@ describe('collectLogLines', () => {
     expect(result.markerFound).toBe(true);
     expect(result.startAt).toBe('t1');
     expect(result.latest.line).toBe('1200 lunch');
+    expect(result.sources.map((m) => m.createdAt)).toEqual(['t2', 't3', 't3']);
   });
 
   it('only takes the given author’s lines, but stops at anyone’s marker', () => {
@@ -92,6 +93,39 @@ describe('collectLogLines', () => {
   });
 });
 
+describe('collectLogLines with `time .`', () => {
+  it('repeats the previous name, so merging joins them', () => {
+    const result = collectLogLines([msg('415 .\n420 .'), msg('410 "research" and dm people'), msg('---')], 'me');
+    expect(result.lines).toEqual(['410 "research" and dm people', '415 "research" and dm people', '420 "research" and dm people']);
+    expect(mergeRepeats(result.lines)).toEqual(['420 "research" and dm people']);
+    expect(result.latest.line).toBe('420 "research" and dm people');
+    expect(result.unresolved).toBe(false);
+  });
+
+  it('keeps am/pm and only repeats the same author’s line', () => {
+    const result = collectLogLines([msg('4:15 pm .', 'x'), msg('4:12pm theirs', 'y'), msg('410pm mine', 'x')], null);
+    expect(result.lines).toEqual(['410pm mine', '4:12pm theirs', '4:15 pm mine']);
+  });
+
+  it('looks past the marker, without taking those lines', () => {
+    const result = collectLogLines([msg('415 .'), msg('---', 'bot', 't1'), msg('412 other', 'them'), msg('410 study\n411 .')], 'me');
+    expect(result.lines).toEqual(['415 study']);
+    expect(result.startAt).toBe('t1');
+    expect(result.unresolved).toBe(false);
+  });
+
+  it('says when the line to repeat is further back than it has read', () => {
+    const result = collectLogLines([msg('415 .'), msg('---')], 'me');
+    expect(result.lines).toEqual(['415 .']);
+    expect(result.markerFound).toBe(true);
+    expect(result.unresolved).toBe(true);
+  });
+
+  it('leaves a name that merely contains a dot alone', () => {
+    expect(collectLogLines([msg('415 read ch. 3'), msg('410 a')], 'me').lines).toEqual(['410 a', '415 read ch. 3']);
+  });
+});
+
 describe('mergeRepeats', () => {
   it('keeps the last line of each run, since a line marks when it ended', () => {
     expect(mergeRepeats(['1400 study', '1500 Study', '1600 lunch', '1700 study'])).toEqual([
@@ -99,6 +133,11 @@ describe('mergeRepeats', () => {
       '1600 lunch',
       '1700 study',
     ]);
+  });
+
+  it('groups each run by index', () => {
+    expect(repeatRuns(['1400 study', '1500 Study', '1600 lunch'])).toEqual([[0, 1], [2]]);
+    expect(repeatRuns([])).toEqual([]);
   });
 
   it('reads the activity case-insensitively', () => {
