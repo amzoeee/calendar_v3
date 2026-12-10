@@ -34,6 +34,7 @@ import { useTimelineZoom } from '@/features/events/useTimelineZoom';
 import type { SubtagDisplay } from '@/lib/tags';
 import type { CalendarTask } from '@/lib/calendarTasks';
 import CalendarDayTasks from '@/features/tasks/components/CalendarDayTasks';
+import LogImportForm from '@/features/import/components/LogImportForm';
 
 interface Tag {
   id: number;
@@ -358,6 +359,13 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
         <div>
           <h2 className="text-xl font-extrabold tracking-tight">Add Event</h2>
           <div className="mt-4">{renderAddEventForm('desktop-')}</div>
+        </div>
+
+        <div className="border-t border-border pt-4">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Import Discord Log</h3>
+          <div className="mt-2">
+            <LogImportForm variant="compact" />
+          </div>
         </div>
 
         {/* Zoom Controls */}
