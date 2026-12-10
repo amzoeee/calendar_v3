@@ -69,6 +69,9 @@ const remindCommand = (kind, description) =>
         .setDescription('how long to wait like 1d, 2h, or 1hr30m; "off" turns it off!')
         .setRequired(true)
         .setMaxLength(20),
+    )
+    .addBooleanOption((option) =>
+      option.setName('persistent').setDescription(`keep pinging every length until you ${kind}, defaults to true`),
     );
 
 const commands = [
@@ -276,7 +279,7 @@ const reminders = createReminders((reminder) => {
 });
 
 // The app has the final say, so an unlink or a change made since is honoured.
-async function pingReminder({ kind, userId, minutes, channelId }) {
+async function pingReminder({ kind, userId, minutes, channelId, persistent }) {
   const status = await api.getLinkStatus(userId);
   if (status.ok) {
     const current = status.linked ? status.reminders?.[kind] : null;
@@ -284,8 +287,8 @@ async function pingReminder({ kind, userId, minutes, channelId }) {
       reminders.clear(kind, userId);
       return;
     }
-    if (current.minutes !== minutes || current.channelId !== channelId) {
-      reminders.set(kind, userId, current.minutes, current.channelId);
+    if (current.minutes !== minutes || current.channelId !== channelId || current.persistent !== persistent) {
+      reminders.set(kind, userId, current.minutes, current.channelId, current.persistent);
       return;
     }
   }
@@ -304,8 +307,8 @@ async function loadReminders() {
     setTimeout(loadReminders, 30_000);
     return;
   }
-  for (const { discordUserId, kind, minutes, channelId } of result.reminders) {
-    reminders.set(kind, discordUserId, minutes, channelId);
+  for (const { discordUserId, kind, minutes, channelId, persistent } of result.reminders) {
+    reminders.set(kind, discordUserId, minutes, channelId, persistent);
   }
   console.log(`${result.reminders.length} reminders armed.`);
 }
@@ -318,7 +321,8 @@ const handleRemind = (kind) => async (interaction) => {
   }
 
   const minutes = parsed.off ? null : parsed.minutes;
-  const result = await api.setReminder(interaction.user.id, kind, minutes, interaction.channelId);
+  const persistent = interaction.options.getBoolean('persistent') ?? true;
+  const result = await api.setReminder(interaction.user.id, kind, minutes, interaction.channelId, persistent);
   if (!result.ok) {
     await interaction.editReply(
       result.error === 'not_linked'
@@ -334,11 +338,14 @@ const handleRemind = (kind) => async (interaction) => {
     return;
   }
 
-  reminders.set(kind, interaction.user.id, minutes, interaction.channelId);
+  reminders.set(kind, interaction.user.id, minutes, interaction.channelId, persistent);
   const length = formatLength(minutes);
+  const what = REMIND_TEXT[kind].what;
   await interaction.editReply(
     `remind-${kind} timer set for ${length}! :>\n` +
-      `i'll ping you here whenever you go ${length} without ${REMIND_TEXT[kind].what}`,
+      (persistent
+        ? `i'll ping you here whenever you go ${length} without ${what}, and again every ${length} until you ${kind}`
+        : `i'll ping you here once whenever you go ${length} without ${what}`),
   );
 };
 
