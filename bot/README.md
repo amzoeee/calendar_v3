@@ -70,6 +70,10 @@ followed by `am`/`pm`), in chronological order. Any line opening with three or m
 counts as a marker, whoever posted it — including the bot — so a shared log
 channel works fine.
 
+A line whose name is just `.`, like `415 .`, repeats the name of your previous
+line, looking above the marker if it's the first one. With `merge` on (the
+default), `410 research` then `415 .` becomes one research event ending at 415.
+
 Once you **approve** the staged batch in the calendar, the bot posts a `---` of
 its own in the channel it took the lines from, so the next `/fetch` picks up
 exactly where this one stopped. `/marker on:false` turns that off for your
