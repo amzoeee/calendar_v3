@@ -99,4 +99,52 @@ function eventSources(events, lines, sources) {
   });
 }
 
-module.exports = { boundaryText, capWarning, chunkLines, eventSources, profileText, stageText };
+// ---- /claude
+
+// Discord rejects a message over 2000 characters.
+const MESSAGE_LIMIT = 2000;
+
+/** Why /claude can't run for this person, and how to turn it on. */
+function claudeOffText(reason, publicUrl) {
+  const settings = `${publicUrl}/settings#claude`;
+  if (reason === 'off') return `Claude is switched off for you, turn it on in Settings → Claude in Discord: ${settings}`;
+  return (
+    "Claude isn't set up for you yet. it runs on your own Claude plan:\n" +
+    '1. run `claude setup-token` in a terminal and sign in\n' +
+    `2. paste the token it prints into Settings → Claude in Discord: ${settings}`
+  );
+}
+
+/** The reply when the app couldn't get an answer from Claude. */
+function claudeFailureText(result) {
+  return `${result.reason || 'Claude ran into an error'} :(`;
+}
+
+/**
+ * Splits an answer into messages under Discord's limit, at a line break when
+ * there is one, so a list isn't cut mid-item.
+ */
+function splitAnswer(text, limit = MESSAGE_LIMIT) {
+  const parts = [];
+  let rest = text.trim();
+  while (rest.length > limit) {
+    const cut = rest.lastIndexOf('\n', limit);
+    const at = cut > limit / 2 ? cut : limit;
+    parts.push(rest.slice(0, at).trimEnd());
+    rest = rest.slice(at).trimStart();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+module.exports = {
+  boundaryText,
+  capWarning,
+  chunkLines,
+  eventSources,
+  claudeFailureText,
+  claudeOffText,
+  profileText,
+  splitAnswer,
+  stageText,
+};

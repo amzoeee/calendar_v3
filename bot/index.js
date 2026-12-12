@@ -16,7 +16,17 @@ const {
 const config = require('./config');
 const api = require('./api');
 const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, repeatRuns, sameTime } = require('./log-lines');
-const { boundaryText, capWarning, chunkLines, eventSources, profileText, stageText } = require('./reply');
+const {
+  boundaryText,
+  capWarning,
+  chunkLines,
+  eventSources,
+  claudeFailureText,
+  claudeOffText,
+  profileText,
+  splitAnswer,
+  stageText,
+} = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
 const { addFailureText, addedText, listText, matchChoices } = require('./todos');
 
@@ -164,6 +174,16 @@ const commands = [
     .setDescription('remove a task by its number, without completing it')
     .addIntegerOption(taskNumberOption('the task to remove')),
   new SlashCommandBuilder().setName('tdl').setDescription('show your to-do list, only you see it'),
+  new SlashCommandBuilder()
+    .setName('claude')
+    .setDescription('ask Claude about your tasks, time and calendar, or have it change them')
+    .addStringOption((option) =>
+      option
+        .setName('ask')
+        .setDescription('like: move my essay to friday and add gym every mon 7am')
+        .setRequired(true)
+        .setMaxLength(2000),
+    ),
   new SlashCommandBuilder()
     .setName('todo-pin')
     .setDescription('keep your to-do list pinned, updated whenever a task changes')
@@ -944,6 +964,30 @@ async function handleTaskAutocomplete(interaction) {
   await interaction.respond(result.ok ? matchChoices(result.tasks, interaction.options.getFocused()) : []);
 }
 
+// ---------------------------------------------------------------- claude
+
+// The deferred reply shows "thinking…" while Claude works, which can take a
+// minute when it calls several tools.
+async function handleClaude(interaction) {
+  const result = await api.askClaude(interaction.user.id, interaction.options.getString('ask'));
+  if (!result.ok) {
+    await interaction.editReply(
+      result.error === 'claude_off'
+        ? claudeOffText(result.reason, config.publicUrl)
+        : result.error === 'claude_failed'
+          ? claudeFailureText(result)
+          : appFailure(result),
+    );
+    // A failure part-way can still have changed tasks.
+    if (result.error === 'claude_failed') requestPinSync();
+    return;
+  }
+  const [first, ...more] = splitAnswer(result.answer);
+  await interaction.editReply(first);
+  for (const part of more) await interaction.followUp({ content: part, flags: MessageFlags.Ephemeral });
+  requestPinSync();
+}
+
 // Pinning has needed its own permission since Discord split it out of
 // Manage Messages in 2025.
 const PIN_PERMISSIONS = [
@@ -1098,6 +1142,7 @@ const handlers = {
   tdr: handleTdr,
   tdl: handleTdl,
   'todo-pin': handleTodoPin,
+  claude: handleClaude,
 };
 
 // Commands whose reply is meant for the channel rather than just the caller.

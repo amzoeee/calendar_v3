@@ -92,6 +92,15 @@ describe('/tda replies', () => {
       "you don't have a tag called `#gym`, your task tags are: none yet\nnothing was added",
     );
   });
+
+  it("says in a small line why Claude's reading wasn't used", () => {
+    const fallback = { kind: 'usage_limit', reason: "your Claude plan's usage limit is reached, resets 3pm" };
+    expect(addedText({ number: 1, title: 'essay', board: 'Inbox', tags: [], fallback })).toBe(
+      "added `1` **essay**\n~Inbox\n-# read with the fixed rules: your Claude plan's usage limit is reached, resets 3pm",
+    );
+    expect(addFailureText({ error: 'no_title', fallback })).toMatch(/like `\/tda essay fri`\n-# read with the fixed rules: /);
+    expect(addedText({ number: 1, title: 'essay', board: 'Inbox', tags: [], fallback: null })).toBe('added `1` **essay**\n~Inbox');
+  });
 });
 
 describe('pinText', () => {

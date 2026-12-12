@@ -60,6 +60,14 @@ function matchChoices(tasks, typed) {
   return matches.slice(0, 25).map((t) => ({ name: choiceName(t), value: t.number }));
 }
 
+/**
+ * A small line under a /tda reply when Claude is on but its reading wasn't
+ * used, saying why; empty otherwise.
+ */
+function fallbackLine(result) {
+  return result.fallback ? `\n-# read with the fixed rules: ${result.fallback.reason}` : '';
+}
+
 /** The /tda reply: what it added and what it read out of the text. */
 function addedText(added) {
   const read = [
@@ -69,11 +77,15 @@ function addedText(added) {
     `~${added.board}`,
     ...added.tags.map((tag) => `#${tag}`),
   ].filter(Boolean);
-  return `added \`${added.number}\` **${added.title}**\n${read.join(' · ')}`;
+  return `added \`${added.number}\` **${added.title}**\n${read.join(' · ')}${fallbackLine(added)}`;
 }
 
 /** Why /tda added nothing. */
 function addFailureText(result) {
+  return addFailureReason(result) + fallbackLine(result);
+}
+
+function addFailureReason(result) {
   const names = (list, sigil) => (list.length ? list.map((n) => `${sigil}${n}`).join(', ') : 'none yet');
   switch (result.error) {
     case 'unknown_board':

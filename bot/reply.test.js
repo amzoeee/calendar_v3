@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { boundaryText, capWarning, eventSources, profileText, stageText } = createRequire(import.meta.url)('./reply.js');
+const { boundaryText, capWarning, claudeFailureText, claudeOffText, eventSources, profileText, splitAnswer, stageText } = createRequire(
+  import.meta.url,
+)('./reply.js');
 
 describe('stageText', () => {
   it('sends a timed marker along with the lines', () => {
@@ -89,5 +91,30 @@ describe('eventSources', () => {
       [],
       ['m5'],
     ]);
+  });
+});
+
+describe('/claude replies', () => {
+  it('says how to set Claude up, or that it is switched off', () => {
+    const setup = claudeOffText('no_token', 'https://t.example');
+    expect(setup).toContain('`claude setup-token`');
+    expect(setup).toContain('https://t.example/settings#claude');
+    expect(claudeOffText('off', 'https://t.example')).toMatch(/^Claude is switched off for you/);
+  });
+
+  it('passes the reason through', () => {
+    expect(claudeFailureText({ reason: "your Claude plan's usage limit is reached, resets 3pm" })).toBe(
+      "your Claude plan's usage limit is reached, resets 3pm :(",
+    );
+  });
+
+  it('splits a long answer at line breaks under the limit', () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `${i} ${'x'.repeat(90)}`);
+    const parts = splitAnswer(lines.join('\n'), 1000);
+    expect(parts.every((p) => p.length <= 1000)).toBe(true);
+    expect(parts.join('\n')).toBe(lines.join('\n'));
+    expect(splitAnswer('short')).toEqual(['short']);
+    // One long line still gets cut.
+    expect(splitAnswer('y'.repeat(2500)).map((p) => p.length)).toEqual([2000, 500]);
   });
 });

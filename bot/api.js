@@ -2,8 +2,13 @@ const config = require('./config');
 
 // Well inside the 15 minutes Discord gives to answer a deferred command.
 const TIMEOUT_MS = 15_000;
+// With Claude on, /tda waits for Claude to read the line (the app gives up
+// after 30 seconds and uses the fixed rules), and /claude for a whole answer
+// (the app gives up after 4 minutes).
+const TDA_TIMEOUT_MS = 60_000;
+const CLAUDE_TIMEOUT_MS = 5 * 60_000;
 
-async function call(path, { method = 'GET', body } = {}) {
+async function call(path, { method = 'GET', body, timeoutMs = TIMEOUT_MS } = {}) {
   let response;
   try {
     response = await fetch(`${config.apiUrl}${path}`, {
@@ -13,7 +18,7 @@ async function call(path, { method = 'GET', body } = {}) {
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     // Down, restarting, or hung: callers show this as "could not reach".
@@ -57,7 +62,11 @@ const acknowledgeMarkers = (ids) => call('/api/discord/markers', { method: 'POST
 
 const listTodos = (discordUserId) => call(`/api/discord/todos?discordUserId=${encodeURIComponent(discordUserId)}`);
 
-const addTodo = (discordUserId, text) => call('/api/discord/todos', { method: 'POST', body: { discordUserId, text } });
+const addTodo = (discordUserId, text) =>
+  call('/api/discord/todos', { method: 'POST', body: { discordUserId, text }, timeoutMs: TDA_TIMEOUT_MS });
+
+const askClaude = (discordUserId, text) =>
+  call('/api/discord/claude', { method: 'POST', body: { discordUserId, text }, timeoutMs: CLAUDE_TIMEOUT_MS });
 
 const completeTodo = (discordUserId, number) =>
   call('/api/discord/todos/complete', { method: 'POST', body: { discordUserId, number } });
@@ -109,6 +118,7 @@ module.exports = {
   acknowledgePin,
   addTodo,
   acknowledgeMessages,
+  askClaude,
   clearStaged,
   completeTodo,
   createLinkCode,
