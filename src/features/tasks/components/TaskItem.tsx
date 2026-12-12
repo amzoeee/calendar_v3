@@ -12,6 +12,8 @@ import {
 import { flattenTaskTree, MAX_TASK_DEPTH, type TaskNode } from '@/lib/tasks';
 import { displayTitle, repeatLabel } from '@/lib/taskSchedule';
 import { reminderFired } from '../reminders';
+import { asPriority, PRIORITY_RING } from '../priority';
+import { PRIORITY_LABELS } from '@/lib/tasks';
 import { type ColumnHandlers } from '../types';
 import EditableTitle from './EditableTitle';
 import DueChip from './DueChip';
@@ -61,6 +63,8 @@ export default function TaskItem({
   const height = Math.max(...descendants.map((n) => n.depth)) - node.depth;
   const dragging = handlers.draggingId != null && subtreeIds.includes(handlers.draggingId);
   const rowTags = handlers.tagsFor(node.id);
+  const priority = asPriority(node.priority);
+  const priorityNote = priority ? ` (${PRIORITY_LABELS[priority].toLowerCase()} priority)` : '';
 
   return (
     <div
@@ -95,12 +99,13 @@ export default function TaskItem({
         aria-label={
           done
             ? `Mark “${displayTitle(node.title, node.counterValue)}” not done`
-            : `Mark “${displayTitle(node.title, node.counterValue)}” done`
+            : `Mark “${displayTitle(node.title, node.counterValue)}”${priorityNote} done`
         }
+        title={priority && !done ? `${PRIORITY_LABELS[priority]} priority` : undefined}
         className={`mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
           done
             ? 'bg-primary border-primary text-primary-foreground'
-            : 'border-muted-foreground hover:border-foreground'
+            : PRIORITY_RING[priority]
         }`}
       >
         {done && <Check className="h-3 w-3" strokeWidth={3} />}

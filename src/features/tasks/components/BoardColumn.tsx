@@ -382,6 +382,7 @@ export default function BoardColumn({
       >
         <TaskComposer
           board={board}
+          boards={boards}
           availableTags={availableTags}
           addTask={handlers.addTask}
           registerComposer={registerComposer}

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CalendarPlus, SkipForward } from 'lucide-react';
 import { type TaskRow } from '@/lib/tasks';
-import { postponeLabel, REPEAT_OPTIONS } from '@/lib/taskSchedule';
+import { postponeLabel, repeatLabel, REPEAT_OPTIONS } from '@/lib/taskSchedule';
 import Select from '@/app/components/Select';
 import { FIELD_CLASS } from '../fieldClass';
 
@@ -60,7 +60,13 @@ export default function RepeatPicker({
           commit({ rrule: v });
         }}
         className={`${field} w-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`}
-        options={REPEAT_OPTIONS.map((o) => ({ value: o.rrule ?? '', label: o.label }))}
+        options={[
+          ...REPEAT_OPTIONS.map((o) => ({ value: o.rrule ?? '', label: o.label })),
+          // A rule typed as text ("every 3rd fri") isn't one of the presets.
+          ...(task.rrule && !REPEAT_OPTIONS.some((o) => o.rrule === task.rrule)
+            ? [{ value: task.rrule, label: repeatLabel(task.rrule)! }]
+            : []),
+        ]}
       />
 
       {!hasDeadline && (

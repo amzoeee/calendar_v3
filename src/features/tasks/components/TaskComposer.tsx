@@ -1,24 +1,30 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
-import { type NewTaskDetails } from '@/lib/tasks';
+import { type NewTaskDetails, type Priority } from '@/lib/tasks';
 import { DEFAULT_REMIND_TIME } from '@/lib/taskSchedule';
+import { getBrowserTimeZone } from '@/lib/timezone';
+import { parseTaskText, resolveNames } from '@/lib/task-text';
 import DateInput from '@/app/components/DateInput';
 import TimeInput from '@/app/components/TimeInput';
 import { FIELD_CLASS } from '../fieldClass';
-import { type VisibleBoard, type TaskTag, type ColumnHandlers } from '../types';
+import { type BoardSummary, type VisibleBoard, type TaskTag, type ColumnHandlers } from '../types';
 import ReminderPicker from './ReminderPicker';
 import TagPicker from './TagPicker';
+import PriorityPicker from './PriorityPicker';
+import ComposerPreview from './ComposerPreview';
 
 /** A column's new-task input, with its expandable deadline/reminder/tags half. */
 export default function TaskComposer({
   board,
+  boards,
   availableTags,
   addTask,
   registerComposer,
 }: {
   board: VisibleBoard;
+  boards: BoardSummary[];
   availableTags: TaskTag[];
   addTask: ColumnHandlers['addTask'];
   registerComposer: (boardId: number, el: HTMLInputElement | null) => void;
@@ -34,14 +40,37 @@ export default function TaskComposer({
   const [draftRemindMinutes, setDraftRemindMinutes] = useState<number | null>(null);
   const [draftRemindDays, setDraftRemindDays] = useState<number | null>(null);
   const [draftRemindTime, setDraftRemindTime] = useState(DEFAULT_REMIND_TIME);
+  const [draftPriority, setDraftPriority] = useState<Priority>(0);
+  // "Not a date" for what's being typed: the date words stay in the title.
+  const [datesOff, setDatesOff] = useState(false);
+  // When the text was last typed, so "tom" and "in 2 hours" count from then.
+  const [typedAt, setTypedAt] = useState(0);
+
+  // The title read the way /tda in Discord reads it: dates, repeats,
+  // !priority, #tags and ~list come out of the text.
+  const parsed = useMemo(() => {
+    if (!composerValue.trim()) return null;
+    const text = parseTaskText(composerValue, {
+      now: typedAt,
+      timeZone: getBrowserTimeZone(),
+      dates: !datesOff,
+    });
+    return { text, names: resolveNames(text, boards, availableTags) };
+  }, [composerValue, typedAt, datesOff, boards, availableTags]);
+  const typed = parsed?.text;
+  const blocked =
+    parsed != null && (parsed.names.unknownBoard != null || parsed.names.unknownTags.length > 0 || !parsed.text.title);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // What's set in the panel wins over what was typed; tags add up.
   const composerDetails: NewTaskDetails = {
-    dueDate: draftDate || null,
-    dueTime: draftTime || null,
-    asap: draftAsap,
-    tagIds: draftTagIds,
+    dueDate: draftDate || typed?.due?.date || null,
+    dueTime: draftDate ? draftTime || null : (typed?.due?.time ?? null),
+    asap: draftAsap || (!draftDate && Boolean(typed?.asap)),
+    rrule: draftDate || draftAsap ? null : (typed?.rrule ?? null),
+    tagIds: [...new Set([...draftTagIds, ...(parsed?.names.tags.map((t) => t.id) ?? [])])],
+    priority: draftPriority || typed?.priority || 0,
     remindOffsetMinutes: draftRemindMinutes,
     remindOffsetDays: draftRemindDays,
     remindTimeOfDay: draftRemindDays != null ? draftRemindTime : null,
@@ -57,6 +86,8 @@ export default function TaskComposer({
     setDraftRemindMinutes(null);
     setDraftRemindDays(null);
     setDraftRemindTime(DEFAULT_REMIND_TIME);
+    setDraftPriority(0);
+    setDatesOff(false);
   };
 
   const closeDetails = () => {
@@ -74,12 +105,18 @@ export default function TaskComposer({
             registerComposer(board.id, el);
           }}
           value={composerValue}
-          onChange={(e) => setComposerValue(e.target.value)}
+          onChange={(e) => {
+            setComposerValue(e.target.value);
+            setTypedAt(Date.now());
+            if (!e.target.value.trim()) setDatesOff(false);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
+              // An unknown #tag or ~list is shown below rather than dropped.
+              if (!parsed || blocked) return;
               addTask(
-                board.id,
-                composerValue,
+                parsed.names.board?.id ?? board.id,
+                parsed.text.title,
                 null,
                 composerDetails,
                 board.virtual === 'starred'
@@ -113,6 +150,17 @@ export default function TaskComposer({
           )}
         </button>
       </div>
+
+      {parsed && (
+        <ComposerPreview
+          parsed={parsed.text}
+          resolved={parsed.names}
+          onNotADate={() => {
+            setDatesOff(true);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
 
       {/* Deadline, reminder and tags before the task exists, so the common
           case — "read chapter 4, due Friday, #school" — is one step
@@ -171,6 +219,7 @@ export default function TaskComposer({
               onRemindTimeChange={setDraftRemindTime}
             />
           )}
+          <PriorityPicker value={draftPriority} onChange={setDraftPriority} />
           <TagPicker all={availableTags} selected={draftTagIds} onChange={setDraftTagIds} />
         </div>
       )}

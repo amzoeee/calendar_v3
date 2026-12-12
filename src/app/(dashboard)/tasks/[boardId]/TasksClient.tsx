@@ -33,6 +33,7 @@ import {
   VIRTUAL_LIST_NAMES,
   VIRTUAL_SORT_COOKIE_PREFIX,
   type NewTaskDetails,
+  type Priority,
   type SortMode,
   type VirtualList,
   type TaskRow,
@@ -59,6 +60,7 @@ import {
   postponeOccurrenceAction,
   restoreTaskDeadlineAction,
   setTaskReminderActiveAction,
+  setTaskPriorityAction,
 } from '@/features/tasks/server/actions';
 import { dateToServerDbString, pacificDbStringToDate } from '@/lib/timezone';
 import { formatDue, displayTitle } from '@/lib/taskSchedule';
@@ -73,6 +75,8 @@ import EditTaskDialog from '@/features/tasks/components/EditTaskDialog';
 import SchedulePicker from '@/features/tasks/components/SchedulePicker';
 import RepeatPicker from '@/features/tasks/components/RepeatPicker';
 import TagPicker from '@/features/tasks/components/TagPicker';
+import PriorityPicker from '@/features/tasks/components/PriorityPicker';
+import { asPriority } from '@/features/tasks/priority';
 import BoardNameDialog from '@/features/tasks/components/BoardNameDialog';
 
 interface TasksClientProps {
@@ -398,6 +402,12 @@ export default function TasksClient({
     const next = row.isStarred ? 0 : 1;
     patchLocal([row.id], { isStarred: next });
     run(() => setTaskStarredAction(row.id, next === 1));
+  };
+
+  const setPriority = (row: TaskRow, priority: Priority) => {
+    if (row.priority === priority) return;
+    patchLocal([row.id], { priority });
+    run(() => setTaskPriorityAction(row.id, priority));
   };
 
   const setReminderActive = (row: TaskRow, active: boolean) => {
@@ -746,6 +756,11 @@ export default function TasksClient({
               className="w-full rounded bg-secondary border border-border px-2.5 py-2 md:py-1 text-sm md:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-y"
             />
           </label>
+
+          <div className="space-y-1">
+            <span className="text-[11px] md:text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Priority</span>
+            <PriorityPicker value={asPriority(selected.priority)} onChange={(p) => setPriority(selected, p)} />
+          </div>
 
           <SchedulePicker
             key={`sched-${selected.id}`}
