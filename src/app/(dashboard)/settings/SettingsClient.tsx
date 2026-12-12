@@ -60,6 +60,8 @@ import { useUndo } from '@/app/components/UndoToast';
 import type { McpTokenView } from '@/lib/mcp-tokens';
 import McpTokens from './McpTokens';
 import GoogleCalendar from './GoogleCalendar';
+import Claude from './Claude';
+import type { ClaudeSettingsView } from '@/features/claude/models';
 import type { GoogleCalendarView } from '@/features/google-calendar/server/connection';
 
 interface Tag {
@@ -150,6 +152,7 @@ interface SettingsClientProps {
   discordLinks: DiscordLinkView[];
   mcpTokens: McpTokenView[];
   googleCalendar: { connection: GoogleCalendarView | null } | null;
+  claude: { available: boolean; settings: ClaudeSettingsView };
 }
 
 const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
@@ -157,7 +160,7 @@ const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
   parent: 'Parent tag',
 };
 
-export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens, googleCalendar }: SettingsClientProps) {
+export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens, googleCalendar, claude }: SettingsClientProps) {
   const router = useRouter();
   const { confirm } = useConfirm();
   const { raiseUndo } = useUndo();
@@ -1122,6 +1125,8 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
       <McpTokens tokens={mcpTokens} />
 
       {googleCalendar && <GoogleCalendar connection={googleCalendar.connection} />}
+
+      <Claude available={claude.available} settings={claude.settings} />
 
       {/* Build info */}
       <footer className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pb-2 text-xs text-muted-foreground">

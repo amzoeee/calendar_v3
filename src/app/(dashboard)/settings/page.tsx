@@ -8,6 +8,8 @@ import { getLinksForUser } from '@/lib/discord-link';
 import { listMcpTokens } from '@/lib/mcp-tokens';
 import { getGoogleCalendarConnection, googleCalendarConfig } from '@/features/google-calendar/server/connection';
 import { getTags } from '@/features/tags/server/queries';
+import { getClaudeSettings } from '@/features/claude/server/settings';
+import { hasEncryptionKey } from '@/lib/secret-box';
 
 export default async function SettingsPage() {
   const session = await getSession();
@@ -28,6 +30,7 @@ export default async function SettingsPage() {
       mcpTokens={await listMcpTokens(session.userId)}
       // Null hides the section: the server has no Google credentials.
       googleCalendar={googleCalendarConfig() ? { connection: await getGoogleCalendarConnection(session.userId) } : null}
+      claude={{ available: hasEncryptionKey(), settings: await getClaudeSettings(session.userId) }}
     />
   );
 }
