@@ -17,6 +17,7 @@ import {
   deleteTaskRows,
   EMPTY_SNAPSHOT,
   insertTaskSnapshot,
+  moveTaskToBoard,
   replaceTaskTags,
   resolveReminder,
   rollForward,
@@ -832,36 +833,7 @@ export async function setTaskRecurrenceAction(
 export async function moveTaskToBoardAction(id: number, boardId: number): Promise<void> {
   const session = await requireAuth();
   track(session.userId, 'task.move_board');
-
-  const [board] = await db
-    .select({ id: taskBoards.id })
-    .from(taskBoards)
-    .where(and(eq(taskBoards.id, boardId), eq(taskBoards.userId, session.userId)))
-    .limit(1);
-  if (!board) throw new Error('Board not found');
-
-  const ids = await subtreeIds(id, session.userId);
-  if (ids.length === 0) throw new Error('Task not found');
-
-  // The subtree keeps its internal shape; only the root rejoins the top level
-  // of its new board, above whatever is already there.
-  const [{ minOrder }] = await db
-    .select({ minOrder: sql<number>`coalesce(min(${tasks.orderIndex}), 0)` })
-    .from(tasks)
-    .where(
-      and(eq(tasks.userId, session.userId), eq(tasks.boardId, boardId), isNull(tasks.parentId))
-    );
-
-  await db
-    .update(tasks)
-    .set({ boardId })
-    .where(and(inArray(tasks.id, ids), eq(tasks.userId, session.userId)));
-
-  await db
-    .update(tasks)
-    .set({ parentId: null, depth: 0, orderIndex: minOrder - 1 })
-    .where(and(eq(tasks.id, id), eq(tasks.userId, session.userId)));
-
+  await moveTaskToBoard(session.userId, id, boardId);
   await refresh(session.userId);
 }
 

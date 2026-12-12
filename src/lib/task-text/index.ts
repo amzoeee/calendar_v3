@@ -10,7 +10,7 @@ import { type Priority } from '../tasks';
 import { clockAt, findPhrases, type Due, type Phrase } from './dates';
 import { describeRrule, findRepeat } from './repeat';
 
-export { describeRrule } from './repeat';
+export { describeRrule, normalizeRrule } from './repeat';
 export type { Due } from './dates';
 
 export interface TaskTextOptions {

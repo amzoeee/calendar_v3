@@ -392,6 +392,8 @@ export async function replaceTaskTags(
 export interface CreateTaskInput extends NewTaskDetails {
   /** The text the title was parsed from, kept for "Not a date". */
   sourceText?: string | null;
+  /** The title that text was read as (see tasks.sourceTitle). */
+  sourceTitle?: string | null;
 }
 
 /** Adds a task. Dates in `details` are wall-clock in `tz`. */
@@ -479,6 +481,7 @@ export async function createTask(
       // A repeat rolls forward from a deadline, so it needs one.
       rrule: dueDatetime ? (details.rrule ?? null) : null,
       sourceText: details.sourceText ?? null,
+      sourceTitle: details.sourceText ? (details.sourceTitle ?? trimmed) : null,
       ...reminder,
     })
     .returning({ id: tasks.id });
@@ -546,6 +549,94 @@ export async function setTaskCompleted(
 
   await tasksChanged(userId);
   return { changed: changing.map((r) => r.id), rolled };
+}
+
+/**
+ * Move a task and everything under it to another board. The subtree keeps
+ * its internal shape; only the root rejoins the top level of its new board,
+ * above whatever is already there.
+ */
+export async function moveTaskToBoard(userId: number, id: number, boardId: number): Promise<void> {
+  const [board] = await db
+    .select({ id: taskBoards.id })
+    .from(taskBoards)
+    .where(and(eq(taskBoards.id, boardId), eq(taskBoards.userId, userId)))
+    .limit(1);
+  if (!board) throw new Error('Board not found');
+
+  const ids = await subtreeIds(id, userId);
+  if (ids.length === 0) throw new Error('Task not found');
+
+  const [{ minOrder }] = await db
+    .select({ minOrder: sql<number>`coalesce(min(${tasks.orderIndex}), 0)` })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), eq(tasks.boardId, boardId), isNull(tasks.parentId)));
+
+  await db
+    .update(tasks)
+    .set({ boardId })
+    .where(and(inArray(tasks.id, ids), eq(tasks.userId, userId)));
+
+  await db
+    .update(tasks)
+    .set({ parentId: null, depth: 0, orderIndex: minOrder - 1 })
+    .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+}
+
+/**
+ * Sets a deadline ("YYYY-MM-DD", optional "HH:MM", wall-clock in `tz`), or
+ * clears it, or makes the task ASAP. A reminder keeps its offset and moves
+ * with the deadline; no deadline means no reminder, and no repeat either,
+ * since a repeat rolls on from a deadline.
+ */
+export async function setTaskDue(
+  userId: number,
+  tz: string,
+  id: number,
+  due: { date: string; time: string | null } | null,
+  asap = false
+): Promise<void> {
+  const [task] = await db
+    .select({
+      rrule: tasks.rrule,
+      remindOffsetMinutes: tasks.remindOffsetMinutes,
+      remindOffsetDays: tasks.remindOffsetDays,
+      remindTimeOfDay: tasks.remindTimeOfDay,
+    })
+    .from(tasks)
+    .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
+    .limit(1);
+  if (!task) throw new Error('Task not found');
+
+  if (!due) {
+    await db
+      .update(tasks)
+      .set({
+        dueDatetime: null,
+        dueHasTime: 0,
+        dueAsap: asap ? 1 : 0,
+        rrule: null,
+        counterValue: null,
+        counterEnd: null,
+        remindAt: null,
+        remindOffsetMinutes: null,
+        remindOffsetDays: null,
+        remindTimeOfDay: null,
+      })
+      .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+    return;
+  }
+
+  const dueDatetime = browserDatetimeToServerDbString(`${due.date}T${due.time || END_OF_DAY}`, tz);
+  await db
+    .update(tasks)
+    .set({
+      dueDatetime,
+      dueHasTime: due.time ? 1 : 0,
+      dueAsap: 0,
+      remindAt: computeRemindAt(dueDatetime, task.remindOffsetMinutes, task.remindOffsetDays, task.remindTimeOfDay, tz),
+    })
+    .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
 }
 
 /** Deletes a task and its subtasks; the snapshot is what Undo puts back. */

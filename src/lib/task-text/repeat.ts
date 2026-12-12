@@ -283,3 +283,33 @@ export function describeRrule(rrule: string, due?: string | null): string | null
       return null;
   }
 }
+
+const DAY = RRULE_DAYS.slice(1).join('|');
+
+/**
+ * `rrule` in the form toRrule writes, or null when it isn't a rule this
+ * grammar could have written. For rules from elsewhere: Claude, MCP clients.
+ */
+export function normalizeRrule(rrule: string): string | null {
+  const parts = new Map<string, string>();
+  for (const part of rrule.trim().replace(/^RRULE:/i, '').split(';')) {
+    const [key, value, ...rest] = part.split('=');
+    if (!key || value === undefined || rest.length) return null;
+    parts.set(key.trim().toUpperCase(), value.trim().toUpperCase());
+  }
+  const freq = parts.get('FREQ');
+  const interval = parts.get('INTERVAL') ?? '1';
+  const byDay = parts.get('BYDAY');
+  const byMonthDay = parts.get('BYMONTHDAY');
+  if ([...parts.keys()].some((k) => !['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY'].includes(k))) return null;
+  if (!freq || !['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq)) return null;
+  if (!/^[1-9]\d{0,2}$/.test(interval)) return null;
+  if (byDay) {
+    const weekly = new RegExp(`^(${DAY})(,(${DAY}))*$`).test(byDay);
+    const nth = new RegExp(`^(-1|[1-5])(${DAY})$`).test(byDay);
+    if (!(freq === 'WEEKLY' && weekly) && !(freq === 'MONTHLY' && nth)) return null;
+  }
+  if (byMonthDay && !(freq === 'MONTHLY' && /^([1-9]|[12]\d|3[01])$/.test(byMonthDay) && !byDay)) return null;
+  const rule = [`FREQ=${freq}`, `INTERVAL=${interval}`, ...(byDay ? [`BYDAY=${byDay}`] : []), ...(byMonthDay ? [`BYMONTHDAY=${byMonthDay}`] : [])].join(';');
+  return describeRrule(rule) ? rule : null;
+}
