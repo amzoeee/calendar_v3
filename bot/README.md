@@ -25,6 +25,7 @@ completes and lists trackurtime tasks, see [To-dos](#to-dos).
 | `/tdr number` | Removes task `number` without completing it. Autocompletes too. |
 | `/tdl` | Lists your open tasks. |
 | `/todo-pin where:here\|dm\|off` | Keeps a pinned copy of your list in this channel, in a DM with the bot, or nowhere. |
+| `/claude ask` | Asks Claude to answer a question or make changes, e.g. `/claude move my essay to friday and add gym every mon 7am`. See [Claude](#claude). |
 
 All replies are ephemeral — only you see them — except `/log`'s line and the
 `/todo-pin` list, which are posted to the channel.
@@ -184,6 +185,29 @@ of 1:45am or 1:45pm comes next. Times like `1430` or `0030` are still 24h.
 `/manual-fetch` heads its output with that date and a `---` (or the timed marker it stopped at), which is the shape
 the calendar's own paste form reads, so the block you copy carries its day with
 it. `/manual-fetch date:2026-09-19` sets that header.
+
+## Claude
+
+`/claude` hands your message to Claude, running on your own Claude plan, with
+trackurtime's tools: it can list, add, change, complete and remove tasks, add
+and change tracked time, read and add Google Calendar events if you've
+connected it, and answer questions about any of that. The reply shows
+"thinking…" while it works, which can take a minute when it uses several tools,
+and then Claude's answer. An answer over Discord's 2000 characters arrives in
+several messages.
+
+With Claude on, `/tda` also has Claude read the line, so phrasing the fixed
+rules don't know can still get a date. Claude fills in the same things the rules do and only uses boards and tags you
+have. If it can't (the plan's usage limit is reached, the token stopped
+working, it took too long, or its answer didn't check out), the task is added
+with the fixed rules and the reply ends with a small line saying why, e.g.
+`read with the fixed rules: your Claude plan's usage limit is reached, resets
+3:45pm`. The "not a date" button works the same either way.
+
+Without a token, `/claude` replies with how to set one up: run `claude
+setup-token` on your computer and paste the token in Settings → Claude in
+Discord. The main README's [Claude in Discord](../README.md#claude-in-discord)
+section has the details.
 
 ## Messages from Claude
 

@@ -214,7 +214,8 @@ adds one, reading the date, repeat, priority, tags and list out of the text,
 `/tdc 3` completes task 3, `/tdr 3` removes it, `/tdl` lists them, and
 `/todo-pin` keeps a pinned copy of the list that updates itself. The web app's
 add-task box reads the same text and shows what it found before you press
-Enter. `bot/README.md` has the full syntax.
+Enter. `bot/README.md` has the full syntax. `/claude` asks Claude to answer or
+make changes for you, see [Claude in Discord](#claude-in-discord).
 
 Each link records the timezone of the browser that set it up, so several people
 in different zones can share one bot and each have their times read correctly.
@@ -285,6 +286,11 @@ ask Claude to use `set_timezone` while travelling.
 | `log_activities` | Adds events from a shorthand log, same format as the import and the Discord bot |
 | `approve_pending` | Approves every pending event, like Approve in the import review |
 | `discard_pending` | Deletes every pending event, like Discard in the import review |
+| `list_tasks` | Open tasks with the numbers the Discord bot shows, in the same order, optionally one board or due before a time |
+| `add_task` | Adds a task from one line of `/tda` shorthand, or from a title and fields (board, tags, priority, due, ASAP, repeat) |
+| `update_task` | Changes a task's title, board, tags, priority, due date or repeat |
+| `complete_task` | Ticks a task off like the app does (a repeating one moves to its next date), or unticks it |
+| `remove_task` | Deletes a task and its subtasks without recording it as done |
 | `set_timezone` | Changes the token's timezone |
 | `message_me_on_discord` | DMs you on Discord through the bot, with an @mention, at most 5 an hour |
 
@@ -401,6 +407,58 @@ needs it created once by hand:
 
 ```bash
 sqlite3 <path-to-calendar.db> < drizzle/0015_google_calendar.sql
+```
+
+## Claude in Discord
+
+With Claude on, the bot's `/claude` command answers questions and makes changes
+using the MCP server's tools (tasks, tracked time and Google Calendar), and
+`/tda` has Claude read the line instead of the fixed rules. Each person's
+Claude runs on their own Claude Pro or Max plan, through a token from
+`claude setup-token`. There's no API key and nothing for the server to set up.
+
+To turn it on:
+
+1. On your own computer, with [Claude Code](https://code.claude.com) installed,
+   run `claude setup-token` and sign in with your Claude account. It prints a
+   token that lasts a year.
+2. Paste it in Settings → **Claude in Discord** and save. It's stored
+   encrypted with `ENCRYPTION_KEY` and never shown again. Without that key set,
+   the section says so and can't save a token.
+3. Link Discord if you haven't (see [Discord bot](#discord-bot)), then try
+   `/claude what's on my list?`.
+
+The section's switch turns it off without removing the token. The two pickers
+choose the model for each command: Claude Haiku 5.5 reads `/tda` lines by
+default (fast, and light on the plan's usage), and Claude Opus 5.5 answers
+`/claude`. A model your plan can't use shows up as an error in the reply.
+
+The server runs Claude through the [Claude Agent
+SDK](https://code.claude.com/docs/en/agent-sdk/overview), which ships its own
+Claude Code binary for Linux and macOS, so the Docker image needs nothing extra.
+Claude gets only trackurtime's own tools: no shell, files or web, and none of
+your claude.ai connectors. It sees nothing from the server's environment except
+the token.
+
+Starting Claude Code takes a few seconds, so the app keeps one started process
+waiting per person for each command, and starts the next one as soon as one is
+used. Each waiting process holds about 150 MB, so two people with Claude on add
+about 600 MB to the app's memory.
+
+When Claude can't read a `/tda` line (the plan's usage limit is reached, the
+token stopped working, it took over 30 seconds, or its answer didn't check out
+against your boards and tags), the task is still added with the fixed rules and
+the reply says why in one small line.
+
+### Database
+
+Settings live in the `claude_settings` table, added by migration 0018, which
+also adds `tasks.source_title` (the title a `/tda` line was read as, which the
+"not a date" button checks). A database built by `drizzle-kit push` needs it
+run once by hand:
+
+```bash
+sqlite3 <path-to-calendar.db> < drizzle/0018_claude.sql
 ```
 
 ---
