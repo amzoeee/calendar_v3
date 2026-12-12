@@ -37,4 +37,7 @@ module.exports = {
   // How often the bot asks the app for pinned to-do lists that changed in the
   // web app, or crossed midnight. Changes made in Discord update it at once.
   todoPollSeconds: Number(process.env.TODO_POLL_SECONDS || 15),
+  // How often the bot asks the app for messages Claude queued with the MCP
+  // tool message_me_on_discord.
+  messagePollSeconds: Number(process.env.MESSAGE_POLL_SECONDS || 15),
 };

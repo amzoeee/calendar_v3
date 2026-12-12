@@ -185,6 +185,19 @@ of 1:45am or 1:45pm comes next. Times like `1430` or `0030` are still 24h.
 the calendar's own paste form reads, so the block you copy carries its day with
 it. `/manual-fetch date:2026-09-19` sets that header.
 
+## Messages from Claude
+
+The MCP tool `message_me_on_discord` lets Claude DM you through the bot, for
+example when a long task finishes. The app queues the message and the bot asks
+for new ones every `MESSAGE_POLL_SECONDS`, then sends each as a DM that starts
+with an @mention of you. It goes to the Discord account you linked most
+recently, at most 5 an hour.
+
+Discord only lets the bot DM you if you share a server with it and allow DMs
+from that server's members. When a DM fails, the bot retries on every poll and
+the app drops the message once it's an hour old. The failure shows up in the
+admin page's error log.
+
 ## Timezones
 
 Discord exposes no timezone, and one bot serves people in several of them, so
@@ -241,3 +254,4 @@ alongside `SECRET_KEY`.
 | `FETCH_POST_MARKER` | no | `true` | Kill switch for markers across the whole bot. Individual accounts opt out with `/marker`. |
 | `MARKER_POLL_SECONDS` | no | `15` | How often it checks for newly approved batches. |
 | `TODO_POLL_SECONDS` | no | `15` | How often it checks for task changes made in the web app, to update pinned lists. |
+| `MESSAGE_POLL_SECONDS` | no | `15` | How often it checks for messages Claude queued with `message_me_on_discord`. |

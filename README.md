@@ -286,20 +286,47 @@ ask Claude to use `set_timezone` while travelling.
 | `approve_pending` | Approves every pending event, like Approve in the import review |
 | `discard_pending` | Deletes every pending event, like Discard in the import review |
 | `set_timezone` | Changes the token's timezone |
+| `message_me_on_discord` | DMs you on Discord through the bot, with an @mention, at most 5 an hour |
 
 Writes apply immediately, with no pending review and no undo in the app
 (`approve_pending` can't be undone over MCP). Each
 write tool returns the previous values or the deleted events so Claude can put
 them back.
 
+`message_me_on_discord` needs the Discord bot running and your Discord account
+linked (see [Discord bot](#discord-bot)). It goes to your most recently linked
+account and errors when none is linked, or when you've had 5 in the last hour.
+
+### In claude.ai (and the Claude apps)
+
+A custom connector with an API key works with the same tokens, no OAuth
+needed. Claude reaches the server from Anthropic's side, so the app has to be
+on the public internet over HTTPS on port 443.
+
+1. Create a token for it in Settings → **MCP Server**.
+2. In claude.ai, go to **Customize → Connectors**, click **Add**, then
+   **Add custom connector**.
+3. Name it `trackurtime` and enter `https://<your-host>/api/mcp` as the URL.
+4. For the sign-in, choose **API key**, send it as **Authorization: Bearer**,
+   and paste the token. If your dialog has no **API key** option, choose
+   **No sign-in** and add a request header `authorization` with the value
+   `Bearer <token>`.
+5. Click **Add**. The connector then shows up in the Claude desktop and mobile
+   apps too.
+
+claude.ai can't change a connector's credential after it's added. To rotate
+the token, remove the connector and add it again.
+
 ### Database
 
-Tokens live in the `mcp_tokens` table, added by migration 0011. A database with
-Drizzle's migration history picks it up on startup. One built by `drizzle-kit
-push` (see the bot's Database section) needs it created once by hand:
+Tokens live in the `mcp_tokens` table, added by migration 0011, and messages
+queued for Discord in `discord_messages`, added by 0015. A database with
+Drizzle's migration history picks them up on startup. One built by `drizzle-kit
+push` (see the bot's Database section) needs them created once by hand:
 
 ```bash
 sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
+sqlite3 <path-to-calendar.db> < drizzle/0015_discord_messages.sql
 ```
 
 ## Google Calendar

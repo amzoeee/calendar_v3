@@ -151,6 +151,17 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
             </code>
             <CopyButton text={addCommand} />
           </div>
+          <p className="text-xs text-muted-foreground">
+            To add it in claude.ai: Customize → Connectors → Add custom connector. Paste this URL, choose the{' '}
+            <span className="whitespace-nowrap">API key</span> sign-in sent as{' '}
+            <span className="whitespace-nowrap">Authorization: Bearer</span>, then paste the token.
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 min-w-0 break-all rounded bg-secondary border border-border px-2 py-1.5 text-xs font-mono">
+              {endpoint}
+            </code>
+            <CopyButton text={endpoint} />
+          </div>
           <button
             onClick={() => setNewToken(null)}
             className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 cursor-pointer"

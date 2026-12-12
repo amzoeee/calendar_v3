@@ -215,6 +215,22 @@ export const discordStages = sqliteTable('discord_stages', {
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
+// Messages the MCP tool message_me_on_discord queued for the bot to DM. The bot
+// polls for undelivered ones, like the `---` markers. Rows stay after delivery
+// so the hourly cap can count them, and are swept once they're an hour old.
+export const discordMessages = sqliteTable('discord_messages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id),
+  discordUserId: text('discord_user_id').notNull(),
+  text: text('text').notNull(),
+  deliveredAt: text('delivered_at'),
+  // ISO 8601, written by the app rather than CURRENT_TIMESTAMP, so the hourly
+  // window compares like with like.
+  createdAt: text('created_at').notNull(),
+}, (t) => ({
+  userCreatedIdx: index('discord_messages_user_created_idx').on(t.userId, t.createdAt),
+}));
+
 // ==========================================
 // Usage analytics
 // ==========================================

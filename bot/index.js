@@ -1215,6 +1215,34 @@ async function postApprovedMarkers() {
   await api.acknowledgeMarkers(posted);
 }
 
+/**
+ * DMs every message Claude queued with the MCP tool message_me_on_discord,
+ * @mentioning the person so it notifies even in a muted DM.
+ */
+async function deliverQueuedMessages() {
+  const result = await api.listQueuedMessages();
+  if (!result.ok || result.messages.length === 0) return;
+
+  const delivered = [];
+  for (const message of result.messages) {
+    try {
+      const user = await client.users.fetch(message.discordUserId);
+      await user.send({
+        content: `<@${message.discordUserId}> ${message.text}`,
+        allowedMentions: { users: [message.discordUserId] },
+      });
+      delivered.push(message.id);
+    } catch (error) {
+      // Left unacknowledged so the next poll retries it; the app drops it
+      // after an hour. Usually the person shares no server with the bot or
+      // has DMs from server members turned off.
+      logError('message delivery', error, message.discordUserId);
+    }
+  }
+
+  await api.acknowledgeMessages(delivered);
+}
+
 client.once('clientReady', async (readyClient) => {
   // Registered globally rather than per guild, so the bot works the moment
   // it's added to another server.
@@ -1232,6 +1260,10 @@ client.once('clientReady', async (readyClient) => {
       postApprovedMarkers().catch((error) => logError('marker poll', error));
     }, config.markerPollSeconds * 1000);
   }
+
+  setInterval(() => {
+    deliverQueuedMessages().catch((error) => logError('message poll', error));
+  }, config.messagePollSeconds * 1000);
 });
 
 // Node 20 exits on an unhandled rejection, which would take the bot offline

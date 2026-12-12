@@ -12,7 +12,8 @@ import { planPendingMerge } from '@/lib/merge-pending';
 import { isValidTimeZone, setMcpTokenTimeZone, type McpCaller } from '@/lib/mcp-tokens';
 import { approvePendingImport, discardPendingImport } from '@/lib/pending-import';
 import { dropStagesIfNothingPending } from '@/lib/discord-markers';
-import { dateStrInTimeZone } from '@/lib/timezone';
+import { MAX_MESSAGE_LENGTH, MESSAGES_PER_HOUR, queueDiscordMessage } from '@/lib/discord-messages';
+import { dateStrInTimeZone, dateToServerDbString } from '@/lib/timezone';
 import { track } from '@/lib/usage';
 import type { UsageName } from '@/lib/usage-catalog';
 import { timeStats } from './stats';
@@ -35,6 +36,7 @@ function instructions(caller: McpCaller) {
     'Tags are names from list_tags. Recurring events are stored as separate occurrences of a series; pass scope "series" to change every occurrence.',
     'Pending events are imports from the log paste or Discord bot staged for review. Only get_pending_events lists them and nothing counts them until approve_pending.',
     ...(googleCalendarConfig() ? [GOOGLE_CALENDAR_INSTRUCTIONS] : []),
+    `message_me_on_discord DMs ${caller.username} on Discord through the trackurtime bot, at most ${MESSAGES_PER_HOUR} an hour. Use it when they ask to be pinged, or when something needs them and they may not be watching this chat.`,
   ].join('\n');
 }
 
@@ -504,6 +506,42 @@ export function buildMcpServer(caller: McpCaller): McpServer {
   );
 
   if (googleCalendarConfig()) registerGoogleCalendarTools(server, caller, run);
+  // ---- Discord ------------------------------------------------------------
+
+  server.registerTool(
+    'message_me_on_discord',
+    {
+      description:
+        `Sends ${caller.username} a short Discord DM from the trackurtime bot, @mentioning them so it notifies. ` +
+        `Only reaches their own linked Discord account. At most ${MESSAGES_PER_HOUR} per hour; the bot delivers it within seconds while it's running.`,
+      inputSchema: {
+        text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH).describe('The message. Plain text; Discord markdown works.'),
+      },
+      annotations: { openWorldHint: true },
+    },
+    run('mcp.message_me_on_discord', async ({ text }: { text: string }) => {
+      if (!process.env.DISCORD_BOT_SECRET) {
+        throw new Error('The Discord bot isn\'t set up on this trackurtime server, so there is nothing to deliver the message.');
+      }
+      const result = queueDiscordMessage(userId, text);
+      if (!result.queued && result.reason === 'not_linked') {
+        throw new Error(
+          `${caller.username} has no Discord account linked. They can run /link with the trackurtime bot in Discord, ` +
+            'then paste the code under Settings → Discord Bot.',
+        );
+      }
+      if (!result.queued) {
+        const retryAt = formatToolTime(dateToServerDbString(new Date(result.retryAt)), caller.timeZone);
+        throw new Error(`Already sent ${MESSAGES_PER_HOUR} Discord messages in the last hour, the most allowed. The next one can go at ${retryAt}.`);
+      }
+      return {
+        queued: true,
+        to: result.discordUsername,
+        sent_this_hour: result.sentThisHour,
+        limit_per_hour: MESSAGES_PER_HOUR,
+      };
+    }),
+  );
 
   return server;
 }

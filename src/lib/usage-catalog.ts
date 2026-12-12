@@ -112,6 +112,7 @@ export const USAGE_CATALOG = {
 
   'google.connect': { group: 'Google Calendar', label: 'Connect' },
   'google.disconnect': { group: 'Google Calendar', label: 'Disconnect' },
+  'mcp.message_me_on_discord': { group: 'MCP', label: 'message_me_on_discord' },
 
   'undo.event': { group: 'Undo', label: 'Undo event delete' },
   'undo.tag': { group: 'Undo', label: 'Undo tag delete' },

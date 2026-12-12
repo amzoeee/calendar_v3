@@ -77,6 +77,10 @@ const listStalePins = () => call('/api/discord/todos/pins');
 const acknowledgePin = (discordUserId, version, day, messageId = null) =>
   call('/api/discord/todos/pins', { method: 'POST', body: { discordUserId, version, day, messageId } });
 
+const listQueuedMessages = () => call('/api/discord/messages');
+
+const acknowledgeMessages = (ids) => call('/api/discord/messages', { method: 'POST', body: { ids } });
+
 // Fire-and-forget: a failed report must never affect the command itself.
 const reportUsage = (discordUserId, command, options = []) =>
   call('/api/discord/usage', { method: 'POST', body: { discordUserId, command, options } }).catch(() => {});
@@ -104,11 +108,13 @@ module.exports = {
   acknowledgeMarkers,
   acknowledgePin,
   addTodo,
+  acknowledgeMessages,
   clearStaged,
   completeTodo,
   createLinkCode,
   getLinkStatus,
   listApprovedMarkers,
+  listQueuedMessages,
   listReminders,
   listStalePins,
   listTodos,
