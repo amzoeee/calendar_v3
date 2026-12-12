@@ -132,9 +132,15 @@ export async function redeemLinkCode(
   if (!row) return { error: 'That code is not valid, or it has expired. Run /link again in Discord.' };
 
   await db.delete(discordLinkCodes).where(eq(discordLinkCodes.code, normalized));
-  // Reminders belong to the Discord account, so a relink keeps them.
+  // Reminders and the pinned list belong to the Discord account, so a relink
+  // keeps them. The list shows the new account's tasks from the next poll.
   const [previous] = await db
-    .select(reminderFields)
+    .select({
+      ...reminderFields,
+      todoPinChannelId: discordLinks.todoPinChannelId,
+      todoPinMessageId: discordLinks.todoPinMessageId,
+      todoPinPrivate: discordLinks.todoPinPrivate,
+    })
     .from(discordLinks)
     .where(eq(discordLinks.discordUserId, row.discordUserId))
     .limit(1);

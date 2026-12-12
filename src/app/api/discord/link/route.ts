@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLinkCode, isAuthorizedBotRequest, resolveLinkedUser } from '@/lib/discord-link';
+import { getTodoPin } from '@/lib/discord-todos';
 
 // Called by the bot when someone runs /link. The code it returns is shown to
 // that Discord user privately; redeeming it happens in the calendar's settings
@@ -56,5 +57,7 @@ export async function GET(request: NextRequest) {
     // Checked by the bot before each ping, so an unlink or a change made
     // elsewhere stops a stale timer.
     reminders: link?.reminders ?? null,
+    // Where /todo-pin keeps the list, for /profile.
+    todoPin: link ? await getTodoPin(discordUserId) : null,
   });
 }
