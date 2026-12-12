@@ -48,3 +48,23 @@ export function dueView(
   const overdue = task.dueHasTime ? `${date} ${time}` < nowLocal : date < today;
   return { label, overdue };
 }
+
+export interface TodoSortKey {
+  priority: number;
+  dueAsap: number;
+  dueDatetime: string | null;
+  number: number | null;
+}
+
+/**
+ * The list's order: most important first, then ASAP, then soonest deadline,
+ * then undated. Ties go by number, with ticked-off lines (no number) last.
+ */
+export function compareTodoRows(a: TodoSortKey, b: TodoSortKey): number {
+  return (
+    b.priority - a.priority ||
+    b.dueAsap - a.dueAsap ||
+    (a.dueDatetime && b.dueDatetime ? a.dueDatetime.localeCompare(b.dueDatetime) : a.dueDatetime ? -1 : b.dueDatetime ? 1 : 0) ||
+    (a.number ?? Infinity) - (b.number ?? Infinity)
+  );
+}

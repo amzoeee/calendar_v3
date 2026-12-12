@@ -6,8 +6,12 @@ const PRIORITY_MARKS = { 3: '🔴', 2: '🟠', 1: '🔵' };
 // Discord rejects a message over 2000 characters; the rest is room for the footer.
 const LIST_BUDGET = 1800;
 
-/** One line of the list: "`3` 🔴 essay · Fri 5pm 🔁 · ~school". */
+/**
+ * One line of the list: "`3` 🔴 essay · Fri 5pm 🔁 · ~school". A task ticked
+ * off today reads "✓ ~~essay~~" until midnight.
+ */
 function taskLine(task) {
+  if (task.done) return `✓ ~~${task.title}~~${task.board ? ` · ~${task.board}` : ''}`;
   const mark = PRIORITY_MARKS[task.priority];
   const due = task.due ? (task.overdue ? `**${task.due}, overdue**` : task.due) : null;
   const when = [due, task.repeat ? '🔁' : null].filter(Boolean).join(' ');
@@ -49,6 +53,7 @@ function choiceName(task) {
 /** Up to 25 choices matching what's typed so far: a number, or words of the title. */
 function matchChoices(tasks, typed) {
   const query = String(typed ?? '').trim().toLowerCase();
+  tasks = tasks.filter((t) => !t.done);
   const matches = /^\d+$/.test(query)
     ? tasks.filter((t) => String(t.number).startsWith(query))
     : tasks.filter((t) => t.title.toLowerCase().includes(query));

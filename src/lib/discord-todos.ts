@@ -4,8 +4,8 @@
 // exactly as ticking it in the browser does.
 
 import { db } from '../db';
-import { discordLinks, taskBoards, tasks } from '../db/schema';
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { discordLinks, taskBoards, taskCompletions, tasks } from '../db/schema';
+import { and, asc, eq, gte, isNotNull, isNull } from 'drizzle-orm';
 import {
   assignTaskNumbers,
   createTask,
@@ -17,13 +17,14 @@ import { ensureDefaultBoard, getBoards, getTaskTagOptions } from '@/features/tas
 import { parseTaskText, resolveNames } from './task-text';
 import { describeRrule } from './task-text/repeat';
 import { displayTitle } from './taskSchedule';
-import { dueView } from './discord-todos-format';
-import { convertDbString, dateToServerDbString, SERVER_TIMEZONE } from './timezone';
+import { compareTodoRows, dueView } from './discord-todos-format';
+import { convertDbString, dateToServerDbString, SERVER_TIMEZONE, shiftDateStr } from './timezone';
 import { PRIORITY_LABELS, type Priority } from './tasks';
 
 export interface TodoItem {
   id: number;
-  number: number;
+  /** Null on a line that was ticked off today: completing frees the number. */
+  number: number | null;
   title: string;
   /** 0 none ... 3 high. */
   priority: number;
@@ -33,6 +34,8 @@ export interface TodoItem {
   repeat: string | null;
   /** Set when the task isn't on the default board. */
   board: string | null;
+  /** Ticked off today, in the person's timezone. Shown struck through until midnight. */
+  done?: true;
 }
 
 /** "YYYY-MM-DD HH:MM" now, in `timeZone`. */
@@ -47,7 +50,8 @@ export function todayIn(timeZone: string): string {
 
 /**
  * Open top-level tasks, most important first, then soonest due: ASAP, then
- * by deadline, then undated.
+ * by deadline, then undated. Tasks ticked off today stay in their place,
+ * marked `done`, until the person's midnight.
  */
 export async function listTodos(userId: number, timeZone: string): Promise<TodoItem[]> {
   // Tasks from before numbers existed, or moved to the top level, get theirs.
@@ -73,18 +77,13 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
     .where(and(eq(tasks.userId, userId), isNull(tasks.parentId), isNull(tasks.completedAt), isNotNull(tasks.number)))
     .orderBy(asc(tasks.number));
 
-  rows.sort(
-    (a, b) =>
-      b.priority - a.priority ||
-      b.dueAsap - a.dueAsap ||
-      (a.dueDatetime && b.dueDatetime ? a.dueDatetime.localeCompare(b.dueDatetime) : a.dueDatetime ? -1 : b.dueDatetime ? 1 : 0) ||
-      a.number! - b.number!,
-  );
-
+  const today = todayIn(timeZone);
+  const done = await completedToday(userId, timeZone, today);
   const now = nowIn(timeZone);
-  return rows.map((r) => {
+
+  const open = rows.map((r) => {
     const due = dueView(r, timeZone, now);
-    return {
+    const item: TodoItem = {
       id: r.id,
       number: r.number!,
       title: displayTitle(r.title, r.counterValue),
@@ -94,7 +93,55 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
       repeat: r.rrule ? describeRrule(r.rrule, r.dueDatetime ? convertDbString(r.dueDatetime, SERVER_TIMEZONE, timeZone).slice(0, 10) : null) : null,
       board: r.boardId === defaultBoard ? null : r.boardName,
     };
+    return { sort: { priority: r.priority, dueAsap: r.dueAsap, dueDatetime: r.dueDatetime, number: r.number }, item };
   });
+
+  // A ticked-off task keeps its place, judged by the deadline it had when it
+  // was ticked, so the line reads as crossed out rather than moved.
+  const struck = done.map((c) => {
+    const item: TodoItem = {
+      id: c.taskId,
+      number: null,
+      title: c.titleSnapshot,
+      priority: c.priority,
+      due: null,
+      overdue: false,
+      repeat: null,
+      board: c.boardId === defaultBoard ? null : c.boardName,
+      done: true,
+    };
+    return { sort: { priority: c.priority, dueAsap: c.asapSnapshot, dueDatetime: c.dueSnapshot, number: null }, item };
+  });
+
+  return [...open, ...struck].sort((a, b) => compareTodoRows(a.sort, b.sort)).map((x) => x.item);
+}
+
+/**
+ * Top-level tasks ticked off on `today` in `timeZone`, from the completion
+ * history, so a repeating task that has already moved to its next date still
+ * shows today's tick. Undoing a tick deletes its history row, so it drops out.
+ */
+async function completedToday(userId: number, timeZone: string, today: string) {
+  // Completions are stamped on the server's clock; a two-day window covers
+  // every zone's "today", and the exact day is checked after converting.
+  const since = `${shiftDateStr(dateToServerDbString(new Date()).slice(0, 10), -1)} 00:00:00`;
+  const rows = await db
+    .select({
+      taskId: taskCompletions.taskId,
+      completedAt: taskCompletions.completedAt,
+      titleSnapshot: taskCompletions.titleSnapshot,
+      dueSnapshot: taskCompletions.dueSnapshot,
+      asapSnapshot: taskCompletions.asapSnapshot,
+      priority: tasks.priority,
+      boardId: tasks.boardId,
+      boardName: taskBoards.name,
+    })
+    .from(taskCompletions)
+    .innerJoin(tasks, eq(tasks.id, taskCompletions.taskId))
+    .innerJoin(taskBoards, eq(taskBoards.id, tasks.boardId))
+    .where(and(eq(taskCompletions.userId, userId), isNull(tasks.parentId), gte(taskCompletions.completedAt, since)))
+    .orderBy(asc(taskCompletions.completedAt));
+  return rows.filter((r) => convertDbString(r.completedAt, SERVER_TIMEZONE, timeZone).slice(0, 10) === today);
 }
 
 export type AddResult =

@@ -27,6 +27,10 @@ describe('taskLine', () => {
     expect(taskLine(task())).toBe('`3` essay');
   });
 
+  it('strikes through a task ticked off today, keeping its board', () => {
+    expect(taskLine(task({ number: null, done: true, priority: 3, board: 'school' }))).toBe('✓ ~~essay~~ · ~school');
+  });
+
   it('marks an overdue deadline', () => {
     expect(taskLine(task({ due: 'Dec 3', overdue: true }))).toBe('`3` essay · **Dec 3, overdue**');
   });
@@ -46,6 +50,11 @@ describe('listText', () => {
 });
 
 describe('autocomplete', () => {
+  it('never offers a task already ticked off today', () => {
+    const list = [task({ number: 1, title: 'essay' }), task({ id: 2, number: null, title: 'essay draft', done: true })];
+    expect(matchChoices(list, 'essay').map((c) => c.value)).toEqual([1]);
+  });
+
   const tasks = [task({ number: 3, due: 'Fri' }), task({ number: 12, title: 'call mom' }), task({ number: 1, title: 'Laundry' })];
 
   it('names a choice like "3 · essay, Fri"', () => {

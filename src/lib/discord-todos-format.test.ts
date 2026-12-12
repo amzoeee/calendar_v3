@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockLabel, dayLabel, dueView } from './discord-todos-format';
+import { clockLabel, compareTodoRows, dayLabel, dueView } from './discord-todos-format';
 
 const LA = 'America/Los_Angeles';
 
@@ -50,5 +50,28 @@ describe('dueView', () => {
   it('shows ASAP and nothing for no deadline', () => {
     expect(dueView(task(null, 0, 1), LA, '2026-12-12 10:00')).toEqual({ label: 'ASAP', overdue: false });
     expect(dueView(task(null), LA, '2026-12-12 10:00')).toBeNull();
+  });
+});
+
+describe('compareTodoRows', () => {
+  const row = (over: Partial<Parameters<typeof compareTodoRows>[0]> = {}) => ({
+    priority: 0,
+    dueAsap: 0,
+    dueDatetime: null,
+    number: 1,
+    ...over,
+  });
+
+  it('puts a ticked-off task back where its deadline and priority place it', () => {
+    const rows = [
+      row({ number: 2, dueDatetime: '2026-12-20 00:00:00' }),
+      row({ number: null, dueDatetime: '2026-12-14 00:00:00' }),
+      row({ number: 1, priority: 3 }),
+    ];
+    expect(rows.sort(compareTodoRows).map((r) => r.number)).toEqual([1, null, 2]);
+  });
+
+  it('lists a ticked-off task after an open one that ties with it', () => {
+    expect([row({ number: null }), row({ number: 4 })].sort(compareTodoRows).map((r) => r.number)).toEqual([4, null]);
   });
 });
