@@ -55,6 +55,28 @@ const listApprovedMarkers = () => call('/api/discord/markers');
 
 const acknowledgeMarkers = (ids) => call('/api/discord/markers', { method: 'POST', body: { ids } });
 
+const listTodos = (discordUserId) => call(`/api/discord/todos?discordUserId=${encodeURIComponent(discordUserId)}`);
+
+const addTodo = (discordUserId, text) => call('/api/discord/todos', { method: 'POST', body: { discordUserId, text } });
+
+const completeTodo = (discordUserId, number) =>
+  call('/api/discord/todos/complete', { method: 'POST', body: { discordUserId, number } });
+
+const removeTodo = (discordUserId, number) =>
+  call('/api/discord/todos/remove', { method: 'POST', body: { discordUserId, number } });
+
+const notADate = (discordUserId, taskId) =>
+  call('/api/discord/todos/not-a-date', { method: 'POST', body: { discordUserId, taskId } });
+
+// channelId null turns the pinned list off.
+const setTodoPin = (discordUserId, channelId, messageId, isPrivate) =>
+  call('/api/discord/todos/pin', { method: 'POST', body: { discordUserId, channelId, messageId, private: isPrivate } });
+
+const listStalePins = () => call('/api/discord/todos/pins');
+
+const acknowledgePin = (discordUserId, version, day, messageId = null) =>
+  call('/api/discord/todos/pins', { method: 'POST', body: { discordUserId, version, day, messageId } });
+
 // Fire-and-forget: a failed report must never affect the command itself.
 const reportUsage = (discordUserId, command, options = []) =>
   call('/api/discord/usage', { method: 'POST', body: { discordUserId, command, options } }).catch(() => {});
@@ -80,11 +102,19 @@ function reportError(location, error, discordUserId = null) {
 
 module.exports = {
   acknowledgeMarkers,
+  acknowledgePin,
+  addTodo,
   clearStaged,
+  completeTodo,
   createLinkCode,
   getLinkStatus,
   listApprovedMarkers,
   listReminders,
+  listStalePins,
+  listTodos,
+  notADate,
+  removeTodo,
+  setTodoPin,
   reportError,
   reportUsage,
   setMarkerPreference,

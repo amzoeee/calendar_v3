@@ -33,4 +33,8 @@ module.exports = {
   // approved since. Approval happens in a browser, so there is nothing to
   // push the news back here.
   markerPollSeconds: Number(process.env.MARKER_POLL_SECONDS || 15),
+
+  // How often the bot asks the app for pinned to-do lists that changed in the
+  // web app, or crossed midnight. Changes made in Discord update it at once.
+  todoPollSeconds: Number(process.env.TODO_POLL_SECONDS || 15),
 };

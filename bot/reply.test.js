@@ -54,6 +54,7 @@ describe('profileText', () => {
         'remind-log: every 1h 30m in <#42>',
         'remind-fetch: off',
         '`---` after approving: on',
+        'pinned to-do list: off',
       ].join('\n'),
     );
   });
@@ -61,6 +62,12 @@ describe('profileText', () => {
   it('says when a reminder only pings once', () => {
     const once = { ...status, reminders: { log: null, fetch: { minutes: 600, channelId: '7', persistent: false } } };
     expect(profileText(once, 'tester')).toContain('remind-fetch: once after 10h in <#7>');
+  });
+
+  it('says where the to-do list is pinned', () => {
+    expect(profileText({ ...status, todoPin: { channelId: '9', private: false } }, 'tester')).toContain(
+      'pinned to-do list: in <#9>',
+    );
   });
 
   it('says when the link has no timezone', () => {

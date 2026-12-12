@@ -6,7 +6,9 @@ const {
   GatewayIntentBits,
   InteractionContextType,
   MessageFlags,
+  PermissionFlagsBits,
   REST,
+  RESTJSONErrorCodes,
   Routes,
   SlashCommandBuilder,
 } = require('discord.js');
@@ -16,6 +18,7 @@ const api = require('./api');
 const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, repeatRuns, sameTime } = require('./log-lines');
 const { boundaryText, capWarning, chunkLines, eventSources, profileText, stageText } = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
+const { addFailureText, addedText, listText, matchChoices } = require('./todos');
 
 // en-CA formats as YYYY-MM-DD, the shape the calendar wants.
 function dateStrInZone(date, timeZone) {
@@ -73,6 +76,10 @@ const remindCommand = (kind, description) =>
     .addBooleanOption((option) =>
       option.setName('persistent').setDescription(`keep pinging every length until you ${kind}, defaults to true`),
     );
+
+// /tdc and /tdr pick a task by number, with the open ones offered as you type.
+const taskNumberOption = (description) => (option) =>
+  option.setName('number').setDescription(description).setRequired(true).setMinValue(1).setAutocomplete(true);
 
 const commands = [
   new SlashCommandBuilder()
@@ -138,6 +145,39 @@ const commands = [
     .setDescription('throw away the events you have staged but not approved yet'),
   remindCommand('log', "ping you in this channel whenever you go this long without logging"),
   remindCommand('fetch', 'ping you in this channel whenever you go this long without running fetch'),
+  new SlashCommandBuilder()
+    .setName('tda')
+    .setDescription('add a task, like: essay fri 5pm !h #reading ~school')
+    .addStringOption((option) =>
+      option
+        .setName('task')
+        .setDescription('what to do, with any date, repeat, !h/!m/!l, #tags and ~board')
+        .setRequired(true)
+        .setMaxLength(500),
+    ),
+  new SlashCommandBuilder()
+    .setName('tdc')
+    .setDescription('complete a task by its number')
+    .addIntegerOption(taskNumberOption('the task to complete')),
+  new SlashCommandBuilder()
+    .setName('tdr')
+    .setDescription('remove a task by its number, without completing it')
+    .addIntegerOption(taskNumberOption('the task to remove')),
+  new SlashCommandBuilder().setName('tdl').setDescription('show your to-do list, only you see it'),
+  new SlashCommandBuilder()
+    .setName('todo-pin')
+    .setDescription('keep your to-do list pinned, updated whenever a task changes')
+    .addStringOption((option) =>
+      option
+        .setName('where')
+        .setDescription('this channel, a DM with me, or off')
+        .setRequired(true)
+        .addChoices(
+          { name: 'this channel', value: 'here' },
+          { name: 'a DM with me', value: 'dm' },
+          { name: 'off', value: 'off' },
+        ),
+    ),
 ].map((command) => command.toJSON());
 
 const CLEAR_BUTTON_ID = 'clear-staged';
@@ -817,6 +857,230 @@ async function handleManualFetch(interaction) {
   }
 }
 
+// ---------------------------------------------------------------- to-dos
+
+// The usual reply when the app said no for a reason that isn't the command's own.
+function appFailure(result) {
+  return result.error === 'not_linked'
+    ? 'not linked yet, run `/link` first'
+    : `could not reach trackurtime :( (error: ${result.error || result.status})`;
+}
+
+const NOT_A_DATE_PREFIX = 'not-a-date:';
+
+const notADateRow = (taskId, dateText) =>
+  new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${NOT_A_DATE_PREFIX}${taskId}`)
+      .setLabel(`"${dateText}" is not a date`.slice(0, 80))
+      .setStyle(ButtonStyle.Secondary),
+  );
+
+async function handleTda(interaction) {
+  const result = await api.addTodo(interaction.user.id, interaction.options.getString('task'));
+  if (!result.ok) {
+    await interaction.editReply(result.status === 422 ? addFailureText(result) : appFailure(result));
+    return;
+  }
+  await interaction.editReply({
+    content: addedText(result),
+    components: result.dateText ? [notADateRow(result.id, result.dateText)] : [],
+  });
+  requestPinSync();
+}
+
+async function handleNotADateButton(interaction) {
+  await interaction.deferUpdate();
+  const taskId = Number(interaction.customId.slice(NOT_A_DATE_PREFIX.length));
+  const result = await api.notADate(interaction.user.id, taskId);
+  const content = result.ok
+    ? `ok, it's **${result.title}** with no date or repeat`
+    : result.error === 'already'
+      ? 'already done, that task has no date from its text anymore'
+      : result.error === 'edited'
+        ? "the task's title changed since, so i left it alone, fix the date in trackurtime"
+        : result.error === 'not_found'
+          ? 'that task is gone'
+          : appFailure(result);
+  await interaction.editReply({ content, components: [] });
+  if (result.ok) requestPinSync();
+}
+
+async function handleTdc(interaction) {
+  const number = interaction.options.getInteger('number');
+  const result = await api.completeTodo(interaction.user.id, number);
+  if (!result.ok) {
+    await interaction.editReply(
+      result.error === 'no_task' ? `no open task \`${number}\`, \`/tdl\` lists them` : appFailure(result),
+    );
+    return;
+  }
+  await interaction.editReply(
+    result.next ? `completed **${result.title}**, the next one is due ${result.next} 🔁` : `completed **${result.title}** :>`,
+  );
+  requestPinSync();
+}
+
+async function handleTdr(interaction) {
+  const number = interaction.options.getInteger('number');
+  const result = await api.removeTodo(interaction.user.id, number);
+  if (!result.ok) {
+    await interaction.editReply(
+      result.error === 'no_task' ? `no open task \`${number}\`, \`/tdl\` lists them` : appFailure(result),
+    );
+    return;
+  }
+  await interaction.editReply(`removed **${result.title}**`);
+  requestPinSync();
+}
+
+async function handleTdl(interaction) {
+  const result = await api.listTodos(interaction.user.id);
+  await interaction.editReply(result.ok ? listText(result.tasks, config.publicUrl) : appFailure(result));
+}
+
+async function handleTaskAutocomplete(interaction) {
+  const result = await api.listTodos(interaction.user.id);
+  await interaction.respond(result.ok ? matchChoices(result.tasks, interaction.options.getFocused()) : []);
+}
+
+// Pinning has needed its own permission since Discord split it out of
+// Manage Messages in 2025.
+const PIN_PERMISSIONS = [
+  ['ViewChannel', 'View Channel'],
+  ['SendMessages', 'Send Messages'],
+  ['PinMessages', 'Pin Messages'],
+];
+
+function missingPinPermissions(channel) {
+  const permissions = channel.permissionsFor?.(client.user);
+  return PIN_PERMISSIONS.filter(([flag]) => !permissions?.has(PermissionFlagsBits[flag])).map(([, label]) => label);
+}
+
+async function deletePinnedList(pin) {
+  if (!pin?.messageId) return;
+  const channel = await client.channels.fetch(pin.channelId).catch(() => null);
+  await channel?.messages.delete(pin.messageId).catch(() => {});
+}
+
+async function handleTodoPin(interaction) {
+  const where = interaction.options.getString('where');
+  const current = await api.listTodos(interaction.user.id);
+  if (!current.ok) {
+    await interaction.editReply(appFailure(current));
+    return;
+  }
+
+  if (where === 'off') {
+    const result = await api.setTodoPin(interaction.user.id, null, null, false);
+    if (!result.ok) {
+      await interaction.editReply(appFailure(result));
+      return;
+    }
+    await deletePinnedList(current.pin);
+    await interaction.editReply(current.pin ? 'ok, your list is unpinned and deleted' : "your list wasn't pinned anywhere");
+    return;
+  }
+
+  const isPrivate = where === 'dm' || !interaction.inGuild();
+  const channel = isPrivate
+    ? await interaction.user.createDM()
+    : (interaction.channel ?? (await client.channels.fetch(interaction.channelId)));
+  if (!isPrivate) {
+    const missing = missingPinPermissions(channel);
+    if (missing.length) {
+      await interaction.editReply(
+        `i can't pin your list here, i'm missing **${missing.join('**, **')}** in this channel\n` +
+          'ask a server admin to give me that, or use `/todo-pin where:a DM with me`',
+      );
+      return;
+    }
+  }
+
+  let message;
+  try {
+    message = await channel.send(listText(current.tasks, config.publicUrl));
+    await message.pin();
+  } catch (error) {
+    if (message) await message.delete().catch(() => {});
+    if (error.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser) {
+      await interaction.editReply("i can't DM you, allow DMs from this server's members in your privacy settings");
+      return;
+    }
+    if (error.code === RESTJSONErrorCodes.MissingPermissions) {
+      await interaction.editReply("i don't have permission to pin here, i need **Pin Messages** in this channel");
+      return;
+    }
+    throw error;
+  }
+
+  const saved = await api.setTodoPin(interaction.user.id, channel.id, message.id, isPrivate);
+  if (!saved.ok) {
+    await message.delete().catch(() => {});
+    await interaction.editReply(appFailure(saved));
+    return;
+  }
+  if (current.pin && current.pin.messageId !== message.id) await deletePinnedList(current.pin);
+  await interaction.editReply(
+    `pinned your list ${isPrivate ? 'in our DM' : 'here'}, it updates whenever a task changes` +
+      (current.pin ? '\nthe old one is deleted' : ''),
+  );
+}
+
+/**
+ * Edits every pinned list the app says is out of date. A change made in
+ * Discord asks for this right away; the web app's changes are picked up by
+ * the poll. Runs one at a time, once more if asked again meanwhile.
+ */
+let pinSync = null;
+let pinSyncAgain = false;
+
+function requestPinSync() {
+  if (pinSync) {
+    pinSyncAgain = true;
+    return;
+  }
+  pinSync = (async () => {
+    do {
+      pinSyncAgain = false;
+      await syncStalePins();
+    } while (pinSyncAgain);
+  })()
+    .catch((error) => logError('pinned list sync', error))
+    .finally(() => {
+      pinSync = null;
+    });
+}
+
+async function syncStalePins() {
+  const result = await api.listStalePins();
+  if (!result.ok) return;
+  for (const pin of result.pins) {
+    try {
+      const messageId = await updatePinnedList(pin);
+      await api.acknowledgePin(pin.discordUserId, pin.version, pin.day, messageId);
+    } catch (error) {
+      // Left stale, so the next poll tries again.
+      logError('pinned list', error, pin.discordUserId);
+    }
+  }
+}
+
+// Returns the new message's id when the old one was deleted and it re-posted.
+async function updatePinnedList(pin) {
+  const channel = await client.channels.fetch(pin.channelId);
+  const content = listText(pin.tasks, config.publicUrl);
+  try {
+    await channel.messages.edit(pin.messageId, { content });
+    return null;
+  } catch (error) {
+    if (error.code !== RESTJSONErrorCodes.UnknownMessage) throw error;
+  }
+  const message = await channel.send(content);
+  await message.pin().catch((error) => logError('re-pin list', error, pin.discordUserId));
+  return message.id;
+}
+
 const handlers = {
   link: handleLink,
   profile: handleProfile,
@@ -829,6 +1093,11 @@ const handlers = {
   log: handleLog,
   'remind-log': handleRemind('log'),
   'remind-fetch': handleRemind('fetch'),
+  tda: handleTda,
+  tdc: handleTdc,
+  tdr: handleTdr,
+  tdl: handleTdl,
+  'todo-pin': handleTodoPin,
 };
 
 // Commands whose reply is meant for the channel rather than just the caller.
@@ -851,6 +1120,19 @@ async function handleClearButton(interaction) {
 }
 
 client.on('interactionCreate', async (interaction) => {
+  if (interaction.isAutocomplete()) {
+    if (interaction.commandName === 'tdc' || interaction.commandName === 'tdr') {
+      await handleTaskAutocomplete(interaction).catch((error) =>
+        logError(`/${interaction.commandName} (autocomplete)`, error, interaction.user.id),
+      );
+    }
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith(NOT_A_DATE_PREFIX)) {
+    api.reportUsage(interaction.user.id, 'not-a-date-button');
+    await handleNotADateButton(interaction).catch((error) => logError('not-a-date button', error, interaction.user.id));
+    return;
+  }
   if (interaction.isButton() && interaction.customId.startsWith(STOP_SCAN_PREFIX)) {
     await handleStopScanButton(interaction);
     return;
@@ -941,6 +1223,9 @@ client.once('clientReady', async (readyClient) => {
   console.log(`Logged in as ${readyClient.user.tag}; ${commands.length} commands registered.`);
 
   await loadReminders();
+
+  requestPinSync();
+  setInterval(requestPinSync, config.todoPollSeconds * 1000);
 
   if (config.postMarker) {
     setInterval(() => {
