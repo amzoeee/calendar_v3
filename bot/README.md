@@ -2,14 +2,15 @@
 
 A "go fetch" bot: it reads your shorthand log lines out of a Discord channel
 and stages them in trackurtime as pending events, which you then approve in
-the web UI. Nothing it does writes to your events directly.
+the web UI. Nothing it does writes to your events directly. It also adds,
+completes and lists trackurtime tasks, see [To-dos](#to-dos).
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `/link` | Gives you a one-time code to connect this Discord account to a trackurtime account. |
-| `/profile` | Shows your linked trackurtime account, Discord username, timezone, `/remind-log` and `/remind-fetch` settings, and whether a `---` is posted after approving. |
+| `/profile` | Shows your linked trackurtime account, Discord username, timezone, `/remind-log` and `/remind-fetch` settings, whether a `---` is posted after approving, and where your to-do list is pinned. |
 | `/fetch [date] [merge] [military] [lookback]` | Reads back through the channel until it hits a `---` marker, takes your lines that start with a valid time, and stages them. |
 | `/marker on:true\|false` | Choose whether a `---` gets posted in the channel after you approve a staged log. |
 | `/delete-marker [lookback]` | Deletes the newest `---` in the channel, for when one went up by mistake, so the next `/fetch` reads past it again. |
@@ -19,9 +20,67 @@ the web UI. Nothing it does writes to your events directly.
 | `/clear` | Throws away every event you have staged but not approved yet, same as discarding in the web UI. The reply to a `/fetch` also has a button that does this. |
 | `/remind-log length [persistent]` | Pings you in this channel whenever you go `length` without a log line here. `length:off` turns it off. |
 | `/remind-fetch length [persistent]` | Pings you in this channel whenever you go `length` without running `/fetch`. `length:off` turns it off. |
+| `/tda task` | Adds a task, e.g. `/tda essay fri 5pm !h #reading ~school`. |
+| `/tdc number` | Completes task `number`. Autocompletes your open tasks. |
+| `/tdr number` | Removes task `number` without completing it. Autocompletes too. |
+| `/tdl` | Lists your open tasks. |
+| `/todo-pin where:here\|dm\|off` | Keeps a pinned copy of your list in this channel, in a DM with the bot, or nowhere. |
 
-All replies are ephemeral — only you see them — except `/log`'s line, which is
-posted to the channel.
+All replies are ephemeral — only you see them — except `/log`'s line and the
+`/todo-pin` list, which are posted to the channel.
+
+## To-dos
+
+`/tda` reads the task the way Todoist does and takes the extras out of the
+title. The reply says what it read.
+
+| Write | Gets you |
+| --- | --- |
+| `tod`, `tom`, `fri`, `next fri`, `fri 5pm`, `next week`, `this weekend` | A deadline. `next fri` is Friday of next week; `next week` is next Monday; `this weekend` is the coming Saturday. |
+| `in 3 days`, `in 2 weeks`, `end of month`, `mid jan`, `jan 27`, `12/20` | A deadline. A date without a year is the next one to come round. |
+| `5pm`, `17:30`, `in the evening`, `tonight` | A time. Morning is 9am, afternoon noon, evening 7pm, night 10pm. A bare `at 5` means 5pm. |
+| `asap` | ASAP instead of a date. |
+| `every mon`, `every other tue starting mar 3`, `every 2 weeks`, `daily`, `every weekday`, `every 3rd friday`, `every jan 27` | A repeat. Completing the task moves it to the next date. |
+| `!h` `!m` `!l` | High, medium or low priority. |
+| `#reading` | A task tag, matched ignoring case. Several are fine. |
+| `~school` | The list (board) it goes in. Without one, your default list. |
+| `@` before a date | Read it as a date even where it wouldn't be, e.g. `read @tom`. |
+| `"quotes"` | Keep the words inside in the title, e.g. `"monday" notes`. |
+
+Only one date or repeat is read per task. Words that only look like dates are
+left alone: `call Tom`, `SAT prep`, `monthly report`, `read 1/2 the book`. If
+it still guesses wrong, the reply has a button that puts the words back in the
+title and drops the date and repeat. An unknown `#tag` or `~list` adds nothing
+and lists the ones you have; make new ones in the web app.
+
+Times are read in your link's timezone (see [Timezones](#timezones)).
+
+### Numbers
+
+Every open top-level task has a number, shown in `/tdl` and used by `/tdc` and
+`/tdr`. A task keeps its number until it's completed or removed, and a new
+task takes the smallest free one, so numbers stay short. Tasks added in the web
+app get numbers too. A repeating task keeps its number when completed, since
+it moves to its next date rather than closing. `/tdc` also completes the task's
+subtasks, like ticking it in the web app.
+
+`/tdl` sorts high priority first, then by deadline, with undated tasks last.
+
+### The pinned list
+
+`/todo-pin where:here` posts your list in the channel and pins it.
+`where:dm` does the same in a DM with the bot, so only you see it.
+`where:off` deletes it. Running it again moves the list and deletes the old
+one. The bot edits the message whenever a task changes: at once for changes
+made from Discord, and within `TODO_POLL_SECONDS` for changes made in the web
+app. It also redraws at your midnight so "Today" and "Tomorrow" stay right. If
+someone deletes the message, the bot posts and pins a new one on the next
+change.
+
+In a server, the bot needs **View Channel**, **Send Messages** and **Pin
+Messages** in that channel. Discord split Pin Messages off Manage Messages in
+August 2025 and has required it since February 23, 2026; if it's missing,
+`/todo-pin` says so and pins nothing.
 
 ## `/log`
 
@@ -143,7 +202,8 @@ existed show no zone and fall back to the calendar's own.
    Gateway Intents*. Without it every message reads as empty and `/fetch`
    finds nothing.
 4. **OAuth2** -> **URL Generator**: tick the `bot` and `applications.commands`
-   scopes, then the `Send Messages` and `Read Message History` bot permissions.
+   scopes, then the `Send Messages`, `Read Message History` and `Pin Messages`
+   bot permissions (`Pin Messages` is only needed for `/todo-pin` in a server).
    Open the generated URL to add the bot to a server. Repeat for as many
    servers as you like — the bot registers its commands globally and keys
    everything off Discord user IDs, not servers.
@@ -180,3 +240,4 @@ alongside `SECRET_KEY`.
 | `FETCH_MAX_MESSAGES` | no | `10000` | How far back `/fetch` will look for a marker. |
 | `FETCH_POST_MARKER` | no | `true` | Kill switch for markers across the whole bot. Individual accounts opt out with `/marker`. |
 | `MARKER_POLL_SECONDS` | no | `15` | How often it checks for newly approved batches. |
+| `TODO_POLL_SECONDS` | no | `15` | How often it checks for task changes made in the web app, to update pinned lists. |

@@ -209,6 +209,13 @@ gap in logging `11am sleep` covers 10–11 rather than the whole gap.
 `/manual-fetch` runs the same scan but just prints the lines back for copying,
 headed with the date so the block pastes straight into the import form.
 
+It also manages your trackurtime tasks: `/tda essay fri 5pm !h #reading`
+adds one, reading the date, repeat, priority, tags and list out of the text,
+`/tdc 3` completes task 3, `/tdr 3` removes it, `/tdl` lists them, and
+`/todo-pin` keeps a pinned copy of the list that updates itself. The web app's
+add-task box reads the same text and shows what it found before you press
+Enter. `bot/README.md` has the full syntax.
+
 Each link records the timezone of the browser that set it up, so several people
 in different zones can share one bot and each have their times read correctly.
 
@@ -232,7 +239,9 @@ globally, and every log is routed by the Discord user who ran `/fetch`.
 
 The bot adds three tables (`discord_links`, `discord_link_codes`,
 `discord_stages`) and one column (`discord_links.time_zone`), in migrations
-0004 through 0006. Whether a database picks them
+0004 through 0006. Migration 0015 adds what the task commands need:
+`tasks.priority`, `tasks.number`, `tasks.source_text` and the pinned-list
+settings on `discord_links`. Whether a database picks these
 up by itself depends on whether it has Drizzle's migration history, which
 differs per database — check the one in front of you rather than assuming:
 
@@ -307,7 +316,7 @@ sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
 | Tags | Color-coded labels; drag to reorder; archive old ones |
 | Discord log import | Paste a Discord message export to bulk-create events |
 | MCP server | Let Claude read, search, log and edit events, review pending imports and report time spent, with per-token timezones |
-| Discord bot | `/fetch` in Discord pulls your log lines out of a channel and stages them for approval (see below) |
+| Discord bot | `/fetch` in Discord pulls your log lines out of a channel and stages them for approval; `/tda`, `/tdc`, `/tdr` and `/tdl` manage tasks, with a pinned list (see below) |
 | ICS import/export | Standard calendar format for sharing with other apps (Google Calendar, Apple Calendar, etc.) |
 | Mini month calendar | Jump to any day from a small month view, available on the main calendar and Settings page |
 
