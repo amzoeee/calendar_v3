@@ -50,6 +50,30 @@ describe('expandRrule', () => {
     ]);
   });
 
+  it('expands the nth weekday of the month', () => {
+    // The third Friday: 2026-10-16, then November and December.
+    expect(starts('FREQ=MONTHLY;BYDAY=3FR;COUNT=3', '2026-10-16 09:00:00', '2026-10-16 10:00:00')).toEqual([
+      '2026-10-16',
+      '2026-11-20',
+      '2026-12-18',
+    ]);
+  });
+
+  it('expands the last weekday of the month', () => {
+    expect(starts('FREQ=MONTHLY;BYDAY=-1FR;COUNT=3', '2026-10-30 09:00:00', '2026-10-30 10:00:00')).toEqual([
+      '2026-10-30',
+      '2026-11-27',
+      '2026-12-25',
+    ]);
+  });
+
+  it('skips months without a fifth weekday', () => {
+    expect(starts('FREQ=MONTHLY;BYDAY=5FR;COUNT=2', '2026-10-30 09:00:00', '2026-10-30 10:00:00')).toEqual([
+      '2026-10-30',
+      '2027-01-29',
+    ]);
+  });
+
   it('repeats yearly', () => {
     expect(starts('FREQ=YEARLY;COUNT=2')).toEqual(['2026-10-12', '2027-10-12']);
   });

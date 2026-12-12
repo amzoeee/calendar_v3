@@ -74,6 +74,15 @@ export function expandRrule(
     }
   }
 
+  // "Every 3rd Friday" (BYDAY=3FR) or "every last Friday" (-1FR): a weekday
+  // counted within the month rather than a day of the month.
+  const nthWeekdays = byday
+    .map((d) => /^([+-]?\d)([A-Z]{2})$/i.exec(d.trim()))
+    .filter((m): m is RegExpExecArray => m != null);
+  if (freq === 'MONTHLY' && nthWeekdays.length > 0) {
+    return expandMonthlyNthWeekday(startDt, durationMs, interval, nthWeekdays, count, untilDt, maxInstances);
+  }
+
   const instances: [string, string][] = [];
   let currentDt = new Date(startDt.getTime());
   let instanceCount = 0;
@@ -179,6 +188,49 @@ export function expandRrule(
     }
   }
 
+  return instances;
+}
+
+const WEEKDAY_INDEX: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+
+/** The nth `weekday` (0 = Sunday) of a month, -1 for the last; null if there's no fifth. */
+function nthWeekdayDate(year: number, month: number, weekday: number, nth: number, like: Date): Date | null {
+  const at = (day: number) =>
+    new Date(year, month, day, like.getHours(), like.getMinutes(), like.getSeconds());
+  if (nth < 0) {
+    const last = getDaysInMonth(year, month);
+    return at(last - ((at(last).getDay() - weekday + 7) % 7) + (nth + 1) * 7);
+  }
+  const day = 1 + ((weekday - at(1).getDay() + 7) % 7) + (nth - 1) * 7;
+  return day <= getDaysInMonth(year, month) ? at(day) : null;
+}
+
+function expandMonthlyNthWeekday(
+  startDt: Date,
+  durationMs: number,
+  interval: number,
+  entries: RegExpExecArray[],
+  count: number | null,
+  untilDt: Date | null,
+  maxInstances: number
+): [string, string][] {
+  const instances: [string, string][] = [];
+  // Months with no match (a fifth Friday) are skipped, so this bounds the walk.
+  for (let step = 0; step < maxInstances * 2 && instances.length < maxInstances; step++) {
+    const monthIndex = startDt.getMonth() + step * interval;
+    const year = startDt.getFullYear() + Math.floor(monthIndex / 12);
+    const month = ((monthIndex % 12) + 12) % 12;
+    const dates = entries
+      .map(([, nth, day]) => nthWeekdayDate(year, month, WEEKDAY_INDEX[day.toUpperCase()], Number(nth), startDt))
+      .filter((d): d is Date => d != null && d.getTime() >= startDt.getTime())
+      .sort((a, b) => a.getTime() - b.getTime());
+    for (const date of dates) {
+      if (count !== null && instances.length >= count) return instances;
+      if (untilDt && date.getTime() > untilDt.getTime()) return instances;
+      if (instances.length >= maxInstances) return instances;
+      instances.push([formatDate(date), formatDate(new Date(date.getTime() + durationMs))]);
+    }
+  }
   return instances;
 }
 

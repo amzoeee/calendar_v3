@@ -47,6 +47,16 @@ export const SORT_LABELS: Record<SortMode, string> = {
   deadline: 'Deadline',
 };
 
+/** 0 none, 1 low, 2 medium, 3 high: higher sorts first. */
+export type Priority = 0 | 1 | 2 | 3;
+
+export const PRIORITY_LABELS: Record<Priority, string> = {
+  0: 'None',
+  1: 'Low',
+  2: 'Medium',
+  3: 'High',
+};
+
 /**
  * Details the composer can carry alongside a title, so a task with a deadline
  * and tags takes one step rather than three. Everything is optional — the
@@ -64,6 +74,9 @@ export interface NewTaskDetails {
   remindOffsetMinutes?: number | null;
   remindOffsetDays?: number | null;
   remindTimeOfDay?: string | null;
+  priority?: Priority;
+  /** A repeat read out of the title; needs a dueDate. */
+  rrule?: string | null;
 }
 
 /**

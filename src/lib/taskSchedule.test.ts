@@ -74,7 +74,9 @@ describe('splitOffset', () => {
 describe('repeat labels', () => {
   it('names the picker’s rules', () => {
     expect(repeatLabel('FREQ=WEEKLY;INTERVAL=2')).toBe('Every 2 weeks');
-    expect(repeatLabel('FREQ=WEEKLY;BYDAY=MO')).toBe('Repeats');
+    expect(repeatLabel('FREQ=WEEKLY;BYDAY=MO')).toBe('Every mon');
+    expect(repeatLabel('FREQ=MONTHLY;INTERVAL=1;BYDAY=3FR')).toBe('Every 3rd fri');
+    expect(repeatLabel('FREQ=HOURLY')).toBe('Repeats');
     expect(repeatLabel(null)).toBeNull();
   });
 

@@ -12,6 +12,7 @@ import {
   browserDatetimeToServerDbString,
   SERVER_TIMEZONE,
 } from './timezone';
+import { describeRrule } from './task-text/repeat';
 
 /** A date-only deadline is stored at the end of its day so it still sorts. */
 export const END_OF_DAY = '23:59';
@@ -194,7 +195,11 @@ export const REPEAT_OPTIONS: { label: string; rrule: string | null }[] = [
 
 export function repeatLabel(rrule: string | null): string | null {
   if (!rrule) return null;
-  return REPEAT_OPTIONS.find((o) => o.rrule === rrule)?.label ?? 'Repeats';
+  const preset = REPEAT_OPTIONS.find((o) => o.rrule === rrule)?.label;
+  if (preset) return preset;
+  // Rules typed as text ("every 3rd fri") have no preset of their own.
+  const words = describeRrule(rrule);
+  return words ? words[0].toUpperCase() + words.slice(1) : 'Repeats';
 }
 
 const FREQ_UNITS: Record<string, string> = {
