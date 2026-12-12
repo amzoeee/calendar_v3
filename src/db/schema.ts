@@ -110,6 +110,10 @@ export const tasks = sqliteTable('tasks', {
   number: integer('number'),
   // What /tda was typed as, so "Not a date" can re-read it without the dates.
   sourceText: text('source_text'),
+  // The title that text was read as. Not a date compares it with the title
+  // now, to leave a task alone once it has been renamed. Null on tasks from
+  // before Claude could read /tda, whose title re-reading the text gives.
+  sourceTitle: text('source_title'),
 
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 }, (t) => ({
@@ -297,5 +301,23 @@ export const googleCalendarConnections = sqliteTable('google_calendar_connection
   // The calendar's own name for itself; for a primary calendar, the account's email.
   accountName: text('account_name'),
   calendarId: text('calendar_id').notNull().default('primary'),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+// ==========================================
+// Claude
+// ==========================================
+
+// Claude in Discord (/tda reading and /claude), run on each person's own
+// Claude plan. The token is from `claude setup-token`, sealed with
+// src/lib/secret-box.ts and never sent back to the browser.
+export const claudeSettings = sqliteTable('claude_settings', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  token: text('token'),
+  // Claude is on for this person when there is a token and this is 1.
+  enabled: integer('enabled').notNull().default(1),
+  // Model ids: one reads /tda lines, the other answers /claude.
+  tdaModel: text('tda_model').notNull().default('claude-haiku-5-5'),
+  chatModel: text('chat_model').notNull().default('claude-opus-5-5'),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
