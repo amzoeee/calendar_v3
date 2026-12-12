@@ -106,6 +106,12 @@ export const USAGE_CATALOG = {
   'mcp.approve_pending': { group: 'MCP', label: 'approve_pending' },
   'mcp.discard_pending': { group: 'MCP', label: 'discard_pending' },
   'mcp.set_timezone': { group: 'MCP', label: 'set_timezone' },
+  'mcp.get_calendar_events': { group: 'MCP', label: 'get_calendar_events' },
+  'mcp.create_calendar_event': { group: 'MCP', label: 'create_calendar_event' },
+  'mcp.delete_calendar_event': { group: 'MCP', label: 'delete_calendar_event' },
+
+  'google.connect': { group: 'Google Calendar', label: 'Connect' },
+  'google.disconnect': { group: 'Google Calendar', label: 'Disconnect' },
 
   'undo.event': { group: 'Undo', label: 'Undo event delete' },
   'undo.tag': { group: 'Undo', label: 'Undo tag delete' },

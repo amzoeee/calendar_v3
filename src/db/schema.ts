@@ -266,3 +266,20 @@ export const mcpTokens = sqliteTable('mcp_tokens', {
   lastUsedAt: text('last_used_at'),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
+
+// ==========================================
+// Google Calendar
+// ==========================================
+
+// One Google account per user, connected from Settings, that the MCP server's
+// calendar tools write to. Planned events live in Google only; nothing here
+// copies them into `events`, which records time actually spent.
+export const googleCalendarConnections = sqliteTable('google_calendar_connections', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  // Sealed with src/lib/secret-box.ts, never stored in the clear.
+  refreshToken: text('refresh_token').notNull(),
+  // The calendar's own name for itself; for a primary calendar, the account's email.
+  accountName: text('account_name'),
+  calendarId: text('calendar_id').notNull().default('primary'),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});

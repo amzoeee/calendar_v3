@@ -6,6 +6,7 @@ import { getWeekStart } from '@/lib/server-week';
 import { getSubtagDisplay } from '@/lib/server-tags';
 import { getLinksForUser } from '@/lib/discord-link';
 import { listMcpTokens } from '@/lib/mcp-tokens';
+import { getGoogleCalendarConnection, googleCalendarConfig } from '@/features/google-calendar/server/connection';
 import { getTags } from '@/features/tags/server/queries';
 
 export default async function SettingsPage() {
@@ -25,6 +26,8 @@ export default async function SettingsPage() {
       subtagDisplay={await getSubtagDisplay()}
       discordLinks={await getLinksForUser(session.userId)}
       mcpTokens={await listMcpTokens(session.userId)}
+      // Null hides the section: the server has no Google credentials.
+      googleCalendar={googleCalendarConfig() ? { connection: await getGoogleCalendarConnection(session.userId) } : null}
     />
   );
 }

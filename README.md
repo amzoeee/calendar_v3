@@ -302,6 +302,80 @@ push` (see the bot's Database section) needs it created once by hand:
 sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
 ```
 
+## Google Calendar
+
+Each person can connect their own Google Calendar so Claude, through the MCP
+server above, can add plans to it and see what's coming up. Planned events stay
+in Google: trackurtime's own events record time actually spent, so nothing is
+copied between the two.
+
+| Tool | What it does |
+|---|---|
+| `get_calendar_events` | Google Calendar events in a time range, recurring ones expanded |
+| `create_calendar_event` | Adds an event (title, start, end, optional description and location) and returns its id and link |
+| `delete_calendar_event` | Deletes one event by id and returns it in full, so it can be put back |
+
+The tools take and return times the same way as the others, in the token's
+timezone. They only show up once the server has the Google settings below, and
+until someone connects, they tell Claude to ask them to.
+
+### One-time Google Cloud setup
+
+Done once for the whole server, by whoever runs it, at
+[console.cloud.google.com](https://console.cloud.google.com):
+
+1. **Create a project** (any name, e.g. `trackurtime`).
+2. **Enable the API:** APIs & Services → Library → search "Google Calendar
+   API" → Enable.
+3. **Consent screen:** Google Auth Platform → Branding. Name the app
+   `trackurtime` and fill in the two email fields. Under Audience, pick **External**.
+4. **Scope:** Google Auth Platform → Data Access → Add or remove scopes. Under
+   "Manually add scopes" paste
+   `https://www.googleapis.com/auth/calendar.events.owned`, then Add to table →
+   Update → Save. That's the narrowest scope that can read, add and delete
+   events on calendars the person owns; it can't touch their settings, sharing
+   or other people's calendars.
+5. **Publish it:** Google Auth Platform → Audience → **Publish app**, so the
+   status reads **In production**. Leave it in Testing and Google expires every
+   connection after 7 days. Don't submit it for verification; that's for apps
+   with strangers as users.
+6. **OAuth client:** Google Auth Platform → Clients → Create client → Web
+   application. Under Authorized redirect URIs add
+   `https://calendar.geodesync.com/api/google-calendar/callback` (and
+   `http://localhost:3000/api/google-calendar/callback` to try it locally).
+   Copy the client ID and secret.
+7. **Server settings:** in `.env`, set `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (the redirect URI from step 6
+   for this server) and `ENCRYPTION_KEY` (see `.env.example`), then
+   `docker compose up -d app`. With any of the four unset, the feature stays
+   off and Settings doesn't show it.
+
+### Connecting
+
+In Settings → **Google Calendar**, click **Connect Google Calendar** and sign
+in. Because the app isn't verified, Google first shows "Google hasn't verified
+this app": click **Advanced**, then **Go to trackurtime (unsafe)**. Each person
+sees this once. Leave the calendar permission ticked on the next screen.
+
+Settings then shows the connected account. **Disconnect** revokes the access at
+Google and deletes it here. If Google stops accepting it some other way
+(removed at myaccount.google.com/permissions, or the app left in Testing), the
+next tool call disconnects it and tells Claude so; connect again from Settings.
+
+Refresh tokens are stored encrypted with `ENCRYPTION_KEY` (AES-256-GCM).
+Changing that key makes them unreadable, so everyone would need to connect
+again.
+
+### Database
+
+Connections live in the `google_calendar_connections` table, added by
+migration 0015. As with the MCP tokens, a database built by `drizzle-kit push`
+needs it created once by hand:
+
+```bash
+sqlite3 <path-to-calendar.db> < drizzle/0015_google_calendar.sql
+```
+
 ---
 
 ## Features
@@ -316,6 +390,7 @@ sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
 | Tags | Color-coded labels; drag to reorder; archive old ones |
 | Discord log import | Paste a Discord message export to bulk-create events |
 | MCP server | Let Claude read, search, log and edit events, review pending imports and report time spent, with per-token timezones |
+| Google Calendar | Connect your Google Calendar so Claude can add plans to it and read upcoming ones (see above) |
 | Discord bot | `/fetch` in Discord pulls your log lines out of a channel and stages them for approval; `/tda`, `/tdc`, `/tdr` and `/tdl` manage tasks, with a pinned list (see below) |
 | ICS import/export | Standard calendar format for sharing with other apps (Google Calendar, Apple Calendar, etc.) |
 | Mini month calendar | Jump to any day from a small month view, available on the main calendar and Settings page |

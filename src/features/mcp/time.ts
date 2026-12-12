@@ -8,6 +8,8 @@ import {
 
 // Tool times are ISO strings in the token's zone; the DB holds Pacific wall clock.
 
+export const TIME_HELP = 'YYYY-MM-DDTHH:MM in your timezone, YYYY-MM-DD for midnight, or ISO 8601 with an offset';
+
 const WALL_CLOCK = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2})?)?$/;
 const HAS_OFFSET = /T.*(Z|[+-]\d{2}:?\d{2})$/i;
 

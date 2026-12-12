@@ -59,6 +59,8 @@ import { useConfirm } from '@/app/components/ConfirmDialog';
 import { useUndo } from '@/app/components/UndoToast';
 import type { McpTokenView } from '@/lib/mcp-tokens';
 import McpTokens from './McpTokens';
+import GoogleCalendar from './GoogleCalendar';
+import type { GoogleCalendarView } from '@/features/google-calendar/server/connection';
 
 interface Tag {
   id: number;
@@ -147,6 +149,7 @@ interface SettingsClientProps {
   subtagDisplay: SubtagDisplay;
   discordLinks: DiscordLinkView[];
   mcpTokens: McpTokenView[];
+  googleCalendar: { connection: GoogleCalendarView | null } | null;
 }
 
 const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
@@ -154,7 +157,7 @@ const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
   parent: 'Parent tag',
 };
 
-export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens }: SettingsClientProps) {
+export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens, googleCalendar }: SettingsClientProps) {
   const router = useRouter();
   const { confirm } = useConfirm();
   const { raiseUndo } = useUndo();
@@ -1117,6 +1120,8 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
       </section>
 
       <McpTokens tokens={mcpTokens} />
+
+      {googleCalendar && <GoogleCalendar connection={googleCalendar.connection} />}
 
       {/* Build info */}
       <footer className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pb-2 text-xs text-muted-foreground">
