@@ -14,7 +14,7 @@ import {
   tasksChanged,
 } from '@/features/tasks/server/core';
 import { ensureDefaultBoard, getBoards, getTaskTagOptions } from '@/features/tasks/server/queries';
-import { parseTaskText, resolveNames } from './task-text';
+import { parseTaskText, resolveNames, type ParsedTaskText } from './task-text';
 import { describeRrule } from './task-text/repeat';
 import { displayTitle } from './taskSchedule';
 import { compareTodoRows, dueView } from './discord-todos-format';
@@ -163,9 +163,17 @@ export interface AddedTask {
   dateText: string | null;
 }
 
-/** /tda: parses `text` in the link's zone and adds the task. */
-export async function addTodo(userId: number, timeZone: string, text: string): Promise<AddResult> {
-  const parsed = parseTaskText(text, { now: Date.now(), timeZone });
+/**
+ * /tda: adds the task `text` was read as, in the link's zone. `parsed` is
+ * the fixed rules' reading or Claude's (src/features/claude/server/read-task).
+ * The MCP tool add_task passes no text when it was given the fields.
+ */
+export async function addTodo(
+  userId: number,
+  timeZone: string,
+  text: string | null,
+  parsed: ParsedTaskText,
+): Promise<AddResult> {
   if (!parsed.title) return { ok: false, error: 'no_title' };
 
   const boards = await getBoards(userId);
@@ -187,6 +195,7 @@ export async function addTodo(userId: number, timeZone: string, text: string): P
     priority: parsed.priority,
     rrule: parsed.rrule,
     sourceText: text,
+    sourceTitle: text ? parsed.title : null,
   });
 
   const [row] = await db
@@ -262,15 +271,16 @@ export type NotADateResult =
  */
 export async function notADate(userId: number, timeZone: string, taskId: number): Promise<NotADateResult> {
   const [task] = await db
-    .select({ title: tasks.title, sourceText: tasks.sourceText })
+    .select({ title: tasks.title, sourceText: tasks.sourceText, sourceTitle: tasks.sourceTitle })
     .from(tasks)
     .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)))
     .limit(1);
   if (!task) return { ok: false, error: 'not_found' };
   if (!task.sourceText) return { ok: false, error: 'already' };
-  // The clock only moves the dates, never which words were taken out.
-  const parsed = parseTaskText(task.sourceText, { now: Date.now(), timeZone });
-  if (parsed.title !== task.title) return { ok: false, error: 'edited' };
+  // Older tasks have no sourceTitle; re-reading gives theirs, since the
+  // clock only moves the dates, never which words were taken out.
+  const readAs = task.sourceTitle ?? parseTaskText(task.sourceText, { now: Date.now(), timeZone }).title;
+  if (readAs !== task.title) return { ok: false, error: 'edited' };
 
   const title = parseTaskText(task.sourceText, { now: Date.now(), timeZone, dates: false }).title;
   await db
@@ -278,6 +288,7 @@ export async function notADate(userId: number, timeZone: string, taskId: number)
     .set({
       title,
       sourceText: null,
+      sourceTitle: null,
       dueDatetime: null,
       dueHasTime: 0,
       dueAsap: 0,

@@ -1,0 +1,411 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { and, eq, isNull, isNotNull } from 'drizzle-orm';
+import { db } from '@/db';
+import { taskBoards, tags as tagsTable, tasks } from '@/db/schema';
+import type { McpCaller } from '@/lib/mcp-tokens';
+import type { UsageName } from '@/lib/usage-catalog';
+import { addTodo } from '@/lib/discord-todos';
+import { compareTodoRows } from '@/lib/discord-todos-format';
+import { describeRrule, normalizeRrule, parseTaskText, resolveNames, type ParsedTaskText } from '@/lib/task-text';
+import { displayTitle } from '@/lib/taskSchedule';
+import type { Priority } from '@/lib/tasks';
+import { convertDbString, dateToServerDbString, SERVER_TIMEZONE } from '@/lib/timezone';
+import {
+  assignTaskNumbers,
+  deleteTask,
+  moveTaskToBoard,
+  replaceTaskTags,
+  setTaskCompleted,
+  setTaskDue,
+  tasksChanged,
+} from '@/features/tasks/server/core';
+import { getBoards, getTagsByTask, getTaskTagOptions } from '@/features/tasks/server/queries';
+import type { ToolResult } from './server';
+import { formatToolTime, parseToolTime } from './time';
+
+// The to-do list, the same tasks and numbers as /tda, /tdc and /tdl in
+// Discord. Every write goes through the task core the web app and the bot
+// use, so completing here rolls a repeat on and records history the same way.
+
+type Run = <A>(name: UsageName, fn: (args: A) => Promise<object>) => (args: A) => Promise<ToolResult>;
+
+const PRIORITY_NAMES = ['none', 'low', 'medium', 'high'] as const;
+type PriorityName = (typeof PRIORITY_NAMES)[number];
+
+const DUE_HELP = 'YYYY-MM-DD for a day, or YYYY-MM-DDTHH:MM in your timezone for a time.';
+const REPEAT_HELP =
+  'How it repeats: a phrase like "every mon", "every other week", "every 3rd fri", "daily", or an RRULE like ' +
+  '"FREQ=WEEKLY;INTERVAL=1;BYDAY=MO". A repeat needs a due date, its first occurrence.';
+const TASK_REF = {
+  number: z.number().int().min(1).optional().describe('The task\'s number from list_tasks, the same as in Discord.'),
+  id: z.number().int().optional().describe('The task\'s id, which also reaches subtasks and completed tasks.'),
+};
+
+export const TASK_INSTRUCTIONS =
+  'Tasks (list_tasks, add_task, update_task, complete_task, remove_task) are the to-do list. Open top-level tasks carry ' +
+  'numbers, the same ones the Discord bot shows; a number is freed when its task is done or removed.';
+
+interface TaskRow {
+  id: number;
+  number: number | null;
+  title: string;
+  counterValue: number | null;
+  parentId: number | null;
+  priority: number;
+  dueDatetime: string | null;
+  dueHasTime: number;
+  dueAsap: number;
+  rrule: string | null;
+  completedAt: string | null;
+  boardName: string;
+}
+
+const taskColumns = {
+  id: tasks.id,
+  number: tasks.number,
+  title: tasks.title,
+  counterValue: tasks.counterValue,
+  parentId: tasks.parentId,
+  priority: tasks.priority,
+  dueDatetime: tasks.dueDatetime,
+  dueHasTime: tasks.dueHasTime,
+  dueAsap: tasks.dueAsap,
+  rrule: tasks.rrule,
+  completedAt: tasks.completedAt,
+  boardName: taskBoards.name,
+};
+
+export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run): void {
+  const { userId } = caller;
+  // Read on every call: set_timezone can change it mid-session.
+  const tz = () => caller.timeZone;
+
+  /** A deadline as the tools show it: a date, or a time with its offset. */
+  function dueOut(row: Pick<TaskRow, 'dueDatetime' | 'dueHasTime'>): string | null {
+    if (!row.dueDatetime) return null;
+    return row.dueHasTime
+      ? formatToolTime(row.dueDatetime, tz())
+      : convertDbString(row.dueDatetime, SERVER_TIMEZONE, tz()).slice(0, 10);
+  }
+
+  async function taskViews(rows: TaskRow[]) {
+    const tagIds = await getTagsByTask(rows.map((r) => r.id));
+    const names = new Map(
+      (await db.select({ id: tagsTable.id, name: tagsTable.name }).from(tagsTable).where(eq(tagsTable.userId, userId))).map(
+        (t) => [t.id, t.name],
+      ),
+    );
+    const nowLocal = convertDbString(dateToServerDbString(new Date()), SERVER_TIMEZONE, tz()).slice(0, 16);
+    return rows.map((r) => {
+      const due = dueOut(r);
+      const local = r.dueDatetime ? convertDbString(r.dueDatetime, SERVER_TIMEZONE, tz()).slice(0, 16) : null;
+      const overdue = !r.completedAt && local != null && (r.dueHasTime ? local < nowLocal : local.slice(0, 10) < nowLocal.slice(0, 10));
+      return {
+        id: r.id,
+        number: r.number,
+        title: displayTitle(r.title, r.counterValue),
+        board: r.boardName,
+        tags: (tagIds[r.id] ?? []).map((id) => names.get(id)).filter(Boolean),
+        priority: PRIORITY_NAMES[r.priority] ?? 'none',
+        due,
+        ...(r.dueAsap ? { asap: true } : {}),
+        ...(overdue ? { overdue: true } : {}),
+        ...(r.rrule ? { repeat: { rule: r.rrule, words: describeRrule(r.rrule, local?.slice(0, 10)) } } : {}),
+        ...(r.parentId != null ? { parent_id: r.parentId } : {}),
+        ...(r.completedAt ? { completed: true } : {}),
+      };
+    });
+  }
+
+  async function loadTask(id: number) {
+    const [row] = await db
+      .select(taskColumns)
+      .from(tasks)
+      .innerJoin(taskBoards, eq(taskBoards.id, tasks.boardId))
+      .where(and(eq(tasks.userId, userId), eq(tasks.id, id)));
+    if (!row) throw new Error(`No task with id ${id}.`);
+    const [view] = await taskViews([row]);
+    const subtasks = await db
+      .select({ id: tasks.id, title: tasks.title, counterValue: tasks.counterValue, completedAt: tasks.completedAt })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), eq(tasks.parentId, id)));
+    return {
+      row,
+      view: {
+        ...view,
+        ...(subtasks.length
+          ? { subtasks: subtasks.map((s) => ({ id: s.id, title: displayTitle(s.title, s.counterValue), ...(s.completedAt ? { done: true } : {}) })) }
+          : {}),
+      },
+    };
+  }
+
+  /** The id `number` or `id` points at. */
+  async function taskId(ref: { number?: number; id?: number }): Promise<number> {
+    if ((ref.number == null) === (ref.id == null)) throw new Error('Give exactly one of `number` or `id`.');
+    if (ref.id != null) return ref.id;
+    assignTaskNumbers(userId);
+    const [row] = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), eq(tasks.number, ref.number!), isNull(tasks.completedAt), isNull(tasks.parentId)));
+    if (!row) throw new Error(`No open task numbered ${ref.number}. list_tasks shows the numbers.`);
+    return row.id;
+  }
+
+  function readDue(input: string): { date: string; time: string | null } {
+    const s = input.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      parseToolTime(s, tz());
+      return { date: s, time: null };
+    }
+    const local = convertDbString(parseToolTime(s, tz()), SERVER_TIMEZONE, tz());
+    return { date: local.slice(0, 10), time: local.slice(11, 16) };
+  }
+
+  /** An RRULE, or a phrase read by the same grammar as /tda, with the first date the phrase gives. */
+  function readRepeat(input: string): { rrule: string; first: { date: string; time: string | null } | null } {
+    const rule = normalizeRrule(input);
+    if (rule) return { rrule: rule, first: null };
+    const parsed = parseTaskText(input, { now: Date.now(), timeZone: tz() });
+    if (!parsed.rrule || parsed.title) {
+      throw new Error(`Can't read "${input}" as a repeat. ${REPEAT_HELP}`);
+    }
+    return { rrule: parsed.rrule, first: parsed.due };
+  }
+
+  async function names(board: string | undefined, tagNames: string[] | undefined) {
+    const boards = await getBoards(userId);
+    const tagOptions = await getTaskTagOptions(userId);
+    const found = resolveNames({ board: board ?? null, tags: tagNames ?? [] }, boards, tagOptions);
+    if (found.unknownBoard) {
+      throw new Error(`No board named "${found.unknownBoard}". Boards: ${boards.map((b) => b.name).join(', ') || 'none'}.`);
+    }
+    if (found.unknownTags.length) {
+      throw new Error(
+        `No task tag named ${found.unknownTags.map((n) => `"${n}"`).join(', ')}. Task tags: ${tagOptions.map((t) => t.name).join(', ') || 'none'}.`,
+      );
+    }
+    return found;
+  }
+
+  // ---- Read ---------------------------------------------------------------
+
+  server.registerTool(
+    'list_tasks',
+    {
+      description:
+        'Lists open top-level tasks in the order the Discord list shows them: high priority first, then ASAP, then soonest due, then undated. ' +
+        'Each has its number, board, tags, priority, due (a date, or a time with offset), repeat, and overdue when it is.',
+      inputSchema: {
+        board: z.string().optional().describe('Only this board.'),
+        due_before: z.string().optional().describe(`Only tasks due before this (ASAP ones included). ${DUE_HELP}`),
+        include_subtasks: z.boolean().optional().describe('Also list open subtasks, each with parent_id. Default false.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    run('mcp.list_tasks', async (args: { board?: string; due_before?: string; include_subtasks?: boolean }) => {
+      assignTaskNumbers(userId);
+      const board = args.board ? (await names(args.board, [])).board : null;
+      const rows = await db
+        .select(taskColumns)
+        .from(tasks)
+        .innerJoin(taskBoards, eq(taskBoards.id, tasks.boardId))
+        .where(
+          and(
+            eq(tasks.userId, userId),
+            isNull(tasks.completedAt),
+            args.include_subtasks ? undefined : isNotNull(tasks.number),
+            board ? eq(tasks.boardId, board.id) : undefined,
+          ),
+        );
+      const before = args.due_before ? parseToolTime(args.due_before, tz()) : null;
+      const listed = rows
+        .filter((r) => !before || r.dueAsap === 1 || (r.dueDatetime != null && r.dueDatetime < before))
+        .sort((a, b) => compareTodoRows(a, b));
+      return { tasks: await taskViews(listed) };
+    }),
+  );
+
+  // ---- Write --------------------------------------------------------------
+
+  server.registerTool(
+    'add_task',
+    {
+      description: [
+        'Adds a task. Either `text`, one line in the same shorthand as Discord\'s /tda, e.g. "essay fri 5pm !h #reading ~school"',
+        '(a date or repeat in words, !h/!m/!l priority, #tag, ~board, quotes keep words literal), or `title` with the other fields.',
+        'Tags and boards must already exist. Returns the task; remove_task with its id undoes it.',
+      ].join(' '),
+      inputSchema: {
+        text: z.string().trim().min(1).max(500).optional(),
+        title: z.string().trim().min(1).max(500).optional(),
+        board: z.string().optional().describe('Board name. Default: the default board.'),
+        tags: z.array(z.string()).optional().describe('Task tag names.'),
+        priority: z.enum(PRIORITY_NAMES).optional(),
+        due: z.string().optional().describe(DUE_HELP),
+        asap: z.boolean().optional().describe('Due as soon as possible, instead of a date.'),
+        repeat: z.string().optional().describe(REPEAT_HELP),
+      },
+    },
+    run('mcp.add_task', async (args: {
+      text?: string;
+      title?: string;
+      board?: string;
+      tags?: string[];
+      priority?: PriorityName;
+      due?: string;
+      asap?: boolean;
+      repeat?: string;
+    }) => {
+      if (!args.text === !args.title) throw new Error('Give exactly one of `text` or `title`.');
+      const fields = [args.board, args.tags, args.priority, args.due, args.asap, args.repeat];
+      if (args.text && fields.some((f) => f !== undefined)) throw new Error('With `text`, put everything in the text; the other fields go with `title`.');
+
+      let parsed: ParsedTaskText;
+      if (args.text) {
+        parsed = parseTaskText(args.text, { now: Date.now(), timeZone: tz() });
+      } else {
+        const repeat = args.repeat ? readRepeat(args.repeat) : null;
+        const due = args.due ? readDue(args.due) : (repeat?.first ?? null);
+        if (repeat && !due) throw new Error('A repeat needs a due date, its first occurrence.');
+        if (args.asap && due) throw new Error('A task is either ASAP or due on a date, not both.');
+        parsed = {
+          title: args.title!,
+          board: args.board ?? null,
+          tags: args.tags ?? [],
+          priority: PRIORITY_NAMES.indexOf(args.priority ?? 'none') as Priority,
+          due,
+          asap: args.asap ?? false,
+          rrule: repeat?.rrule ?? null,
+          repeatLabel: null,
+          dateText: null,
+        };
+      }
+
+      const result = await addTodo(userId, tz(), args.text ?? null, parsed);
+      if (!result.ok) {
+        switch (result.error) {
+          case 'no_title':
+            throw new Error('That text is all dates and tags; say what the task is too.');
+          case 'unknown_board':
+            throw new Error(`No board named "${result.name}". Boards: ${result.boards.join(', ') || 'none'}.`);
+          case 'unknown_tags':
+            throw new Error(`No task tag named ${result.names.map((n) => `"${n}"`).join(', ')}. Task tags: ${result.tags.join(', ') || 'none'}.`);
+        }
+      }
+      return { created: (await loadTask(result.added.id)).view };
+    }),
+  );
+
+  server.registerTool(
+    'update_task',
+    {
+      description:
+        'Changes a task\'s title, board, tags, priority, due date or repeat. Fields left out are kept; due null clears the date ' +
+        '(and any repeat), repeat null stops it repeating, tags replaces the whole set. Returns the previous values, so it can be put back.',
+      inputSchema: {
+        ...TASK_REF,
+        title: z.string().trim().min(1).max(500).optional(),
+        board: z.string().optional().describe('Moves it, with its subtasks.'),
+        tags: z.array(z.string()).optional().describe('Task tag names; [] removes them all.'),
+        priority: z.enum(PRIORITY_NAMES).optional(),
+        due: z.string().nullable().optional().describe(DUE_HELP),
+        asap: z.boolean().optional().describe('true makes it due as soon as possible, clearing the date.'),
+        repeat: z.string().nullable().optional().describe(REPEAT_HELP),
+      },
+      annotations: { idempotentHint: true },
+    },
+    run('mcp.update_task', async (args: {
+      number?: number;
+      id?: number;
+      title?: string;
+      board?: string;
+      tags?: string[];
+      priority?: PriorityName;
+      due?: string | null;
+      asap?: boolean;
+      repeat?: string | null;
+    }) => {
+      const id = await taskId(args);
+      const before = await loadTask(id);
+      const { title, board, tags, priority, due, asap, repeat } = args;
+      if ([title, board, tags, priority, due, asap, repeat].every((v) => v === undefined)) throw new Error('Nothing to change.');
+      if (asap && due) throw new Error('A task is either ASAP or due on a date, not both.');
+
+      // Everything is read before anything is written, so a bad field changes nothing.
+      const found = await names(board, tags);
+      const newDue = due == null ? due : readDue(due);
+      const newRepeat = repeat == null ? repeat : readRepeat(repeat);
+      const dueAfter = asap ? null : newDue !== undefined ? newDue : (before.row.dueDatetime ?? newRepeat?.first ?? null);
+      if (newRepeat && !dueAfter) throw new Error('A repeat needs a due date, its first occurrence.');
+
+      if (title !== undefined || priority !== undefined) {
+        await db
+          .update(tasks)
+          .set({
+            ...(title !== undefined ? { title } : {}),
+            ...(priority !== undefined ? { priority: PRIORITY_NAMES.indexOf(priority) } : {}),
+          })
+          .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+      }
+      if (tags !== undefined) await replaceTaskTags(id, userId, found.tags.map((t) => t.id));
+      if (found.board) await moveTaskToBoard(userId, id, found.board.id);
+      if (asap) await setTaskDue(userId, tz(), id, null, true);
+      else if (newDue !== undefined) await setTaskDue(userId, tz(), id, newDue);
+      else if (newRepeat && !before.row.dueDatetime) await setTaskDue(userId, tz(), id, newRepeat.first);
+      if (newRepeat !== undefined) {
+        await db
+          .update(tasks)
+          .set(newRepeat ? { rrule: newRepeat.rrule } : { rrule: null, counterValue: null, counterEnd: null })
+          .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+      }
+      await tasksChanged(userId);
+
+      return { updated: (await loadTask(id)).view, previous: before.view };
+    }),
+  );
+
+  server.registerTool(
+    'complete_task',
+    {
+      description:
+        'Ticks a task off, with its subtasks, the same as in the app: it is recorded as done, and a repeating task moves on to its next due date ' +
+        'instead of closing. completed false unticks a task by id. For a repeating task, putting `previous_due` back with update_task undoes the move.',
+      inputSchema: {
+        ...TASK_REF,
+        completed: z.boolean().optional().describe('Default true.'),
+      },
+    },
+    run('mcp.complete_task', async (args: { number?: number; id?: number; completed?: boolean }) => {
+      const id = await taskId(args);
+      const before = await loadTask(id);
+      const completed = args.completed ?? true;
+      const { changed, rolled } = await setTaskCompleted(userId, tz(), id, completed, true);
+      const after = (await loadTask(id)).view;
+      return {
+        [completed ? 'completed' : 'uncompleted']: before.view,
+        ...(changed.length === 0 ? { note: `It was already ${completed ? 'done' : 'open'}.` } : {}),
+        ...(rolled ? { repeats: true, previous_due: before.view.due, next_due: after.due } : {}),
+        ...(completed && !rolled && changed.length ? { undo: `complete_task with id ${id} and completed false.` } : {}),
+      };
+    }),
+  );
+
+  server.registerTool(
+    'remove_task',
+    {
+      description:
+        'Deletes a task and its subtasks without recording it as done. Returns it in full, so add_task can recreate it.',
+      inputSchema: TASK_REF,
+      annotations: { destructiveHint: true },
+    },
+    run('mcp.remove_task', async (args: { number?: number; id?: number }) => {
+      const id = await taskId(args);
+      const before = await loadTask(id);
+      await deleteTask(userId, id);
+      return { removed: before.view };
+    }),
+  );
+}

@@ -20,6 +20,7 @@ import { timeStats } from './stats';
 import { formatToolTime, nowContext, parseToolTime, TIME_HELP } from './time';
 import { GOOGLE_CALENDAR_INSTRUCTIONS, registerGoogleCalendarTools } from './google-calendar';
 import { googleCalendarConfig } from '@/features/google-calendar/server/connection';
+import { registerTaskTools, TASK_INSTRUCTIONS } from './tasks';
 
 const MAX_EVENTS = 1500;
 // Write results list at most this many events; a whole recurring series can run to hundreds.
@@ -27,7 +28,18 @@ const MAX_LISTED = 100;
 
 export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
-function instructions(caller: McpCaller) {
+export interface McpServerOptions {
+  /**
+   * Claude answering /claude in Discord, rather than a client with a token:
+   * no set_timezone (the Discord link has the zone) and no
+   * message_me_on_discord (the answer already goes to Discord).
+   */
+  inDiscord?: boolean;
+  /** Runs each tool call. Claude in Discord uses it to run them inside the request that asked. */
+  runTool?: <T>(fn: () => Promise<T>) => Promise<T>;
+}
+
+function instructions(caller: McpCaller, options: McpServerOptions) {
   return [
     `trackurtime, ${caller.username}'s personal time tracker. Events record what they actually did, so totals are real time spent.`,
     `Times: inputs take ${TIME_HELP}. Outputs are ISO 8601 with the offset of the token's timezone (currently ${caller.timeZone}; set_timezone changes it). Every response includes "now".`,
@@ -35,8 +47,13 @@ function instructions(caller: McpCaller) {
     'Writes apply immediately and the app has no undo for them. Write tools return the previous values or the deleted events, so you can put things back.',
     'Tags are names from list_tags. Recurring events are stored as separate occurrences of a series; pass scope "series" to change every occurrence.',
     'Pending events are imports from the log paste or Discord bot staged for review. Only get_pending_events lists them and nothing counts them until approve_pending.',
+    TASK_INSTRUCTIONS,
     ...(googleCalendarConfig() ? [GOOGLE_CALENDAR_INSTRUCTIONS] : []),
-    `message_me_on_discord DMs ${caller.username} on Discord through the trackurtime bot, at most ${MESSAGES_PER_HOUR} an hour. Use it when they ask to be pinged, or when something needs them and they may not be watching this chat.`,
+    ...(options.inDiscord
+      ? []
+      : [
+          `message_me_on_discord DMs ${caller.username} on Discord through the trackurtime bot, at most ${MESSAGES_PER_HOUR} an hour. Use it when they ask to be pinged, or when something needs them and they may not be watching this chat.`,
+        ]),
   ].join('\n');
 }
 
@@ -83,26 +100,28 @@ async function targetRows(userId: number, ids: number[], scope: 'this' | 'series
   return { rows, notFound };
 }
 
-export function buildMcpServer(caller: McpCaller): McpServer {
+export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}): McpServer {
   const server = new McpServer(
     { name: 'trackurtime', version: '1.0.0' },
-    { instructions: instructions(caller) },
+    { instructions: instructions(caller, options) },
   );
   const { userId } = caller;
+  const runTool = options.runTool ?? ((fn) => fn());
 
   const reply = (payload: object): ToolResult => ({
     content: [{ type: 'text', text: JSON.stringify({ ...nowContext(caller.timeZone), ...payload }) }],
   });
 
   // Errors go back to the model as tool results it can read and correct.
-  const run = <A>(name: UsageName, fn: (args: A) => Promise<object>) => async (args: A): Promise<ToolResult> => {
-    track(userId, name);
-    try {
-      return reply(await fn(args));
-    } catch (e) {
-      return { content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true };
-    }
-  };
+  const run = <A>(name: UsageName, fn: (args: A) => Promise<object>) => (args: A): Promise<ToolResult> =>
+    runTool(async () => {
+      track(userId, name, options.inDiscord ? { via: 'discord' } : undefined);
+      try {
+        return reply(await fn(args));
+      } catch (e) {
+        return { content: [{ type: 'text' as const, text: e instanceof Error ? e.message : String(e) }], isError: true };
+      }
+    });
 
   const changed = () => {
     revalidatePath('/calendar', 'layout');
@@ -490,7 +509,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     }),
   );
 
-  server.registerTool(
+  if (caller.tokenId != null) server.registerTool(
     'set_timezone',
     {
       description: 'Changes the timezone this connection reads and writes times in, e.g. when travelling. Takes an IANA name like "America/New_York".',
@@ -499,16 +518,17 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     },
     run('mcp.set_timezone', async ({ timezone }: { timezone: string }) => {
       if (!isValidTimeZone(timezone)) throw new Error(`Unknown timezone "${timezone}". Use an IANA name like "Europe/London".`);
-      await setMcpTokenTimeZone(userId, caller.tokenId, timezone);
+      await setMcpTokenTimeZone(userId, caller.tokenId!, timezone);
       caller.timeZone = timezone;
       return { timezone };
     }),
   );
 
+  registerTaskTools(server, caller, run);
   if (googleCalendarConfig()) registerGoogleCalendarTools(server, caller, run);
   // ---- Discord ------------------------------------------------------------
 
-  server.registerTool(
+  if (!options.inDiscord) server.registerTool(
     'message_me_on_discord',
     {
       description:

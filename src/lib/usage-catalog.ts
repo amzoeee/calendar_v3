@@ -50,6 +50,7 @@ export const USAGE_CATALOG = {
   'bot.tdl': { group: 'Discord bot', label: '/tdl (show tasks)' },
   'bot.todo_pin': { group: 'Discord bot', label: '/todo-pin' },
   'bot.not_a_date_button': { group: 'Discord bot', label: 'Not a date button under /tda' },
+  'bot.claude': { group: 'Discord bot', label: '/claude' },
 
   'ics.import': { group: 'Import / export', label: 'Google Calendar import' },
   'ics.export': { group: 'Import / export', label: 'Export one tag (.ics)' },
@@ -113,6 +114,20 @@ export const USAGE_CATALOG = {
   'google.connect': { group: 'Google Calendar', label: 'Connect' },
   'google.disconnect': { group: 'Google Calendar', label: 'Disconnect' },
   'mcp.message_me_on_discord': { group: 'MCP', label: 'message_me_on_discord' },
+  'mcp.list_tasks': { group: 'MCP', label: 'list_tasks' },
+  'mcp.add_task': { group: 'MCP', label: 'add_task' },
+  'mcp.update_task': { group: 'MCP', label: 'update_task' },
+  'mcp.complete_task': { group: 'MCP', label: 'complete_task' },
+  'mcp.remove_task': { group: 'MCP', label: 'remove_task' },
+
+  // props.result: "claude", or why it fell back to the fixed rules.
+  'claude.tda': { group: 'Claude', label: '/tda read by Claude' },
+  // props.result: "ok" or the kind of failure.
+  'claude.chat': { group: 'Claude', label: '/claude answered' },
+  'claude.token_save': { group: 'Claude', label: 'Save setup-token' },
+  'claude.token_remove': { group: 'Claude', label: 'Remove setup-token' },
+  'claude.toggle': { group: 'Claude', label: 'Turn Claude on / off' },
+  'claude.model': { group: 'Claude', label: 'Change a model' },
 
   'undo.event': { group: 'Undo', label: 'Undo event delete' },
   'undo.tag': { group: 'Undo', label: 'Undo tag delete' },

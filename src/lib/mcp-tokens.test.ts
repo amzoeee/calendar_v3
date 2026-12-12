@@ -28,7 +28,7 @@ describe('MCP tokens', () => {
     expect(view.lastUsedAt).not.toBeNull();
     expect(token.startsWith(view.tokenPrefix)).toBe(true);
 
-    await lib.revokeMcpToken(1, caller!.tokenId);
+    await lib.revokeMcpToken(1, caller!.tokenId!);
     expect(await lib.authenticateMcpRequest(`Bearer ${token}`)).toBeNull();
   });
 

@@ -17,7 +17,8 @@ export interface McpTokenView {
 }
 
 export interface McpCaller {
-  tokenId: number;
+  /** Null for Claude in Discord, which runs the same tools without a token. */
+  tokenId: number | null;
   userId: number;
   username: string;
   timeZone: string;
