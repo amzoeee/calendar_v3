@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, unique, primaryKey, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, unique, uniqueIndex, primaryKey, index } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
 export const users = sqliteTable('users', {
@@ -101,8 +101,20 @@ export const tasks = sqliteTable('tasks', {
   counterValue: integer('counter_value'),
   counterEnd: integer('counter_end'),
 
+  // 0 none, 1 low, 2 medium, 3 high, so a plain descending sort puts the
+  // most important first.
+  priority: integer('priority').notNull().default(0),
+  // The number /tdc and /tdr in Discord refer to. Every open top-level task
+  // has one, the smallest free for its user, kept until it's completed,
+  // removed or nested; assignTaskNumbers keeps this true after every change.
+  number: integer('number'),
+  // What /tda was typed as, so "Not a date" can re-read it without the dates.
+  sourceText: text('source_text'),
+
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
-});
+}, (t) => ({
+  userNumberUnique: uniqueIndex('tasks_user_number_unique').on(t.userId, t.number),
+}));
 
 // Keyed by tag id rather than name, so renaming a tag costs nothing here.
 // (events.tag stores the name and cascades renames instead — the older
@@ -163,6 +175,17 @@ export const discordLinks = sqliteTable('discord_links', {
   // 0 pings once and waits for the next log or /fetch; 1 repeats every interval.
   remindLogPersistent: integer('remind_log_persistent').notNull().default(1),
   remindFetchPersistent: integer('remind_fetch_persistent').notNull().default(1),
+  // The to-do list the bot keeps pinned, set with /todo-pin. Null channel
+  // means off. `private` marks a DM with the bot rather than a server channel.
+  todoPinChannelId: text('todo_pin_channel_id'),
+  todoPinMessageId: text('todo_pin_message_id'),
+  todoPinPrivate: integer('todo_pin_private').notNull().default(0),
+  // Bumped on every task change; the bot edits the pin while it is ahead of
+  // the synced one. The day is the link's own date when it last rendered,
+  // since "Tomorrow" stops being true at midnight.
+  todoPinVersion: integer('todo_pin_version').notNull().default(0),
+  todoPinSyncedVersion: integer('todo_pin_synced_version').notNull().default(0),
+  todoPinSyncedDay: text('todo_pin_synced_day'),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
