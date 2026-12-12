@@ -1,0 +1,63 @@
+// /claude: one question or request from Discord, answered by Claude with
+// trackurtime's own MCP tools (tasks, tracked time, Google Calendar) running
+// in this process. The answer goes back as the Discord reply.
+
+import { buildMcpServer } from '@/features/mcp/server';
+import type { McpCaller } from '@/lib/mcp-tokens';
+import { clockAt } from '@/lib/task-text/dates';
+import { isoWeekday } from '@/lib/task-text/calendar';
+import { SHORT_DAYS } from '@/lib/task-text/words';
+import { track } from '@/lib/usage';
+import type { ClaudeFailure } from './failure';
+import { runClaude, type JobSetup, type RunResult } from './runner';
+import type { ClaudeAccess } from './settings';
+
+// Several tool calls on the strongest model can take a while; the bot waits five minutes.
+const TIMEOUT_MS = 4 * 60_000;
+
+/** Discord's limit is 2000; the bot splits anything longer, but short is the point. */
+export const ANSWER_LIMIT = 1800;
+
+export function chatSystemPrompt(username: string): string {
+  return `You are Claude, answering ${username} through the trackurtime bot in Discord. trackurtime is their time tracker and to-do list, and its tools read and change their tasks, the time they tracked and their Google Calendar. Use the tools to answer and to do what they ask, and don't guess at anything a tool can tell you.
+
+Your reply is posted to Discord as it is. Keep it short: plain sentences or a short list with Discord markdown, no headings or tables, under ${ANSWER_LIMIT} characters.
+
+When you change something, say what changed in a few words, with task numbers. If a request is unclear, or would remove or overwrite several things at once, ask before doing it.`;
+}
+
+export function chatPrompt(text: string, timeZone: string, now = Date.now()): string {
+  const clock = clockAt(now, timeZone);
+  const time = `${String(Math.floor(clock.minutes / 60)).padStart(2, '0')}:${String(clock.minutes % 60).padStart(2, '0')}`;
+  return `Now: ${SHORT_DAYS[isoWeekday(clock.today)]} ${clock.today} ${time}, timezone ${timeZone}.\n\n${text}`;
+}
+
+export function chatSetup(access: ClaudeAccess, caller: McpCaller): JobSetup {
+  return {
+    userId: caller.userId,
+    job: 'chat',
+    token: access.token,
+    model: access.chatModel,
+    systemPrompt: chatSystemPrompt(caller.username),
+    maxTurns: 30,
+    tools: {
+      name: 'trackurtime',
+      build: (context) => buildMcpServer(caller, { inDiscord: true, runTool: (fn) => context.run(fn) }),
+    },
+    variant: caller.timeZone,
+  };
+}
+
+export type ChatAnswer =
+  | { ok: true; answer: string; timing: RunResult['timing'] }
+  | { ok: false; failure: ClaudeFailure; timing: RunResult['timing'] };
+
+export async function askClaude(access: ClaudeAccess, caller: McpCaller, text: string): Promise<ChatAnswer> {
+  const run = await runClaude(chatSetup(access, caller), chatPrompt(text, caller.timeZone), {
+    timeoutMs: TIMEOUT_MS,
+    timeZone: caller.timeZone,
+  });
+  track(caller.userId, 'claude.chat', { result: run.failure?.kind ?? 'ok', warm: run.timing.warm });
+  if (run.failure) return { ok: false, failure: run.failure, timing: run.timing };
+  return { ok: true, answer: run.text!.trim() || '(Claude had nothing to say)', timing: run.timing };
+}

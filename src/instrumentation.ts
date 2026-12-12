@@ -13,6 +13,11 @@ export async function register(): Promise<void> {
 
   const { startBackupScheduler } = await import('@/lib/backup');
   startBackupScheduler();
+
+  // Started Claude processes for everyone with Claude on, so their first
+  // /tda or /claude doesn't wait for one to start.
+  const { warmEveryone } = await import('@/features/claude/server/warm');
+  warmEveryone().catch((error) => console.error('[claude] warm-up at startup failed:', error));
 }
 
 // Uncaught errors from pages, route handlers and server actions, for the
