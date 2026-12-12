@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Loaded from node_modules at runtime rather than bundled: the SDK finds
+  // the Claude Code binary it ships as an optional dependency by resolving
+  // the package path, which a bundle would break.
+  serverExternalPackages: ['@anthropic-ai/claude-agent-sdk'],
   // Default bottom-left dev route indicator collides with the new mobile
   // bottom tab bar; move it up by the profile avatar instead. Dev-only,
   // never renders in production.
