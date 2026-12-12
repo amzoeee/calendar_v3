@@ -137,6 +137,7 @@ export interface TaskRow {
   rrule: string | null;
   counterValue: number | null;
   counterEnd: number | null;
+  priority: number;
   createdAt: string | null;
 }
 

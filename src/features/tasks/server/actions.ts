@@ -1,22 +1,39 @@
 'use server';
 
 import { db } from '@/db';
-import { taskBoards, tasks, taskCompletions, taskTags, tags } from '@/db/schema';
+import { taskBoards, tasks } from '@/db/schema';
 import { eq, and, sql, isNull, isNotNull, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
-import { revalidatePath } from 'next/cache';
 import { dateToServerDbString, browserDatetimeToServerDbString } from '@/lib/timezone';
 import { getViewerTimeZone } from '@/lib/server-timezone';
 import { computeRemindAt, END_OF_DAY, displayTitle } from '@/lib/taskSchedule';
 import { expandRrule } from '@/lib/recurring';
-import { dateStrInTimeZone } from '@/lib/timezone';
-import { MAX_TASK_DEPTH, type NewTaskDetails, type SortMode } from '@/lib/tasks';
+import { MAX_TASK_DEPTH, type NewTaskDetails, type Priority, type SortMode } from '@/lib/tasks';
 import { track } from '@/lib/usage';
+import {
+  applyCompletion,
+  createTask,
+  deleteTask,
+  deleteTaskRows,
+  EMPTY_SNAPSHOT,
+  insertTaskSnapshot,
+  replaceTaskTags,
+  resolveReminder,
+  rollForward,
+  setTaskCompleted,
+  snapshotTaskRows,
+  subtreeIds,
+  tasksChanged,
+  type RolledForward,
+  type TaskSnapshot,
+} from './core';
+
+export type { RolledForward, TaskSnapshot } from './core';
 
 const VALID_SORT_MODES: SortMode[] = ['manual', 'alpha', 'created', 'remind', 'deadline'];
 
-function refresh() {
-  revalidatePath('/tasks', 'layout');
+function refresh(userId: number) {
+  return tasksChanged(userId);
 }
 
 // "Now" as a Pacific wall-clock string, the same convention events use.
@@ -44,7 +61,7 @@ export async function createBoardAction(name: string): Promise<number> {
     .values({ name: trimmed, orderIndex: maxOrder + 1, userId: session.userId })
     .returning({ id: taskBoards.id });
 
-  refresh();
+  await refresh(session.userId);
   return created.id;
 }
 
@@ -74,7 +91,7 @@ export async function reorderBoardsAction(orderedIds: number[]): Promise<void> {
       .where(and(eq(taskBoards.id, orderedIds[index]), eq(taskBoards.userId, session.userId)));
   }
 
-  refresh();
+  await refresh(session.userId);
 }
 
 /** Make `id` the board that All tasks and Starred add to. At most one per user. */
@@ -95,7 +112,7 @@ export async function setDefaultBoardAction(id: number): Promise<void> {
     .where(eq(taskBoards.userId, session.userId));
   await db.update(taskBoards).set({ isDefault: 1 }).where(eq(taskBoards.id, id));
 
-  refresh();
+  await refresh(session.userId);
 }
 
 export async function renameBoardAction(id: number, name: string): Promise<void> {
@@ -109,7 +126,7 @@ export async function renameBoardAction(id: number, name: string): Promise<void>
     .set({ name: trimmed })
     .where(and(eq(taskBoards.id, id), eq(taskBoards.userId, session.userId)));
 
-  refresh();
+  await refresh(session.userId);
 }
 
 export async function setBoardSortAction(id: number, sortMode: string): Promise<void> {
@@ -124,7 +141,7 @@ export async function setBoardSortAction(id: number, sortMode: string): Promise<
     .set({ sortMode })
     .where(and(eq(taskBoards.id, id), eq(taskBoards.userId, session.userId)));
 
-  refresh();
+  await refresh(session.userId);
 }
 
 /**
@@ -186,7 +203,7 @@ export async function deleteBoardAction(
     .delete(taskBoards)
     .where(and(eq(taskBoards.id, id), eq(taskBoards.userId, session.userId)));
 
-  refresh();
+  await refresh(session.userId);
   return { board, movedTaskIds, tasks: snapshot };
 }
 
@@ -217,7 +234,7 @@ export async function restoreBoardAction(snapshot: BoardSnapshot): Promise<{ err
   }
   const res = await insertTaskSnapshot(snapshot.tasks, session.userId);
 
-  refresh();
+  await refresh(session.userId);
   return res;
 }
 
@@ -225,227 +242,24 @@ export async function restoreBoardAction(snapshot: BoardSnapshot): Promise<{ err
 // Tasks
 // ==========================================
 
-/**
- * Every id in the subtree rooted at `id`, the root included.
- *
- * Recursive rather than "the row plus its direct children" on purpose: it is no
- * harder to write, and it means delete / move / complete already behave
- * correctly at any depth if MAX_TASK_DEPTH is ever raised.
- */
-async function subtreeIds(id: number, userId: number): Promise<number[]> {
-  const rows = await db.all<{ id: number }>(sql`
-    WITH RECURSIVE sub(id) AS (
-      SELECT id FROM tasks WHERE id = ${id} AND user_id = ${userId}
-      UNION ALL
-      SELECT t.id FROM tasks t JOIN sub ON t.parent_id = sub.id
-    )
-    SELECT id FROM sub
-  `);
-  return rows.map((r) => r.id);
-}
-
-/**
- * Delete tasks and everything that points at them.
- *
- * Order matters: task_tags and task_completions both hold a foreign key to
- * tasks with no cascade, so dropping the task rows while either still refers
- * to them fails the constraint and takes the whole action down with it. That
- * is what a tagged task's delete used to do — the row survived and the page
- * came back as a server error.
- */
-async function deleteTaskRows(ids: number[], userId: number): Promise<void> {
-  if (ids.length === 0) return;
-
-  await db.delete(taskTags).where(inArray(taskTags.taskId, ids));
-  await db.delete(taskCompletions).where(
-    and(inArray(taskCompletions.taskId, ids), eq(taskCompletions.userId, userId))
-  );
-  await db.delete(tasks).where(and(inArray(tasks.id, ids), eq(tasks.userId, userId)));
-}
-
-/** Everything deleteTaskRows removes, so Undo can put it back. */
-export interface TaskSnapshot {
-  tasks: (typeof tasks.$inferSelect)[];
-  taskTags: (typeof taskTags.$inferSelect)[];
-  completions: (typeof taskCompletions.$inferSelect)[];
-}
-
-const EMPTY_SNAPSHOT: TaskSnapshot = { tasks: [], taskTags: [], completions: [] };
-
-async function snapshotTaskRows(ids: number[], userId: number): Promise<TaskSnapshot> {
-  if (ids.length === 0) return EMPTY_SNAPSHOT;
-  return {
-    tasks: await db.select().from(tasks).where(and(inArray(tasks.id, ids), eq(tasks.userId, userId))),
-    taskTags: await db.select().from(taskTags).where(inArray(taskTags.taskId, ids)),
-    completions: await db
-      .select()
-      .from(taskCompletions)
-      .where(and(inArray(taskCompletions.taskId, ids), eq(taskCompletions.userId, userId))),
-  };
-}
-
-/** Reinserts a snapshot under its original ids. Its lists must still exist. */
-async function insertTaskSnapshot(snapshot: TaskSnapshot, userId: number): Promise<{ error?: string }> {
-  if (snapshot.tasks.length === 0) return {};
-
-  const boardIds = [...new Set(snapshot.tasks.map((t) => t.boardId))];
-  const boards = await db
-    .select({ id: taskBoards.id })
-    .from(taskBoards)
-    .where(and(eq(taskBoards.userId, userId), inArray(taskBoards.id, boardIds)));
-  if (boards.length !== boardIds.length) return { error: 'Its list has been deleted' };
-
-  const taskIds = new Set(snapshot.tasks.map((t) => t.id));
-  const tagIds = [...new Set(snapshot.taskTags.map((l) => l.tagId))];
-  const ownTags = new Set(
-    tagIds.length
-      ? (
-          await db
-            .select({ id: tags.id })
-            .from(tags)
-            .where(and(eq(tags.userId, userId), inArray(tags.id, tagIds)))
-        ).map((t) => t.id)
-      : []
-  );
-
-  db.transaction((tx) => {
-    // Parents before children.
-    const ordered = [...snapshot.tasks].sort((a, b) => a.depth - b.depth);
-    for (const t of ordered) {
-      tx.insert(tasks).values({ ...t, userId }).onConflictDoNothing().run();
-    }
-    const links = snapshot.taskTags.filter((l) => taskIds.has(l.taskId) && ownTags.has(l.tagId));
-    if (links.length) tx.insert(taskTags).values(links).onConflictDoNothing().run();
-    const done = snapshot.completions.filter((c) => taskIds.has(c.taskId));
-    if (done.length) {
-      tx.insert(taskCompletions).values(done.map((c) => ({ ...c, userId }))).onConflictDoNothing().run();
-    }
-  });
-  return {};
-}
-
 export async function restoreTasksAction(snapshot: TaskSnapshot): Promise<{ error?: string }> {
   const session = await requireAuth();
   track(session.userId, 'undo.task');
   const res = await insertTaskSnapshot(snapshot, session.userId);
-  refresh();
+  await refresh(session.userId);
   return res;
 }
 
 
-/**
- * The deadline a rolling task should move to once the current one is done.
- *
- * Two conditions, and the second is what stops a neglected task from
- * marching through history: the occurrence has to be later than the deadline
- * being retired *and* later than today. Ticking off something that was due
- * three Wednesdays ago moves it to the next Wednesday, not to two Wednesdays
- * ago.
- *
- * Reuses the calendar's RRULE expander rather than reimplementing the
- * stepping, so weekday handling and the Jan 31 -> Feb 28 month clamp come for
- * free.
- */
-function nextTaskOccurrence(
-  currentDue: string,
-  rrule: string,
-  todayStr: string
-): string | null {
-  for (const [start] of expandRrule(currentDue, currentDue, rrule, 400)) {
-    if (start > currentDue && start.split(' ')[0] > todayStr) return start;
-  }
-  return null;
-}
-
-/** What a completion did to a rolling task, so Undo can put it back. */
-export interface RolledForward {
-  taskId: number;
-  previousDue: string | null;
-  previousCounter: number | null;
-  /** Kept as-is, since it may have been set by hand rather than from the offset. */
-  previousRemindAt: string | null;
-  /** Subtasks the roll reset, so Undo can re-complete exactly those. */
-  resetIds: number[];
-}
-
-/**
- * Advance a rolling task past the deadline just completed (or skipped).
- *
- * Returns what it changed so the caller can offer a precise undo, or null if
- * the task doesn't roll — either it isn't recurring, or its counter has run
- * out and the series is over.
- */
-async function rollForward(
-  taskId: number,
-  userId: number,
-  subtree: number[]
-): Promise<RolledForward | null> {
-  const [task] = await db
-    .select({
-      dueDatetime: tasks.dueDatetime,
-      rrule: tasks.rrule,
-      counterValue: tasks.counterValue,
-      counterEnd: tasks.counterEnd,
-      remindAt: tasks.remindAt,
-      remindOffsetMinutes: tasks.remindOffsetMinutes,
-      remindOffsetDays: tasks.remindOffsetDays,
-      remindTimeOfDay: tasks.remindTimeOfDay,
-    })
-    .from(tasks)
-    .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)))
-    .limit(1);
-
-  if (!task?.rrule || !task.dueDatetime) return null;
-
-  // The series can be numbered and finite; when the count runs out the task
-  // stops recurring and simply stays done.
-  const nextCounter = task.counterValue == null ? null : task.counterValue + 1;
-  if (nextCounter != null && task.counterEnd != null && nextCounter > task.counterEnd) {
-    await db
-      .update(tasks)
-      .set({ rrule: null })
-      .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)));
-    return null;
-  }
-
-  const tz = await getViewerTimeZone();
-  const todayStr = dateStrInTimeZone(tz);
-  const nextDue = nextTaskOccurrence(task.dueDatetime, task.rrule, todayStr);
-  if (!nextDue) return null;
-
-  // The reminder is an offset, so it re-derives from the new deadline. That
-  // is the whole reason it isn't stored as a fixed moment.
-  const remindAt = computeRemindAt(
-    nextDue,
-    task.remindOffsetMinutes,
-    task.remindOffsetDays,
-    task.remindTimeOfDay,
-    tz
-  );
-
-  // Subtasks are the steps of this occurrence, so they come back open for the
-  // next one. Their completion history stays in task_completions.
-  const resetIds = subtree.filter((id) => id !== taskId);
-
-  await db
-    .update(tasks)
-    .set({ completedAt: null, dueDatetime: nextDue, remindAt, counterValue: nextCounter })
-    .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)));
-
-  if (resetIds.length > 0) {
-    await db
-      .update(tasks)
-      .set({ completedAt: null })
-      .where(and(inArray(tasks.id, resetIds), eq(tasks.userId, userId)));
-  }
-
-  return {
-    taskId,
-    previousDue: task.dueDatetime,
-    previousCounter: task.counterValue,
-    previousRemindAt: task.remindAt,
-    resetIds,
-  };
+export async function createTaskAction(
+  boardId: number,
+  title: string,
+  parentId: number | null = null,
+  details: NewTaskDetails = {}
+): Promise<number> {
+  const session = await requireAuth();
+  track(session.userId, 'task.create');
+  return createTask(session.userId, await getViewerTimeZone(), boardId, title, parentId, details);
 }
 
 /** Move a rolling task on without recording it as done. */
@@ -454,8 +268,8 @@ export async function skipOccurrenceAction(taskId: number): Promise<void> {
   track(session.userId, 'task.skip');
   const subtree = await subtreeIds(taskId, session.userId);
   if (subtree.length === 0) throw new Error('Task not found');
-  await rollForward(taskId, session.userId, subtree);
-  refresh();
+  await rollForward(taskId, session.userId, subtree, await getViewerTimeZone());
+  await refresh(session.userId);
 }
 
 /**
@@ -534,7 +348,7 @@ export async function postponeOccurrenceAction(
   if (!next) return null;
 
   await applyDeadline(taskId, session.userId, next);
-  refresh();
+  await refresh(session.userId);
   return { previousDue: currentDue, due: next };
 }
 
@@ -554,142 +368,7 @@ export async function restoreTaskDeadlineAction(
   track(session.userId, 'task.restore_deadline');
   if (!DB_DATETIME.test(dueDatetime)) throw new Error('Invalid deadline');
   await applyDeadline(taskId, session.userId, dueDatetime);
-  refresh();
-}
-
-/**
- * The reminder columns for a deadline, from offsets typed in the viewer's
- * timezone. `dueDate` is the deadline as typed; `dueDatetime` is it stored.
- */
-function resolveReminder(
-  dueDate: string,
-  dueDatetime: string,
-  input: {
-    remindOffsetMinutes: number | null;
-    remindOffsetDays: number | null;
-    remindTimeOfDay: string | null;
-  },
-  tz: string
-) {
-  for (const offset of [input.remindOffsetMinutes, input.remindOffsetDays]) {
-    if (offset != null && !(Number.isInteger(offset) && offset >= 0)) {
-      throw new Error('Reminder offset must be a whole number, zero or more');
-    }
-  }
-
-  // The time of day needs a date to resolve against, and the deadline's own
-  // date is the one that matters here.
-  let remindTimeOfDay: string | null = null;
-  if (input.remindTimeOfDay) {
-    const asPacific = browserDatetimeToServerDbString(`${dueDate}T${input.remindTimeOfDay}`, tz);
-    remindTimeOfDay = asPacific.split(' ')[1].slice(0, 5);
-  }
-
-  return {
-    remindAt: computeRemindAt(
-      dueDatetime,
-      input.remindOffsetMinutes,
-      input.remindOffsetDays,
-      remindTimeOfDay,
-      tz
-    ),
-    remindOffsetMinutes: input.remindOffsetMinutes,
-    remindOffsetDays: input.remindOffsetDays,
-    remindTimeOfDay,
-  };
-}
-
-export async function createTaskAction(
-  boardId: number,
-  title: string,
-  parentId: number | null = null,
-  details: NewTaskDetails = {}
-): Promise<number> {
-  const session = await requireAuth();
-  track(session.userId, 'task.create');
-  const trimmed = title.trim();
-  if (!trimmed) throw new Error('Task title is required');
-
-  const [board] = await db
-    .select({ id: taskBoards.id })
-    .from(taskBoards)
-    .where(and(eq(taskBoards.id, boardId), eq(taskBoards.userId, session.userId)))
-    .limit(1);
-  if (!board) throw new Error('Board not found');
-
-  let depth = 0;
-  if (parentId != null) {
-    const [parent] = await db
-      .select({ depth: tasks.depth, boardId: tasks.boardId })
-      .from(tasks)
-      .where(and(eq(tasks.id, parentId), eq(tasks.userId, session.userId)))
-      .limit(1);
-    if (!parent) throw new Error('Parent task not found');
-    if (parent.boardId !== boardId) throw new Error('Parent task is on another board');
-
-    depth = parent.depth + 1;
-    if (depth > MAX_TASK_DEPTH) throw new Error('Subtasks cannot be nested further');
-  }
-
-  // orderIndex is scoped to (boardId, parentId) — siblings order among
-  // themselves. New top-level tasks go to the top of the list; new subtasks
-  // append below their existing siblings, where you'd expect a step to land.
-  const siblingScope = and(
-    eq(tasks.userId, session.userId),
-    eq(tasks.boardId, boardId),
-    parentId == null ? isNull(tasks.parentId) : eq(tasks.parentId, parentId)
-  );
-  const [{ minOrder, maxOrder }] = await db
-    .select({
-      minOrder: sql<number>`coalesce(min(${tasks.orderIndex}), 0)`,
-      maxOrder: sql<number>`coalesce(max(${tasks.orderIndex}), 0)`,
-    })
-    .from(tasks)
-    .where(siblingScope);
-
-  const orderIndex = parentId == null ? minOrder - 1 : maxOrder + 1;
-
-  // A day-only deadline is stored at the end of its day, the same convention
-  // setTaskScheduleAction uses, so the two can't disagree about what "due
-  // Friday" sorts as.
-  const tz = await getViewerTimeZone();
-  const dueDatetime = details.dueDate
-    ? browserDatetimeToServerDbString(
-        `${details.dueDate}T${details.dueTime || END_OF_DAY}`,
-        tz
-      )
-    : null;
-  const reminder =
-    details.dueDate && dueDatetime
-      ? resolveReminder(details.dueDate, dueDatetime, {
-          remindOffsetMinutes: details.dueTime ? (details.remindOffsetMinutes ?? null) : null,
-          remindOffsetDays: details.dueTime ? null : (details.remindOffsetDays ?? null),
-          remindTimeOfDay: details.dueTime ? null : (details.remindTimeOfDay ?? null),
-        }, tz)
-      : null;
-
-  const [created] = await db
-    .insert(tasks)
-    .values({
-      userId: session.userId,
-      boardId,
-      parentId,
-      depth,
-      orderIndex,
-      title: trimmed,
-      dueDatetime,
-      dueHasTime: dueDatetime && details.dueTime ? 1 : 0,
-      dueAsap: !dueDatetime && details.asap ? 1 : 0,
-      ...reminder,
-    })
-    .returning({ id: tasks.id });
-
-  if (details.tagIds?.length) {
-    await replaceTaskTags(created.id, session.userId, details.tagIds);
-  }
-
-  refresh();
-  return created.id;
+  await refresh(session.userId);
 }
 
 /**
@@ -765,7 +444,7 @@ export async function createTasksBulkAction(
     created += 1;
   }
 
-  refresh();
+  await refresh(session.userId);
   return created;
 }
 
@@ -792,7 +471,7 @@ export async function updateTaskAction(
     .set(patch)
     .where(and(eq(tasks.id, id), eq(tasks.userId, session.userId)));
 
-  refresh();
+  await refresh(session.userId);
 }
 
 export async function setTaskStarredAction(id: number, starred: boolean): Promise<void> {
@@ -802,7 +481,7 @@ export async function setTaskStarredAction(id: number, starred: boolean): Promis
     .update(tasks)
     .set({ isStarred: starred ? 1 : 0 })
     .where(and(eq(tasks.id, id), eq(tasks.userId, session.userId)));
-  refresh();
+  await refresh(session.userId);
 }
 
 /**
@@ -819,16 +498,10 @@ export async function setTaskReminderActiveAction(id: number, active: boolean): 
     .update(tasks)
     .set({ remindAt: active ? now() : null })
     .where(and(eq(tasks.id, id), eq(tasks.userId, session.userId)));
-  refresh();
+  await refresh(session.userId);
 }
 
-/**
- * Tick or untick a task, optionally carrying its subtree with it.
- *
- * Returns the ids it actually changed — not the whole subtree — so Undo can put
- * back exactly what moved. A subtask that was already ticked before its parent
- * was completed stays ticked when the parent is un-ticked.
- */
+/** Tick or untick a task, optionally with its subtree; see setTaskCompleted. */
 export async function toggleTaskCompletionAction(
   id: number,
   completed: boolean,
@@ -836,48 +509,7 @@ export async function toggleTaskCompletionAction(
 ): Promise<{ changed: number[]; rolled: RolledForward | null }> {
   const session = await requireAuth();
   track(session.userId, 'task.complete');
-
-  const candidateIds = cascade ? await subtreeIds(id, session.userId) : [id];
-  if (candidateIds.length === 0) throw new Error('Task not found');
-
-  const rows = await db
-    .select({
-      id: tasks.id,
-      title: tasks.title,
-      counterValue: tasks.counterValue,
-      completedAt: tasks.completedAt,
-      dueDatetime: tasks.dueDatetime,
-      dueAsap: tasks.dueAsap,
-    })
-    .from(tasks)
-    .where(and(inArray(tasks.id, candidateIds), eq(tasks.userId, session.userId)));
-
-  const changing = rows.filter((r) => Boolean(r.completedAt) !== completed);
-  if (changing.length === 0) return { changed: [], rolled: null };
-
-  await applyCompletion(
-    session.userId,
-    // The snapshot records what was finished, so a numbered task has to have
-    // its counter resolved — "Problem Set {n}" is the template, not the thing
-    // that got done.
-    changing.map((r) => ({
-      id: r.id,
-      title: displayTitle(r.title, r.counterValue),
-      dueDatetime: r.dueDatetime,
-      dueAsap: r.dueAsap,
-    })),
-    completed
-  );
-
-  // A recurring task doesn't stay done — the completion is recorded, then the
-  // task moves to its next deadline. This is why task_completions exists: the
-  // row's own completedAt is about to be cleared again.
-  const rolled = completed
-    ? await rollForward(id, session.userId, candidateIds)
-    : null;
-
-  refresh();
-  return { changed: changing.map((r) => r.id), rolled };
+  return setTaskCompleted(session.userId, await getViewerTimeZone(), id, completed, cascade);
 }
 
 /**
@@ -929,69 +561,14 @@ export async function setTaskCompletionAction(
     })),
     completed
   );
-  refresh();
-}
-
-/**
- * Write the completion state and keep the history table in step.
- *
- * Ticking appends to task_completions; unticking removes the most recent row
- * for that task, so an undo doesn't leave a phantom completion for the stats
- * page to count.
- */
-async function applyCompletion(
-  userId: number,
-  rows: { id: number; title: string; dueDatetime: string | null; dueAsap: number }[],
-  completed: boolean
-): Promise<void> {
-  const ids = rows.map((r) => r.id);
-  const stamp = completed ? now() : null;
-
-  await db
-    .update(tasks)
-    .set({ completedAt: stamp })
-    .where(and(inArray(tasks.id, ids), eq(tasks.userId, userId)));
-
-  if (completed) {
-    await db.insert(taskCompletions).values(
-      rows.map((r) => ({
-        userId,
-        taskId: r.id,
-        completedAt: stamp as string,
-        titleSnapshot: r.title,
-        dueSnapshot: r.dueDatetime,
-        asapSnapshot: r.dueAsap,
-      }))
-    );
-  } else {
-    for (const id of ids) {
-      await db.run(sql`
-        DELETE FROM task_completions
-        WHERE id = (
-          SELECT id FROM task_completions
-          WHERE task_id = ${id} AND user_id = ${userId}
-          ORDER BY completed_at DESC, id DESC
-          LIMIT 1
-        )
-      `);
-    }
-  }
+  await refresh(session.userId);
 }
 
 export async function deleteTaskAction(id: number): Promise<TaskSnapshot> {
   const session = await requireAuth();
   track(session.userId, 'task.delete');
-
-  const ids = await subtreeIds(id, session.userId);
-  if (ids.length === 0) throw new Error('Task not found');
-
-  const snapshot = await snapshotTaskRows(ids, session.userId);
-  await deleteTaskRows(ids, session.userId);
-
-  refresh();
-  return snapshot;
+  return deleteTask(session.userId, id);
 }
-
 
 /**
  * The subtree rooted at `id` with each row's depth and parent, root included.
@@ -1102,34 +679,18 @@ export async function moveTaskAction(
     index += 1;
   }
 
-  refresh();
+  await refresh(session.userId);
 }
 
-/**
- * Replace a task's tags.
- *
- * The join table keys on tag id, so this is a plain delete-and-reinsert — no
- * cascading of names the way events.tag needs. Tag ids that aren't the
- * caller's are dropped rather than trusted.
- */
-async function replaceTaskTags(
-  taskId: number,
-  userId: number,
-  tagIds: number[]
-): Promise<void> {
-  await db.delete(taskTags).where(eq(taskTags.taskId, taskId));
-  if (tagIds.length === 0) return;
-
-  const owned = await db
-    .select({ id: tags.id })
-    .from(tags)
-    .where(and(inArray(tags.id, tagIds), eq(tags.userId, userId)));
-  const allowed = new Set(owned.map((t) => t.id));
-
-  const rows = [...new Set(tagIds)]
-    .filter((id) => allowed.has(id))
-    .map((tagId) => ({ taskId, tagId }));
-  if (rows.length > 0) await db.insert(taskTags).values(rows);
+export async function setTaskPriorityAction(id: number, priority: Priority): Promise<void> {
+  const session = await requireAuth();
+  track(session.userId, 'task.priority');
+  if (![0, 1, 2, 3].includes(priority)) throw new Error('Unknown priority');
+  await db
+    .update(tasks)
+    .set({ priority })
+    .where(and(eq(tasks.id, id), eq(tasks.userId, session.userId)));
+  await refresh(session.userId);
 }
 
 export async function setTaskTagsAction(taskId: number, tagIds: number[]): Promise<void> {
@@ -1144,7 +705,7 @@ export async function setTaskTagsAction(taskId: number, tagIds: number[]): Promi
   if (!task) throw new Error('Task not found');
 
   await replaceTaskTags(taskId, session.userId, tagIds);
-  refresh();
+  await refresh(session.userId);
 }
 
 /**
@@ -1199,7 +760,7 @@ export async function setTaskScheduleAction(
         remindTimeOfDay: null,
       })
       .where(and(eq(tasks.id, taskId), eq(tasks.userId, session.userId)));
-    refresh();
+    await refresh(session.userId);
     return;
   }
 
@@ -1223,7 +784,7 @@ export async function setTaskScheduleAction(
     })
     .where(and(eq(tasks.id, taskId), eq(tasks.userId, session.userId)));
 
-  refresh();
+  await refresh(session.userId);
 }
 
 /**
@@ -1264,7 +825,7 @@ export async function setTaskRecurrenceAction(
     })
     .where(and(eq(tasks.id, taskId), eq(tasks.userId, session.userId)));
 
-  refresh();
+  await refresh(session.userId);
 }
 
 /** Move a task and everything under it to another board. */
@@ -1301,7 +862,7 @@ export async function moveTaskToBoardAction(id: number, boardId: number): Promis
     .set({ parentId: null, depth: 0, orderIndex: minOrder - 1 })
     .where(and(eq(tasks.id, id), eq(tasks.userId, session.userId)));
 
-  refresh();
+  await refresh(session.userId);
 }
 
 /** Clear out a board's finished tasks. History in task_completions survives. */
@@ -1331,6 +892,6 @@ export async function deleteCompletedTasksAction(boardId: number | null): Promis
   const snapshot = await snapshotTaskRows(allIds, session.userId);
   await deleteTaskRows(allIds, session.userId);
 
-  refresh();
+  await refresh(session.userId);
   return snapshot;
 }

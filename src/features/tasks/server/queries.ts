@@ -63,6 +63,7 @@ export async function getTaskRows(userId: number, boardIds: number[]) {
       rrule: tasksTable.rrule,
       counterValue: tasksTable.counterValue,
       counterEnd: tasksTable.counterEnd,
+      priority: tasksTable.priority,
       createdAt: tasksTable.createdAt,
     })
     .from(tasksTable)
