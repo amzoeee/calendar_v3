@@ -128,6 +128,45 @@ describe('collectLogLines with `time .`', () => {
   });
 });
 
+describe('collectLogLines with `time ^n`', () => {
+  it('copies the name from n of your lines back, and `.` is `^1`', () => {
+    const result = collectLogLines([msg('418 .\n420 ^2'), msg('410 research\n412 lunch')], 'me');
+    expect(result.lines).toEqual(['410 research', '412 lunch', '418 lunch', '420 lunch']);
+    const back3 = collectLogLines([msg('420 ^3'), msg('410 research\n412 lunch\n415 email')], 'me');
+    expect(back3.lines.at(-1)).toBe('420 research');
+  });
+
+  it('counts only your own lines, and follows a reference to a reference', () => {
+    const result = collectLogLines(
+      [msg('430 ^2', 'x'), msg('425 theirs', 'y'), msg('420 .', 'x'), msg('415 email', 'x'), msg('410 research', 'x')],
+      null,
+    );
+    expect(result.lines).toEqual(['410 research', '415 email', '420 email', '425 theirs', '430 email']);
+  });
+
+  it('reads as many lines above the marker as it needs, without taking them', () => {
+    const result = collectLogLines(
+      [msg('412 work\n415 ^3'), msg('---', 'bot', 't1'), msg('405 gym'), msg('400 reading\n402 ^1')],
+      'me',
+    );
+    // 415's three back: 412 work, 405 gym, then 402, itself a copy of 400 reading.
+    expect(result.lines).toEqual(['412 work', '415 reading']);
+    expect(result.unresolved).toBe(false);
+  });
+
+  it('says when it points further back than it has read, and leaves it as written', () => {
+    const result = collectLogLines([msg('412 work\n415 ^4'), msg('---'), msg('405 gym')], 'me');
+    expect(result.lines).toEqual(['412 work', '415 ^4']);
+    expect(result.unresolved).toBe(true);
+  });
+
+  it('keeps `^0`, a `^` in a longer name, and `$` in names as they are', () => {
+    expect(collectLogLines([msg('415 ^0'), msg('410 a')], 'me').lines).toEqual(['410 a', '415 ^0']);
+    expect(collectLogLines([msg('415 2^3 practice'), msg('410 a')], 'me').lines).toEqual(['410 a', '415 2^3 practice']);
+    expect(collectLogLines([msg('415 .'), msg('410 save $$ & $&')], 'me').lines).toEqual(['410 save $$ & $&', '415 save $$ & $&']);
+  });
+});
+
 describe('mergeRepeats', () => {
   it('keeps the last line of each run, since a line marks when it ended', () => {
     expect(mergeRepeats(['1400 study', '1500 Study', '1600 lunch', '1700 study'])).toEqual([

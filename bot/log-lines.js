@@ -56,14 +56,55 @@ function isLogLine(line) {
   return match !== null && isValidShorthandTime(match[1]);
 }
 
-/** Whether a log line is `time .`, meaning "same as my last line". */
-function isRepeatLine(line) {
+// A name of `^n` copies the name of the author's nth log line back; `.` is `^1`.
+const NAME_REF = /^(?:\.|\^(\d+))$/;
+
+/** How many lines back a `time .` or `time ^n` line points, or null for an ordinary line. */
+function nameRef(line) {
   const match = line.trim().match(LOG_LINE);
-  return match !== null && match[3].trim() === '.';
+  const ref = match && match[3].trim().match(NAME_REF);
+  if (!ref) return null;
+  const back = ref[1] === undefined ? 1 : Number(ref[1]);
+  // `^0` isn't a reference, so it stays a name.
+  return Number.isSafeInteger(back) && back >= 1 ? back : null;
 }
 
 function titleOf(line) {
   return line.trim().match(LOG_LINE)[3].trim();
+}
+
+/**
+ * Fills in the names of `.` and `^n` lines, each author on their own: the
+ * lines above the marker (`above`, newest-first) count as history, but only
+ * `entries` come back. A line pointing at another reference takes that
+ * one's name. Returns whether any entry still points further back than this
+ * history goes.
+ */
+function resolveNameRefs(entries, above) {
+  let unresolved = false;
+  const byAuthor = new Map();
+  for (const entry of entries) {
+    if (!byAuthor.has(entry.message.authorId)) byAuthor.set(entry.message.authorId, []);
+    byAuthor.get(entry.message.authorId).push(entry);
+  }
+  for (const [author, own] of byAuthor) {
+    const history = [...(above.get(author) ?? [])].reverse();
+    const names = [];
+    const all = [...history.map((line) => ({ line })), ...own];
+    all.forEach((item, i) => {
+      const back = nameRef(item.line);
+      names.push(back === null ? titleOf(item.line) : (names[i - back] ?? null));
+      // Only lines after the marker are rewritten; the history is just for reading.
+      if (i < history.length || back === null) return;
+      if (names[i] === null) {
+        unresolved = true;
+        return;
+      }
+      const written = titleOf(item.line);
+      item.line = item.line.slice(0, item.line.length - written.length) + names[i];
+    });
+  }
+  return unresolved;
 }
 
 /**
@@ -76,9 +117,10 @@ function titleOf(line) {
  * *anyone* (including the bot's own) ends the scan, which is what makes the
  * bot's own marker work as a watermark.
  *
- * A `time .` line takes the name of its author's previous line, looking past
- * the marker if it has to. `unresolved` says some still need an earlier line
- * than `messages` holds; they stay as `.` if none turns up.
+ * A `time ^n` line takes the name of its author's nth line back, and
+ * `time .` is `time ^1`, looking past the marker if it has to. `unresolved`
+ * says some still need an earlier line than `messages` holds; they stay as
+ * written if none turns up.
  *
  * Returns the lines chronologically, plus whether a marker was actually found:
  * without one the caller knows it hit the end of its search rather than a
@@ -88,21 +130,26 @@ function titleOf(line) {
  * line's message. `marker` is the marker line itself, trimmed.
  */
 function collectLogLines(messages, userId) {
+  // Newest-first while reading.
   const entries = [];
+  // Each author's log lines above the marker, newest-first, read only as history.
+  const above = new Map();
   let markerFound = false;
   let startAt = null;
   let marker = null;
   let markerMessage = null;
-  // Authors whose oldest line so far is a `.`, mapped to the title it gets.
-  const before = new Map();
+
+  const resolved = () => !resolveNameRefs(entries.map((e) => ({ ...e })).reverse(), above);
 
   for (const message of messages) {
     const messageLines = message.content.split(/\r?\n/).reverse();
 
     for (const raw of messageLines) {
       if (markerFound) {
-        if (before.get(message.authorId) === null && isLogLine(raw) && !isRepeatLine(raw)) {
-          before.set(message.authorId, titleOf(raw));
+        // History only for people with lines after the marker.
+        if (isLogLine(raw) && entries.some((e) => e.message.authorId === message.authorId)) {
+          if (!above.has(message.authorId)) above.set(message.authorId, []);
+          above.get(message.authorId).push(raw.trim());
         }
         continue;
       }
@@ -116,23 +163,14 @@ function collectLogLines(messages, userId) {
       if (userId !== null && message.authorId !== userId) continue;
       if (isLogLine(raw)) {
         entries.push({ line: raw.trim(), message });
-        before.set(message.authorId, isRepeatLine(raw) ? null : titleOf(raw));
         startAt = message.createdAt;
       }
     }
-    if (markerFound && ![...before.values()].includes(null)) break;
+    if (markerFound && resolved()) break;
   }
 
   entries.reverse();
-  const last = new Map(before);
-  for (const entry of entries) {
-    const author = entry.message.authorId;
-    if (isRepeatLine(entry.line)) {
-      if (last.get(author)) entry.line = entry.line.replace(/\.$/, last.get(author));
-    } else {
-      last.set(author, titleOf(entry.line));
-    }
-  }
+  const unresolved = resolveNameRefs(entries, above);
 
   return {
     lines: entries.map((entry) => entry.line),
@@ -142,7 +180,7 @@ function collectLogLines(messages, userId) {
     latest: entries.at(-1) ?? null,
     marker,
     markerMessage,
-    unresolved: [...before.values()].includes(null),
+    unresolved,
   };
 }
 
