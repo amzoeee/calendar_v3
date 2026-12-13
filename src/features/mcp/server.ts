@@ -7,6 +7,9 @@ import { events } from '@/db/schema';
 import { getEventsOverlapping, searchEvents } from '@/features/events/server/queries';
 import { insertEventForUser, type EventRow } from '@/features/events/server/mutations';
 import { getTags } from '@/features/tags/server/queries';
+import { createTagForUser, deleteTagForUser, updateTagForUser, type TagRow } from '@/features/tags/server/mutations';
+import { revalidateTagPages } from '@/features/tags/server/revalidate';
+import { suggestTagColor, TAG_SCOPES } from '@/lib/tags';
 import { findMergeNeighbour, parseLogText } from '@/lib/discord-log';
 import { planPendingMerge } from '@/lib/merge-pending';
 import { isValidTimeZone, setMcpTokenTimeZone, type McpCaller } from '@/lib/mcp-tokens';
@@ -32,7 +35,7 @@ function instructions(caller: McpCaller) {
     `Times: inputs take ${TIME_HELP}. Outputs are ISO 8601 with the offset of the token's timezone (currently ${caller.timeZone}; set_timezone changes it). Every response includes "now".`,
     'Ranges are [start, end): an event counts when it starts inside them (get_events also includes ones overlapping the start).',
     'Writes apply immediately and the app has no undo for them. Write tools return the previous values or the deleted events, so you can put things back.',
-    'Tags are names from list_tags. Recurring events are stored as separate occurrences of a series; pass scope "series" to change every occurrence.',
+    'Tags are names from list_tags; create_tag, update_tag and delete_tag manage them. Recurring events are stored as separate occurrences of a series; pass scope "series" to change every occurrence.',
     'Pending events are imports from the log paste or Discord bot staged for review. Only get_pending_events lists them and nothing counts them until approve_pending.',
   ].join('\n');
 }
@@ -50,15 +53,45 @@ function eventOut(row: Pick<EventRow, 'id' | 'startDatetime' | 'endDatetime' | '
   };
 }
 
+/** Finds a tag by name, preferring an exact match over one that differs only in case. */
+async function findTag(userId: number, name: string): Promise<TagRow> {
+  const tags = await getTags(userId);
+  const wanted = name.trim();
+  const tag =
+    tags.find((t) => t.name === wanted) ?? tags.find((t) => t.name.toLowerCase() === wanted.toLowerCase());
+  if (!tag) throw new Error(`No tag named "${name}". Call list_tags for the names.`);
+  return tag;
+}
+
+/** Tools look tags up ignoring case, so names that differ only in case would be ambiguous. */
+async function assertNameFree(userId: number, name: string, exceptId?: number) {
+  const wanted = name.trim().toLowerCase();
+  const clash = (await getTags(userId)).find((t) => t.id !== exceptId && t.name.toLowerCase() === wanted);
+  if (clash) throw new Error(`Tag '${clash.name}' already exists`);
+}
+
 /** Resolves a tag name case-insensitively to the stored spelling. */
 async function resolveTag(userId: number, name: string | null | undefined): Promise<string | null | undefined> {
   if (name === undefined || name === null) return name;
-  const tags = await getTags(userId);
-  const wanted = name.trim().toLowerCase();
-  const tag = tags.find((t) => t.name.toLowerCase() === wanted);
-  if (!tag) throw new Error(`No tag named "${name}". Call list_tags for the names.`);
-  return tag.name;
+  return (await findTag(userId, name)).name;
 }
+
+function tagOut(t: TagRow, nameOf: Map<number, string>) {
+  return {
+    name: t.name,
+    color: t.color,
+    ...(t.parentId != null ? { parent: nameOf.get(t.parentId) ?? null } : {}),
+    ...(t.isArchived ? { archived: true } : {}),
+    scope: t.scope,
+  };
+}
+
+async function tagNames(userId: number) {
+  return new Map((await getTags(userId)).map((t) => [t.id, t.name]));
+}
+
+const COLOR = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('Hex color like "#4f86f7".');
+const SCOPE_HELP = 'Which pickers offer the tag: "both" (default), "event" or "task".';
 
 /** The caller's rows for `ids`, pending included, widened to whole series when `scope` is "series". */
 async function targetRows(userId: number, ids: number[], scope: 'this' | 'series') {
@@ -218,15 +251,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     run('mcp.list_tags', async () => {
       const tags = await getTags(userId);
       const nameOf = new Map(tags.map((t) => [t.id, t.name]));
-      return {
-        tags: tags.map((t) => ({
-          name: t.name,
-          color: t.color,
-          ...(t.parentId != null ? { parent: nameOf.get(t.parentId) ?? null } : {}),
-          ...(t.isArchived ? { archived: true } : {}),
-          scope: t.scope,
-        })),
-      };
+      return { tags: tags.map((t) => tagOut(t, nameOf)) };
     }),
   );
 
@@ -483,6 +508,94 @@ export function buildMcpServer(caller: McpCaller): McpServer {
       return {
         discarded_count: rows.length,
         discarded: rows.slice(0, MAX_LISTED).map((r) => eventOut(r, caller.timeZone, true)),
+      };
+    }),
+  );
+
+  // ---- Tags ---------------------------------------------------------------
+
+  server.registerTool(
+    'create_tag',
+    {
+      description: 'Adds a tag, at the end of the list or of its parent\'s subtags. Subtags nest one level only.',
+      inputSchema: {
+        name: z.string().min(1),
+        color: COLOR.optional().describe('Hex color like "#4f86f7". Default: one not used by other tags yet.'),
+        scope: z.enum(TAG_SCOPES).optional().describe(SCOPE_HELP),
+        parent: z.string().optional().describe('Name of a top-level tag to nest this under.'),
+      },
+    },
+    run('mcp.create_tag', async (args: { name: string; color?: string; scope?: (typeof TAG_SCOPES)[number]; parent?: string }) => {
+      await assertNameFree(userId, args.name);
+      const parentId = args.parent !== undefined ? (await findTag(userId, args.parent)).id : null;
+      const color = args.color?.toLowerCase() ?? suggestTagColor((await getTags(userId)).map((t) => t.color));
+      const row = await createTagForUser(userId, args.name, color, args.scope ?? 'both', parentId);
+      revalidateTagPages();
+      return { created: tagOut(row, await tagNames(userId)) };
+    }),
+  );
+
+  server.registerTool(
+    'update_tag',
+    {
+      description:
+        'Changes a tag. Fields left out are kept. Renaming carries over to every event with the tag. ' +
+        'Archived tags stay on their events but leave the pickers. Returns the previous values.',
+      inputSchema: {
+        name: z.string().min(1).describe('The tag\'s current name.'),
+        new_name: z.string().min(1).optional(),
+        color: COLOR.optional(),
+        scope: z.enum(TAG_SCOPES).optional().describe(SCOPE_HELP),
+        parent: z.string().nullable().optional().describe('Name of a top-level tag to nest this under; null makes it top-level.'),
+        archived: z.boolean().optional(),
+      },
+      annotations: { idempotentHint: true },
+    },
+    run('mcp.update_tag', async (args: {
+      name: string;
+      new_name?: string;
+      color?: string;
+      scope?: (typeof TAG_SCOPES)[number];
+      parent?: string | null;
+      archived?: boolean;
+    }) => {
+      const { name, ...rest } = args;
+      if (Object.values(rest).every((v) => v === undefined)) throw new Error('Nothing to change.');
+      const tag = await findTag(userId, name);
+      if (args.new_name !== undefined) await assertNameFree(userId, args.new_name, tag.id);
+      const parentId = args.parent === undefined ? undefined : args.parent === null ? null : (await findTag(userId, args.parent)).id;
+      const { previous, updated } = await updateTagForUser(userId, tag.id, {
+        name: args.new_name,
+        color: args.color?.toLowerCase(),
+        scope: args.scope,
+        parentId,
+        archived: args.archived,
+      });
+      revalidateTagPages();
+      const nameOf = await tagNames(userId);
+      return { updated: tagOut(updated, nameOf), previous: tagOut(previous, nameOf) };
+    }),
+  );
+
+  server.registerTool(
+    'delete_tag',
+    {
+      description:
+        'Deletes a tag: its events lose the tag and its subtags become top-level. Consider update_tag with archived true instead. ' +
+        'Returns the tag and the ids of the events it was on, so create_tag and update_events can put it back. Its links to tasks can\'t be restored.',
+      inputSchema: { name: z.string().min(1) },
+      annotations: { destructiveHint: true },
+    },
+    run('mcp.delete_tag', async ({ name }: { name: string }) => {
+      const tag = await findTag(userId, name);
+      const nameOf = await tagNames(userId);
+      const snapshot = await deleteTagForUser(userId, tag.id);
+      revalidateTagPages();
+      return {
+        deleted: tagOut(snapshot.tag, nameOf),
+        event_ids: snapshot.eventIds,
+        ...(snapshot.childIds.length ? { subtags_now_top_level: snapshot.childIds.map((id) => nameOf.get(id)) } : {}),
+        ...(snapshot.taskIds.length ? { task_links_removed: snapshot.taskIds.length } : {}),
       };
     }),
   );
