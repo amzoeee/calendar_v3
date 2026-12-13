@@ -2,34 +2,20 @@
 
 import { db } from '@/db';
 import { tags, events, taskTags, tasks } from '@/db/schema';
-import { eq, and, sql, inArray, isNull, isNotNull } from 'drizzle-orm';
+import { eq, and, inArray, isNull, isNotNull } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
-import { isTagScope, tagNestingError, tagTreeOrder, type TagScope } from '@/lib/tags';
+import type { TagScope } from '@/lib/tags';
 import { track } from '@/lib/usage';
-
-/** Rewrites orderIndex so each subtag sits right after its parent everywhere tags are listed. */
-async function renumberTags(userId: number) {
-  const all = await db.select().from(tags).where(eq(tags.userId, userId));
-  const ordered = tagTreeOrder(all);
-  for (let i = 0; i < ordered.length; i++) {
-    if (ordered[i].orderIndex === i + 1) continue;
-    await db.update(tags).set({ orderIndex: i + 1 }).where(eq(tags.id, ordered[i].id));
-  }
-}
-
-/** Throws if giving `changes` their new parents would nest more than one level. */
-async function assertTagNesting(userId: number, changes: Map<number, number | null>) {
-  const all = await db.select().from(tags).where(eq(tags.userId, userId));
-  const parents = new Map(all.map((t) => [t.id, t.parentId]));
-  for (const [id, parentId] of changes) {
-    if (!parents.has(id)) throw new Error('Tag not found');
-    parents.set(id, parentId);
-  }
-  const names = new Map(all.map((t) => [t.id, t.name]));
-  const error = tagNestingError(parents, (id) => names.get(id) ?? 'Tag');
-  if (error) throw new Error(error);
-}
+import { revalidateTagPages } from './revalidate';
+import {
+  assertTagNesting,
+  createTagForUser,
+  deleteTagForUser,
+  renumberTags,
+  updateTagForUser,
+  type TagSnapshot,
+} from './mutations';
 
 export async function addTagAction(
   name: string,
@@ -39,53 +25,7 @@ export async function addTagAction(
 ) {
   const session = await requireAuth();
   track(session.userId, 'tag.create');
-  const trimmedName = name.trim();
-
-  if (!trimmedName) throw new Error('Tag name is required');
-  if (!isTagScope(scope)) throw new Error('Unknown tag scope');
-
-  if (parentId != null) {
-    const [parent] = await db
-      .select()
-      .from(tags)
-      .where(and(eq(tags.id, parentId), eq(tags.userId, session.userId)))
-      .limit(1);
-    if (!parent || parent.isArchived) throw new Error('Parent tag not found');
-    if (parent.parentId != null) {
-      throw new Error(`“${parent.name}” is already a subtag, so it can’t have subtags`);
-    }
-  }
-
-  // Check if tag already exists for user
-  const existing = await db
-    .select()
-    .from(tags)
-    .where(and(eq(tags.name, trimmedName), eq(tags.userId, session.userId)))
-    .limit(1);
-
-  if (existing.length > 0) {
-    throw new Error(`Tag '${trimmedName}' already exists`);
-  }
-
-  // Get max order index
-  const maxResult = await db
-    .select({ maxOrder: sql<number>`max(${tags.orderIndex})` })
-    .from(tags)
-    .where(eq(tags.userId, session.userId));
-  
-  const orderIndex = (maxResult[0]?.maxOrder || 0) + 1;
-
-  await db.insert(tags).values({
-    name: trimmedName,
-    color,
-    orderIndex,
-    scope,
-    parentId,
-    userId: session.userId,
-  });
-  // Last overall, so this moves it to the end of its parent's subtags.
-  if (parentId != null) await renumberTags(session.userId);
-
+  await createTagForUser(session.userId, name, color, scope, parentId);
   revalidatePath('/settings');
 }
 
@@ -98,123 +38,19 @@ export async function updateTagAction(
 ) {
   const session = await requireAuth();
   track(session.userId, 'tag.edit');
-  const trimmedName = name.trim();
-
-  if (!trimmedName) throw new Error('Tag name is required');
-  // Omitted rather than defaulted: a caller that doesn't know about scope
+  // scope is omitted rather than defaulted: a caller that doesn't know about it
   // shouldn't silently widen one back to 'both'.
-  if (scope !== undefined && !isTagScope(scope)) throw new Error('Unknown tag scope');
-
-  const [tag] = await db
-    .select()
-    .from(tags)
-    .where(and(eq(tags.id, id), eq(tags.userId, session.userId)))
-    .limit(1);
-
-  if (!tag) throw new Error('Tag not found');
-
-  // If name changed, check uniqueness
-  if (tag.name !== trimmedName) {
-    const existing = await db
-      .select()
-      .from(tags)
-      .where(and(eq(tags.name, trimmedName), eq(tags.userId, session.userId)))
-      .limit(1);
-    if (existing.length > 0) {
-      throw new Error(`Tag '${trimmedName}' already exists`);
-    }
-  }
-
-  const reparent = parentId !== undefined && parentId !== tag.parentId;
-  if (reparent) await assertTagNesting(session.userId, new Map([[id, parentId]]));
-
-  // Update tag
-  await db
-    .update(tags)
-    .set({
-      name: trimmedName,
-      color,
-      ...(scope !== undefined && { scope }),
-      ...(reparent && { parentId }),
-    })
-    .where(eq(tags.id, id));
-  if (reparent) await renumberTags(session.userId);
-
-  // If name changed, update events using the old name
-  if (tag.name !== trimmedName) {
-    await db
-      .update(events)
-      .set({ tag: trimmedName })
-      .where(and(eq(events.tag, tag.name), eq(events.userId, session.userId)));
-  }
-
-  revalidatePath('/settings');
-  revalidatePath('/calendar', 'layout');
-  // Narrowing the scope changes which pickers offer the tag, tasks' included.
-  revalidatePath('/tasks', 'layout');
-  revalidatePath('/stats', 'layout');
-}
-
-export interface TagSnapshot {
-  tag: typeof tags.$inferSelect;
-  eventIds: number[];
-  taskIds: number[];
-  childIds: number[];
+  await updateTagForUser(session.userId, id, { name, color, scope, parentId });
+  revalidateTagPages();
 }
 
 /** Returns what the tag was attached to, so Undo can put it back. */
 export async function deleteTagAction(id: number): Promise<TagSnapshot> {
   const session = await requireAuth();
   track(session.userId, 'tag.delete');
-
-  const [tag] = await db
-    .select()
-    .from(tags)
-    .where(and(eq(tags.id, id), eq(tags.userId, session.userId)))
-    .limit(1);
-
-  if (!tag) throw new Error('Tag not found');
-
-  const tagged = await db
-    .select({ id: events.id })
-    .from(events)
-    .where(and(eq(events.tag, tag.name), eq(events.userId, session.userId)));
-  const links = await db
-    .select({ taskId: taskTags.taskId })
-    .from(taskTags)
-    .where(eq(taskTags.tagId, id));
-  const children = await db
-    .select({ id: tags.id })
-    .from(tags)
-    .where(and(eq(tags.parentId, id), eq(tags.userId, session.userId)));
-
-  // Subtags outlive their parent as top-level tags.
-  await db
-    .update(tags)
-    .set({ parentId: null })
-    .where(and(eq(tags.parentId, id), eq(tags.userId, session.userId)));
-
-  // Set events using this tag to null
-  await db
-    .update(events)
-    .set({ tag: null })
-    .where(and(eq(events.tag, tag.name), eq(events.userId, session.userId)));
-
-  // Task links reference the tag row, so they have to go first.
-  await db.delete(taskTags).where(eq(taskTags.tagId, id));
-
-  // Delete tag
-  await db.delete(tags).where(eq(tags.id, id));
-
-  revalidatePath('/settings');
-  revalidatePath('/calendar', 'layout');
-  revalidatePath('/tasks', 'layout');
-  return {
-    tag,
-    eventIds: tagged.map((e) => e.id),
-    taskIds: links.map((l) => l.taskId),
-    childIds: children.map((c) => c.id),
-  };
+  const snapshot = await deleteTagForUser(session.userId, id);
+  revalidateTagPages();
+  return snapshot;
 }
 
 const RESTORE_CHUNK = 500;
