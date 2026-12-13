@@ -276,6 +276,9 @@ ask Claude to use `set_timezone` while travelling.
 | `log_activities` | Adds events from a shorthand log, same format as the import and the Discord bot |
 | `approve_pending` | Approves every pending event, like Approve in the import review |
 | `discard_pending` | Deletes every pending event, like Discard in the import review |
+| `create_tag` | Adds a tag or subtag; picks an unused color if none is given |
+| `update_tag` | Renames, recolors, rescopes, reparents or archives a tag |
+| `delete_tag` | Deletes a tag and returns the events it was on |
 | `set_timezone` | Changes the token's timezone |
 
 Writes apply immediately, with no pending review and no undo in the app
