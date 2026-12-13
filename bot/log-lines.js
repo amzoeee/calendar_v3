@@ -92,6 +92,7 @@ function collectLogLines(messages, userId) {
   let markerFound = false;
   let startAt = null;
   let marker = null;
+  let markerMessage = null;
   // Authors whose oldest line so far is a `.`, mapped to the title it gets.
   const before = new Map();
 
@@ -108,6 +109,7 @@ function collectLogLines(messages, userId) {
       if (isMarker(raw)) {
         markerFound = true;
         marker = raw.trim();
+        markerMessage = message;
         startAt = message.createdAt;
         continue;
       }
@@ -139,6 +141,7 @@ function collectLogLines(messages, userId) {
     startAt,
     latest: entries.at(-1) ?? null,
     marker,
+    markerMessage,
     unresolved: [...before.values()].includes(null),
   };
 }

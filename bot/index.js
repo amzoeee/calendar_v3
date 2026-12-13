@@ -561,7 +561,7 @@ function eventLine(event, timeZone) {
 // it would make so the scheduling can be checked. Nothing is staged.
 async function handleDebugFetch(interaction) {
   const target = interaction.options.getUser('user');
-  const { lines: scraped, sources, markerFound, marker, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
+  const { lines: scraped, sources, markerFound, marker, markerMessage, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
     interaction.channel,
     target ? target.id : null,
     scanControl(interaction),
@@ -573,12 +573,18 @@ async function handleDebugFetch(interaction) {
   const warning = capWarning(markerFound, hitCap, messagesScanned, stopped);
   const source = target ? `<@${target.id}>'s lines` : "everyone's lines";
 
+  const markerLink = markerMessage ? `\n[the \`---\` it stopped at](${markerMessage.url})` : '';
+
   if (lines.length === 0) {
-    await interaction.editReply(
-      (markerFound
-        ? `none of ${source} since the last \`---\``
-        : `couldn't find any of ${source} in the last ${messagesScanned} messages`) + warning,
-    );
+    await interaction.editReply({
+      content:
+        (markerFound
+          ? `none of ${source} since the last \`---\``
+          : `couldn't find any of ${source} in the last ${messagesScanned} messages`) +
+        markerLink +
+        warning,
+      flags: MessageFlags.SuppressEmbeds,
+    });
     return;
   }
 
@@ -605,7 +611,9 @@ async function handleDebugFetch(interaction) {
     content:
       `**${events.length}** events from **${lines.length}** of ${source} ${boundary}, ` +
       `on **${result.dateUsed}** (${result.timeZone}), nothing was staged` +
+      markerLink +
       warning,
+    flags: MessageFlags.SuppressEmbeds,
   });
 
   const linked = eventSources(events, lines, runSources).map(
