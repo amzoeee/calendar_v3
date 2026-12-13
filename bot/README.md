@@ -99,7 +99,11 @@ app's edit dialog. Subtasks aren't on the Discord lists, so they have no toggle.
 
 ### Typed commands
 
-In your home channel, the same commands work typed as a normal message:
+In your home channel and in your DM with the bot, the same commands work typed
+as a normal message. In the channel they're public: `tda` adds a public task,
+`tdl` shows your public list and `cl` answers in public. In the DM they're
+private: `tda` adds a private task, `tdl` shows everything with 🌐 on public
+tasks and `cl` answers like `/claude`. The commands:
 `tda essay fri !h`, `tdc 3`, `tdr 3`, `tdl`, `tdpublic 3`, `tdprivate 3`, and
 `cl <anything>` for Claude. The
 command word can be in any case and has to come first. Anywhere else, or typed

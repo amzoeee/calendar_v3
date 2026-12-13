@@ -1,4 +1,4 @@
-// Tasks from Discord: /tda, /tdc, /tdr, /tdl, /tdpublic, /tdprivate, their
+// Tasks from Discord: /tda, /tdc, /tdr, /tdu, /tdl, /tdpublic, /tdprivate, their
 // typed forms in the home channel, and the two pinned lists. The writes
 // go through the same task core as the web app (features/tasks/server/core),
 // so completing from Discord records history and rolls a repeat forward
@@ -41,6 +41,19 @@ export interface TodoItem {
   isPublic: boolean;
   /** Ticked off today, in the person's timezone. Shown struck through until midnight. */
   done?: true;
+  /** On a `done` line: `a`, `b`, ... in the order they were ticked today. /tdu takes it. */
+  letter?: string;
+}
+
+/** a ... z, then aa, ab, ...: the letter of the `index`th task ticked off today. */
+export function letterFor(index: number): string {
+  let n = index;
+  let letter = '';
+  do {
+    letter = String.fromCharCode(97 + (n % 26)) + letter;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return letter;
 }
 
 /** "YYYY-MM-DD HH:MM" now, in `timeZone`. */
@@ -105,7 +118,7 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
 
   // A ticked-off task keeps its place, judged by the deadline it had when it
   // was ticked, so the line reads as crossed out rather than moved.
-  const struck = done.map((c) => {
+  const struck = done.map((c, i) => {
     const item: TodoItem = {
       id: c.taskId,
       number: null,
@@ -117,6 +130,7 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
       board: c.boardId === defaultBoard ? null : c.boardName,
       isPublic: c.isPublic === 1,
       done: true,
+      letter: letterFor(i),
     };
     return { sort: { priority: c.priority, dueAsap: c.asapSnapshot, dueDatetime: c.dueSnapshot, number: null }, item };
   });
@@ -144,12 +158,14 @@ async function completedToday(userId: number, timeZone: string, today: string) {
       boardId: tasks.boardId,
       boardName: taskBoards.name,
       isPublic: tasks.isPublic,
+      stillDone: tasks.completedAt,
+      rrule: tasks.rrule,
     })
     .from(taskCompletions)
     .innerJoin(tasks, eq(tasks.id, taskCompletions.taskId))
     .innerJoin(taskBoards, eq(taskBoards.id, tasks.boardId))
     .where(and(eq(taskCompletions.userId, userId), isNull(tasks.parentId), gte(taskCompletions.completedAt, since)))
-    .orderBy(asc(taskCompletions.completedAt));
+    .orderBy(asc(taskCompletions.completedAt), asc(taskCompletions.id));
   return rows.filter((r) => convertDbString(r.completedAt, SERVER_TIMEZONE, timeZone).slice(0, 10) === today);
 }
 
@@ -267,6 +283,31 @@ export async function completeTodo(
     next = dueView(row, timeZone, nowIn(timeZone))?.label ?? null;
   }
   return { title: displayTitle(task.title, task.counterValue), next };
+}
+
+export type UncompleteResult =
+  | { ok: true; title: string; number: number | null }
+  | { ok: false; error: 'nothing_today' | 'no_letter' }
+  | { ok: false; error: 'repeats'; title: string };
+
+/**
+ * /tdu: puts a task ticked off today back on the list, by its letter, or the
+ * latest one when `letter` is null. A repeating task has already moved to its
+ * next date, so there's nothing to reopen; the web app's undo handles that.
+ */
+export async function uncompleteTodo(userId: number, timeZone: string, letter: string | null): Promise<UncompleteResult> {
+  const done = await completedToday(userId, timeZone, todayIn(timeZone));
+  if (done.length === 0) return { ok: false, error: 'nothing_today' };
+  const index = letter == null ? done.length - 1 : done.findIndex((_, i) => letterFor(i) === letter.toLowerCase());
+  const row = done[index];
+  if (!row) return { ok: false, error: 'no_letter' };
+  // Rolled on to its next date, or reopened since: the task itself is open.
+  if (!row.stillDone) return { ok: false, error: 'repeats', title: row.titleSnapshot };
+  // Only the task: subtasks ticked with it stay ticked, as unticking on the web does.
+  await setTaskCompleted(userId, timeZone, row.taskId, false, false, 'discord');
+  assignTaskNumbers(userId);
+  const [reopened] = await db.select({ number: tasks.number }).from(tasks).where(eq(tasks.id, row.taskId));
+  return { ok: true, title: row.titleSnapshot, number: reopened?.number ?? null };
 }
 
 /** /tdr: deletes the task and its subtasks without recording it as done. */

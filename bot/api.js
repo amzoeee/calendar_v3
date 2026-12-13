@@ -78,6 +78,10 @@ const askClaude = (discordUserId, text, isPublic = false) =>
 const completeTodo = (discordUserId, number) =>
   call('/api/discord/todos/complete', { method: 'POST', body: { discordUserId, number } });
 
+// letter null: the task ticked off most recently today.
+const uncompleteTodo = (discordUserId, letter = null) =>
+  call('/api/discord/todos/uncomplete', { method: 'POST', body: { discordUserId, letter } });
+
 const removeTodo = (discordUserId, number) =>
   call('/api/discord/todos/remove', { method: 'POST', body: { discordUserId, number } });
 
@@ -150,6 +154,7 @@ module.exports = {
   notADate,
   releaseDmReminders,
   removeTodo,
+  uncompleteTodo,
   setTodoPublic,
   reportError,
   reportUsage,

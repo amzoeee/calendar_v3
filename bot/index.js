@@ -6,6 +6,7 @@ const {
   GatewayIntentBits,
   InteractionContextType,
   MessageFlags,
+  Partials,
   REST,
   Routes,
   SlashCommandBuilder,
@@ -26,7 +27,7 @@ const {
   stageText,
 } = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
-const { addFailureText, addedText, listText, matchChoices, splitTasks } = require('./todos');
+const { addFailureText, addedText, doneChoices, listText, matchChoices, splitTasks, uncompleteFailureText } = require('./todos');
 const { createPinSync } = require('./todo-pins');
 const { createTypedTodos } = require('./typed-todos');
 const { createDmReminders } = require('./dm-reminders');
@@ -175,6 +176,12 @@ const commands = [
     .setName('tdr')
     .setDescription('remove a task by its number, without completing it')
     .addIntegerOption(taskNumberOption('the task to remove')),
+  new SlashCommandBuilder()
+    .setName('tdu')
+    .setDescription('put back a task you completed today, by its letter, or the latest one')
+    .addStringOption((option) =>
+      option.setName('letter').setDescription('the letter next to it in your list').setMaxLength(2).setAutocomplete(true),
+    ),
   new SlashCommandBuilder().setName('tdl').setDescription('show your whole to-do list, only you see it'),
   new SlashCommandBuilder()
     .setName('tdpublic')
@@ -212,7 +219,15 @@ function logError(location, error, discordUserId = null) {
 const client = new Client({
   // MessageContent is privileged: enable it on the bot's page in the Discord
   // developer portal, or /fetch reads every message as empty.
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+    // Typed to-do commands in a DM with the bot. DM channels aren't cached
+    // until used, so they arrive as partials.
+    GatewayIntentBits.DirectMessages,
+  ],
+  partials: [Partials.Channel],
 });
 
 
@@ -998,7 +1013,19 @@ const handleTdVisibility = (isPublic) => async (interaction) => {
 
 async function handleTaskAutocomplete(interaction) {
   const result = await api.listTodos(interaction.user.id);
-  await interaction.respond(result.ok ? matchChoices(result.tasks, interaction.options.getFocused()) : []);
+  const choose = interaction.commandName === 'tdu' ? doneChoices : matchChoices;
+  await interaction.respond(result.ok ? choose(result.tasks, interaction.options.getFocused()) : []);
+}
+
+async function handleTdu(interaction) {
+  const letter = interaction.options.getString('letter');
+  const result = await api.uncompleteTodo(interaction.user.id, letter);
+  if (!result.ok) {
+    await interaction.editReply(uncompleteFailureText(result, letter) ?? appFailure(result));
+    return;
+  }
+  await interaction.editReply(`**${result.title}** is back on your list${result.number ? ` as \`${result.number}\`` : ''} ↩️`);
+  requestPinSync();
 }
 
 // ---------------------------------------------------------------- claude
@@ -1046,6 +1073,7 @@ const handlers = {
   tda: handleTda,
   tdc: handleTdc,
   tdr: handleTdr,
+  tdu: handleTdu,
   tdl: handleTdl,
   tdpublic: handleTdVisibility(true),
   tdprivate: handleTdVisibility(false),
@@ -1143,7 +1171,7 @@ client.on('messageCreate', (message) => {
   if (reminder?.channelId === message.channelId && message.content.split(/\r?\n/).some(isLogLine)) {
     reminders.reset('log', message.author.id, message.channelId);
   }
-  // tda, tdc, tdr, tdl, tdpublic and tdprivate in the author's home channel.
+  // Typed to-do commands, in the author's home channel or their DM with the bot.
   typedTodos.handleMessage(message).catch((error) => logError('typed to-do', error, message.author.id));
 });
 

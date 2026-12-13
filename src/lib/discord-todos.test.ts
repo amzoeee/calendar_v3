@@ -32,7 +32,7 @@ import {
   setTaskPublicAction,
 } from '@/features/tasks/server/actions';
 import { ensureDefaultBoard, getNewTasksPublic } from '@/features/tasks/server/queries';
-import { acknowledgePins, addTodo, completeTodo, listStalePins, listTodos, setTodoPublic } from './discord-todos';
+import { acknowledgePins, addTodo, completeTodo, letterFor, listStalePins, listTodos, setTodoPublic, uncompleteTodo } from './discord-todos';
 import { createLinkCode, redeemLinkCode, setReminder } from './discord-link';
 import { parseTaskText } from './task-text';
 
@@ -110,6 +110,43 @@ describe('Discord tasks', () => {
     await completeTodo(env.userId, TZ, gym.number!);
     const struck = (await listTodos(env.userId, TZ)).find((t) => t.id === gym.id);
     expect(struck).toMatchObject({ done: true, isPublic: true, number: null });
+  });
+});
+
+describe('tdu', () => {
+  it('letters run a..z, then aa, ab', () => {
+    expect([0, 1, 25, 26, 27, 51, 52].map(letterFor)).toEqual(['a', 'b', 'z', 'aa', 'ab', 'az', 'ba']);
+  });
+
+  it('letters today’s ticked-off tasks in order, and reopens by letter or the latest', async () => {
+    for (const title of ['essay', 'laundry', 'call mom']) await add(title);
+    const open = await listTodos(env.userId, TZ);
+    for (const title of ['essay', 'laundry', 'call mom']) {
+      await completeTodo(env.userId, TZ, open.find((t) => t.title === title)!.number!);
+    }
+    const struck = (await listTodos(env.userId, TZ)).filter((t) => t.done);
+    const letterOf = (title: string) => struck.find((t) => t.title === title)?.letter;
+    // gym was ticked earlier in this file, so it's a.
+    expect([letterOf('gym'), letterOf('essay'), letterOf('laundry'), letterOf('call mom')]).toEqual(['a', 'b', 'c', 'd']);
+
+    const byLetter = await uncompleteTodo(env.userId, TZ, 'C');
+    expect(byLetter).toMatchObject({ ok: true, title: 'laundry' });
+    const latest = await uncompleteTodo(env.userId, TZ, null);
+    expect(latest).toMatchObject({ ok: true, title: 'call mom' });
+
+    const after = await listTodos(env.userId, TZ);
+    const laundry = after.find((t) => t.title === 'laundry')!;
+    expect(laundry.done).toBeUndefined();
+    expect(laundry.number).toBe(byLetter.ok ? byLetter.number : -1);
+    expect(after.filter((t) => t.done).map((t) => [t.letter, t.title])).toEqual([['a', 'gym'], ['b', 'essay']]);
+    expect(await uncompleteTodo(env.userId, TZ, 'q')).toEqual({ ok: false, error: 'no_letter' });
+  });
+
+  it('won’t reopen a repeating task that already moved on', async () => {
+    await add('water plants every day');
+    const plants = (await listTodos(env.userId, TZ)).find((t) => t.title === 'water plants')!;
+    await completeTodo(env.userId, TZ, plants.number!);
+    expect(await uncompleteTodo(env.userId, TZ, null)).toEqual({ ok: false, error: 'repeats', title: 'water plants' });
   });
 });
 

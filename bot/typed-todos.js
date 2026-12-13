@@ -1,11 +1,12 @@
 // Typed to-do commands, no slash: `tda essay fri`, `tdc 3`, `tdr 3`, `tdl`,
-// `tdpublic 3`, `tdprivate 3`, and `cl <anything>` for Claude. They work only
-// in the author's own home channel and are ignored anywhere else. Success is a ✅ reaction and the
+// `tdpublic 3`, `tdprivate 3`, and `cl <anything>` for Claude. They work in
+// the author's own home channel, where they're public, and in their DM with
+// the bot, where they're private. Anywhere else they're ignored. Success is a ✅ reaction and the
 // pinned lists updating; problems get a short reply that deletes itself.
 
 const { PermissionFlagsBits } = require('discord.js');
 const { claudeFailureText, claudeOffText, splitAnswer } = require('./reply');
-const { addFailureText, isHomeChannel, listText, parseTypedCommand, splitTasks, typedAddedText } = require('./todos');
+const { addFailureText, isHomeChannel, listText, parseTypedCommand, splitTasks, typedAddedText, uncompleteFailureText } = require('./todos');
 
 const ERROR_SECONDS = 8;
 const POINTER_SECONDS = 15;
@@ -53,13 +54,14 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
   }
 
   /** `tda`: one task, or several split on `;`, added in order. */
-  async function add(message, { text }) {
+  async function add(message, { text }, { inDm }) {
     const items = splitTasks(text);
     if (items.length === 0) return fail(message, 'say what the task is, like `tda essay fri`');
     const added = [];
     const failed = [];
     for (const item of items) {
-      const result = await api.addTodo(message.author.id, item, true);
+      // Public in the home channel, private in the DM.
+      const result = await api.addTodo(message.author.id, item, !inDm);
       if (result.ok) added.push(result);
       else failed.push(items.length > 1 ? `\`${item}\`: ${failureText(result)}` : failureText(result));
     }
@@ -102,14 +104,32 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
     if (failed.length) await shortReply(message, failed.join('\n'), ERROR_SECONDS);
   };
 
+  /** `tdu`: reopens tasks ticked off today, by letter, or the latest one. ↩️ when it worked. */
+  async function uncomplete(message, { letters, invalid }) {
+    const asked = letters.length || invalid.length ? letters : [null];
+    const failed = invalid.map((word) => `nothing completed today is \`${word}\``);
+    let reopened = 0;
+    for (const letter of asked) {
+      const result = await api.uncompleteTodo(message.author.id, letter);
+      if (result.ok) reopened++;
+      else failed.push(uncompleteFailureText(result, letter) ?? appFailure(result));
+    }
+    if (reopened === 0) return fail(message, failed.join('\n'));
+    await succeed(message, ['↩️'], { keep: failed.length > 0 });
+    if (failed.length) await shortReply(message, failed.join('\n'), ERROR_SECONDS);
+  }
+
   /**
    * `tdl`: a copy of the public list as it is right now, the same text as the
    * pinned one. It isn't kept up to date; the pin is.
    */
-  async function showList(message) {
+  async function showList(message, _typed, { inDm, status }) {
     const result = await api.listTodos(message.author.id);
     if (!result.ok) return fail(message, appFailure(result));
-    const content = listText(result.tasks, config.publicUrl, { channel: true, owner: message.author.username });
+    // The DM gets everything, marked like the pinned DM list; the channel only public tasks.
+    const content = inDm
+      ? listText(result.tasks, config.publicUrl, { homeChannelId: status.homeChannelId })
+      : listText(result.tasks, config.publicUrl, { channel: true, owner: message.author.username });
     await message.reply({ content, allowedMentions: NO_PINGS });
   }
 
@@ -118,14 +138,14 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
    * is public, so it keeps private tasks out of it and adds public ones.
    * The answer stays; the command isn't cleaned up, so the reply keeps its context.
    */
-  async function ask(message, { text }) {
+  async function ask(message, { text }, { inDm }) {
     if (!text) return fail(message, "say what to ask, like `cl what's due this week?`");
     const typing = () => message.channel.sendTyping().catch(() => {});
     typing();
     const timer = setInterval(typing, TYPING_EVERY_MS);
     let result;
     try {
-      result = await api.askClaude(message.author.id, text, true);
+      result = await api.askClaude(message.author.id, text, !inDm);
     } finally {
       clearInterval(timer);
     }
@@ -152,6 +172,7 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
     tdr: byNumber(api.removeTodo, '✅', { sixSeven: true }),
     tdpublic: byNumber((id, number) => api.setTodoPublic(id, number, true), '✅'),
     tdprivate: byNumber((id, number) => api.setTodoPublic(id, number, false), '✅'),
+    tdu: uncomplete,
     tdl: showList,
     cl: ask,
   };
@@ -160,13 +181,14 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
   async function handleMessage(message) {
     // Cheap enough for every message: one regex, and a call only on a match.
     const typed = parseTypedCommand(message.content);
-    if (!typed || !message.inGuild()) return;
+    if (!typed) return;
+    const inDm = !message.inGuild();
     const status = await api.getLinkStatus(message.author.id);
-    if (!isHomeChannel(status, message.channelId)) return;
+    if (inDm ? !(status?.ok && status.linked) : !isHomeChannel(status, message.channelId)) return;
 
     api.reportUsage(message.author.id, `typed-${typed.command}`);
     try {
-      await run[typed.command](message, typed, status);
+      await run[typed.command](message, typed, { inDm, status });
     } catch (error) {
       logError(`typed ${typed.command}`, error, message.author.id);
       await fail(message, 'something broke :( check the bot logs').catch(() => {});

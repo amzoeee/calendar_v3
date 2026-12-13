@@ -9,6 +9,8 @@ const {
   listText,
   matchChoices,
   parseTypedCommand,
+  doneChoices,
+  uncompleteFailureText,
   splitTasks,
   taskLine,
   typedAddedText,
@@ -104,6 +106,29 @@ describe('the two pinned lists', () => {
     expect(listText([task()], 'https://x', { channel: true, owner: 'kabir' })).toBe(
       "**kabir's to-do**\nnothing here yet :>",
     );
+  });
+});
+
+describe('tdu', () => {
+  it('shows the letter on a struck-through line', () => {
+    expect(taskLine(task({ number: null, done: true, letter: 'b' }))).toBe('`b` ✓ ~~essay~~');
+  });
+
+  it('reads letters, or none for the latest', () => {
+    expect(parseTypedCommand('tdu')).toEqual({ command: 'tdu', letters: [], invalid: [] });
+    expect(parseTypedCommand('TDU a, C b a')).toEqual({ command: 'tdu', letters: ['a', 'c', 'b'], invalid: [] });
+    expect(parseTypedCommand('tdu essay')).toEqual({ command: 'tdu', letters: [], invalid: ['essay'] });
+  });
+
+  it('offers only today’s ticked-off tasks', () => {
+    const list = [task({ number: 1, title: 'essay' }), task({ id: 2, number: null, title: 'gym', done: true, letter: 'a' })];
+    expect(doneChoices(list, '')).toEqual([{ name: 'a · gym', value: 'a' }]);
+    expect(doneChoices(list, 'ess')).toEqual([]);
+  });
+
+  it('says why nothing was reopened', () => {
+    expect(uncompleteFailureText({ error: 'no_letter' }, 'q')).toBe('nothing completed today is `q`');
+    expect(uncompleteFailureText({ error: 'repeats', title: 'gym' }, null)).toMatch(/repeats/);
   });
 });
 

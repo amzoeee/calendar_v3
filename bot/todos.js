@@ -16,7 +16,10 @@ const LIST_BUDGET = 1800;
  */
 function taskLine(task, { markPublic = false } = {}) {
   const publicMark = markPublic && task.isPublic ? ` ${PUBLIC_MARK}` : '';
-  if (task.done) return `✓ ~~${task.title}~~${publicMark}${task.board ? ` · ~${task.board}` : ''}`;
+  if (task.done) {
+    const letter = task.letter ? `\`${task.letter}\` ` : '';
+    return `${letter}✓ ~~${task.title}~~${publicMark}${task.board ? ` · ~${task.board}` : ''}`;
+  }
   const mark = PRIORITY_MARKS[task.priority];
   const due = task.due ? (task.overdue ? `**${task.due}, overdue**` : task.due) : null;
   const when = [due, task.repeat ? '🔁' : null].filter(Boolean).join(' ');
@@ -142,7 +145,7 @@ function dmListText(pins) {
   return `to-do list in our DM: ${pins?.dmMessageId ? 'every task' : 'not posted yet'}`;
 }
 
-const TYPED_COMMANDS = ['tda', 'tdc', 'tdr', 'tdl', 'tdpublic', 'tdprivate', 'cl', 'ls'];
+const TYPED_COMMANDS = ['tda', 'tdc', 'tdr', 'tdu', 'tdl', 'tdpublic', 'tdprivate', 'cl', 'ls'];
 // Other words typed for the same command.
 const TYPED_ALIASES = { ls: 'tdl' };
 const TYPED = new RegExp(`^(${TYPED_COMMANDS.join('|')})(?:\\s+([\\s\\S]*))?$`, 'i');
@@ -163,6 +166,7 @@ function parseTypedCommand(content) {
   const rest = (match[2] ?? '').replace(/\s+/g, ' ').trim();
   if (command === 'tdl') return rest ? null : { command };
   if (command === 'tda') return { command, text: rest };
+  if (command === 'tdu') return { command, ...taskLetters(rest) };
   return { command, ...taskNumbers(rest) };
 }
 
@@ -180,6 +184,47 @@ function taskNumbers(rest) {
     else if (!numbers.includes(number)) numbers.push(number);
   }
   return { numbers, invalid };
+}
+
+/**
+ * The letters after `tdu`, whatever separates them: `a c`, `a, c`. None means
+ * the latest one ticked off. `invalid` holds words too long to be a letter.
+ */
+function taskLetters(rest) {
+  const letters = [];
+  const invalid = [];
+  for (const word of rest.toLowerCase().match(/[a-z]+/g) ?? []) {
+    if (word.length > 2) invalid.push(word);
+    else if (!letters.includes(word)) letters.push(word);
+  }
+  return { letters, invalid };
+}
+
+/** Why /tdu (or typed tdu) reopened nothing. `letter` is what was asked for. */
+function uncompleteFailureText(result, letter) {
+  switch (result.error) {
+    case 'nothing_today':
+      return "you haven't completed anything today";
+    case 'no_letter':
+      return `nothing completed today is \`${letter}\``;
+    case 'repeats':
+      return `**${result.title}** repeats, so it's already back on your list for next time`;
+    default:
+      return null;
+  }
+}
+
+/** Autocomplete for /tdu: today's ticked-off tasks, "a · essay". */
+function doneChoices(tasks, typed) {
+  const query = String(typed ?? '').trim().toLowerCase();
+  return tasks
+    .filter((t) => t.done && t.letter)
+    .filter((t) => !query || t.letter.startsWith(query) || t.title.toLowerCase().includes(query))
+    .slice(0, 25)
+    .map((t) => {
+      const name = `${t.letter} · ${t.title}`;
+      return { name: name.length > 100 ? `${name.slice(0, 99)}…` : name, value: t.letter };
+    });
 }
 
 /** `tda essay fri; gym mon 7am` is two tasks. Empty pieces are dropped. */
@@ -208,6 +253,8 @@ module.exports = {
   listText,
   matchChoices,
   parseTypedCommand,
+  doneChoices,
+  uncompleteFailureText,
   splitTasks,
   taskLine,
   typedAddedText,
