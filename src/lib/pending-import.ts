@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { discordStages, events } from '@/db/schema';
 import type { EventRow } from '@/features/events/server/mutations';
@@ -40,6 +40,38 @@ export async function approvePendingImport(userId: number): Promise<ApprovedImpo
     extended: merged.extended,
     stageIds: stages.map((s) => s.id),
   };
+}
+
+const BULK_CHUNK = 500;
+
+/**
+ * Reverses approvePendingImport. A marker the bot has already posted is gone,
+ * so only the events come back for those.
+ */
+export function unapprovePendingImport(userId: number, snapshot: ApprovedImport) {
+  const mine = (ids: number[]) => and(eq(events.userId, userId), inArray(events.id, ids));
+
+  db.transaction((tx) => {
+    for (const { id, endDatetime } of snapshot.extended) {
+      tx.update(events).set({ endDatetime }).where(mine([id])).run();
+    }
+    if (snapshot.absorbed.length) {
+      tx.insert(events)
+        .values(snapshot.absorbed.map((r) => ({ ...r, userId })))
+        .onConflictDoNothing()
+        .run();
+    }
+    const ids = [...snapshot.ids, ...snapshot.absorbed.map((r) => r.id)];
+    for (let i = 0; i < ids.length; i += BULK_CHUNK) {
+      tx.update(events).set({ isPending: 1 }).where(mine(ids.slice(i, i + BULK_CHUNK))).run();
+    }
+    if (snapshot.stageIds.length) {
+      tx.update(discordStages)
+        .set({ approvedAt: null })
+        .where(and(eq(discordStages.userId, userId), inArray(discordStages.id, snapshot.stageIds)))
+        .run();
+    }
+  });
 }
 
 export interface DiscardedImport {

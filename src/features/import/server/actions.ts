@@ -6,7 +6,13 @@ import { eq, and, asc, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { stageLogForUser, recalculatePendingEventsDate } from '@/lib/discord-log';
-import { approvePendingImport, discardPendingImport, type ApprovedImport, type DiscardedImport } from '@/lib/pending-import';
+import {
+  approvePendingImport,
+  discardPendingImport,
+  unapprovePendingImport,
+  type ApprovedImport,
+  type DiscardedImport,
+} from '@/lib/pending-import';
 import { redeemLinkCode, unlinkDiscordAccount } from '@/lib/discord-link';
 import { track } from '@/lib/usage';
 import type { EventSnapshot } from '@/features/events/server/actions';
@@ -88,36 +94,10 @@ export async function approveAllPendingAction(): Promise<ApprovedImport> {
   return approved;
 }
 
-/**
- * Reverses approveAllPendingAction. A marker the bot has already posted is
- * gone, so only the events come back for those.
- */
+/** Reverses approveAllPendingAction. */
 export async function unapproveImportAction(snapshot: ApprovedImport) {
   const session = await requireAuth();
-  const mine = (ids: number[]) => and(eq(events.userId, session.userId), inArray(events.id, ids));
-
-  db.transaction((tx) => {
-    for (const { id, endDatetime } of snapshot.extended) {
-      tx.update(events).set({ endDatetime }).where(mine([id])).run();
-    }
-    if (snapshot.absorbed.length) {
-      tx.insert(events)
-        .values(snapshot.absorbed.map((r) => ({ ...r, userId: session.userId })))
-        .onConflictDoNothing()
-        .run();
-    }
-    const ids = [...snapshot.ids, ...snapshot.absorbed.map((r) => r.id)];
-    for (let i = 0; i < ids.length; i += BULK_CHUNK) {
-      tx.update(events).set({ isPending: 1 }).where(mine(ids.slice(i, i + BULK_CHUNK))).run();
-    }
-    if (snapshot.stageIds.length) {
-      tx.update(discordStages)
-        .set({ approvedAt: null })
-        .where(and(eq(discordStages.userId, session.userId), inArray(discordStages.id, snapshot.stageIds)))
-        .run();
-    }
-  });
-
+  unapprovePendingImport(session.userId, snapshot);
   revalidatePath('/calendar', 'layout');
 }
 
