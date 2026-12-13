@@ -14,6 +14,7 @@ import {
   setTaskCompleted,
   setTaskPublic,
   tasksChanged,
+  type TaskEventSource,
 } from '@/features/tasks/server/core';
 import { ensureDefaultBoard, getBoards, getTaskTagOptions } from '@/features/tasks/server/queries';
 import { parseTaskText, resolveNames, type ParsedTaskText } from './task-text';
@@ -177,7 +178,8 @@ export interface AddedTask {
  * `parsed` is the fixed rules' reading or Claude's
  * (src/features/claude/server/read-task). The MCP tool add_task passes no
  * text when it was given the fields. The slash command and MCP add it
- * private unless asked, a typed one in the home channel public.
+ * private unless asked, a typed one in the home channel public. `source` is
+ * who added it, for the activity log.
  */
 export async function addTodo(
   userId: number,
@@ -185,6 +187,7 @@ export async function addTodo(
   text: string | null,
   parsed: ParsedTaskText,
   isPublic = false,
+  source: TaskEventSource | null = null,
 ): Promise<AddResult> {
   if (!parsed.title) return { ok: false, error: 'no_title' };
 
@@ -209,7 +212,7 @@ export async function addTodo(
     sourceText: text,
     sourceTitle: text ? parsed.title : null,
     isPublic,
-  });
+  }, source);
 
   const [row] = await db
     .select({ number: tasks.number, dueDatetime: tasks.dueDatetime, dueHasTime: tasks.dueHasTime, dueAsap: tasks.dueAsap })
@@ -254,7 +257,7 @@ export async function completeTodo(
   const task = await findByNumber(userId, number);
   if (!task) return null;
   // Subtasks go with it, as when completing a parent in the web app.
-  const { rolled } = await setTaskCompleted(userId, timeZone, task.id, true, true);
+  const { rolled } = await setTaskCompleted(userId, timeZone, task.id, true, true, 'discord');
   let next: string | null = null;
   if (rolled) {
     const [row] = await db
@@ -270,7 +273,7 @@ export async function completeTodo(
 export async function removeTodo(userId: number, number: number): Promise<{ title: string } | null> {
   const task = await findByNumber(userId, number);
   if (!task) return null;
-  await deleteTask(userId, task.id);
+  await deleteTask(userId, task.id, 'discord');
   return { title: displayTitle(task.title, task.counterValue) };
 }
 

@@ -90,6 +90,8 @@ const taskColumns = {
 
 export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run): void {
   const { userId } = caller;
+  // For the activity log: no token means Claude answering in Discord.
+  const source = caller.tokenId == null ? 'claude' : 'mcp';
   // Read on every call: set_timezone can change it mid-session.
   const tz = () => caller.timeZone;
 
@@ -361,7 +363,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         parsed = { ...parsed, tags: [...parsed.tags, await ensureDuetTag(userId)] };
       }
 
-      const result = await addTodo(userId, tz(), args.text ?? null, parsed, args.public ?? false);
+      const result = await addTodo(userId, tz(), args.text ?? null, parsed, args.public ?? false, args.from_duet ? 'duet' : source);
       if (!result.ok) {
         switch (result.error) {
           case 'no_title':
@@ -485,7 +487,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         id = await taskId(args);
       }
       const before = await loadTask(id);
-      const { changed, rolled } = await setTaskCompleted(userId, tz(), id, completed, true);
+      const { changed, rolled } = await setTaskCompleted(userId, tz(), id, completed, true, source);
       const after = (await loadTask(id)).view;
       return {
         [completed ? 'completed' : 'uncompleted']: before.view,
@@ -508,7 +510,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     run('mcp.remove_task', async (args: { number?: number; id?: number }) => {
       const id = await taskId(args);
       const before = await loadTask(id);
-      await deleteTask(userId, id);
+      await deleteTask(userId, id, source);
       return { removed: before.view };
     }),
   );

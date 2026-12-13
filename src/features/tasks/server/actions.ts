@@ -31,6 +31,7 @@ import {
   type RolledForward,
   type TaskSnapshot,
 } from './core';
+import { logTaskEvents } from './events';
 
 export type { RolledForward, TaskSnapshot } from './core';
 
@@ -200,7 +201,7 @@ export async function deleteBoardAction(
       .where(and(eq(tasks.boardId, id), eq(tasks.userId, session.userId)));
     const ids = doomed.map((t) => t.id);
     snapshot = await snapshotTaskRows(ids, session.userId);
-    await deleteTaskRows(ids, session.userId);
+    await deleteTaskRows(ids, session.userId, 'web');
   }
 
   await db
@@ -236,7 +237,7 @@ export async function restoreBoardAction(snapshot: BoardSnapshot): Promise<{ err
       .set({ boardId: snapshot.board.id })
       .where(and(eq(tasks.userId, session.userId), inArray(tasks.id, snapshot.movedTaskIds)));
   }
-  const res = await insertTaskSnapshot(snapshot.tasks, session.userId);
+  const res = await insertTaskSnapshot(snapshot.tasks, session.userId, 'web');
 
   await refresh(session.userId);
   return res;
@@ -249,7 +250,7 @@ export async function restoreBoardAction(snapshot: BoardSnapshot): Promise<{ err
 export async function restoreTasksAction(snapshot: TaskSnapshot): Promise<{ error?: string }> {
   const session = await requireAuth();
   track(session.userId, 'undo.task');
-  const res = await insertTaskSnapshot(snapshot, session.userId);
+  const res = await insertTaskSnapshot(snapshot, session.userId, 'web');
   await refresh(session.userId);
   return res;
 }
@@ -264,7 +265,7 @@ export async function createTaskAction(
   const session = await requireAuth();
   track(session.userId, 'task.create');
   const isPublic = details.isPublic ?? (await getNewTasksPublic(session.userId));
-  return createTask(session.userId, await getViewerTimeZone(), boardId, title, parentId, { ...details, isPublic });
+  return createTask(session.userId, await getViewerTimeZone(), boardId, title, parentId, { ...details, isPublic }, 'web');
 }
 
 /** Move a rolling task on without recording it as done. */
@@ -417,7 +418,7 @@ export async function createTasksBulkAction(
   let topOrder = minOrder - clean.length;
   let lastTopId: number | null = null;
   let childOrder = 0;
-  let created = 0;
+  const createdIds: number[] = [];
 
   for (const item of clean) {
     const parentId: number | null = item.depth > 0 ? lastTopId : null;
@@ -448,11 +449,12 @@ export async function createTasksBulkAction(
       lastTopId = inserted[0].id;
       childOrder = 0;
     }
-    created += 1;
+    createdIds.push(inserted[0].id);
   }
 
+  await logTaskEvents(session.userId, createdIds, 'created', 'web');
   await refresh(session.userId);
-  return created;
+  return createdIds.length;
 }
 
 export async function updateTaskAction(
@@ -516,7 +518,7 @@ export async function toggleTaskCompletionAction(
 ): Promise<{ changed: number[]; rolled: RolledForward | null }> {
   const session = await requireAuth();
   track(session.userId, 'task.complete');
-  return setTaskCompleted(session.userId, await getViewerTimeZone(), id, completed, cascade);
+  return setTaskCompleted(session.userId, await getViewerTimeZone(), id, completed, cascade, 'web');
 }
 
 /**
@@ -566,7 +568,8 @@ export async function setTaskCompletionAction(
       dueDatetime: r.dueDatetime,
       dueAsap: r.dueAsap,
     })),
-    completed
+    completed,
+    'web'
   );
   await refresh(session.userId);
 }
@@ -574,7 +577,7 @@ export async function setTaskCompletionAction(
 export async function deleteTaskAction(id: number): Promise<TaskSnapshot> {
   const session = await requireAuth();
   track(session.userId, 'task.delete');
-  return deleteTask(session.userId, id);
+  return deleteTask(session.userId, id, 'web');
 }
 
 /**
@@ -860,7 +863,7 @@ export async function moveTaskToBoardAction(id: number, boardId: number): Promis
   await refresh(session.userId);
 }
 
-/** Clear out a board's finished tasks. History in task_completions survives. */
+/** Clear out a board's finished tasks. Their history survives in task_events. */
 export async function deleteCompletedTasksAction(boardId: number | null): Promise<TaskSnapshot> {
   const session = await requireAuth();
   track(session.userId, 'task.delete_completed');
@@ -885,7 +888,7 @@ export async function deleteCompletedTasksAction(boardId: number | null): Promis
   const allIds = [...all];
 
   const snapshot = await snapshotTaskRows(allIds, session.userId);
-  await deleteTaskRows(allIds, session.userId);
+  await deleteTaskRows(allIds, session.userId, 'web');
 
   await refresh(session.userId);
   return snapshot;

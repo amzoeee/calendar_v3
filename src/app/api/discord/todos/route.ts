@@ -39,7 +39,8 @@ export async function POST(request: NextRequest) {
 
   const reading = await readTaskLine(req.userId, req.timeZone, text);
   const fallback = reading.fallback ? { kind: reading.fallback.kind, reason: reading.fallback.reason } : null;
-  const result = await addTodo(req.userId, req.timeZone, text, reading.parsed, req.body.public === true);
+  const source = reading.readBy === 'claude' ? 'claude' : 'discord';
+  const result = await addTodo(req.userId, req.timeZone, text, reading.parsed, req.body.public === true, source);
   if (!result.ok) return NextResponse.json({ ...result, fallback }, { status: 422 });
   return NextResponse.json({ ...result.added, readBy: reading.readBy, fallback });
 }

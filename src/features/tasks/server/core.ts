@@ -15,6 +15,9 @@ import { computeRemindAt, END_OF_DAY, displayTitle } from '@/lib/taskSchedule';
 import { expandRrule } from '@/lib/recurring';
 import { MAX_TASK_DEPTH, type NewTaskDetails } from '@/lib/tasks';
 import { planTaskNumbers } from '@/lib/taskNumbers';
+import { logTaskEvents, type TaskEventSource } from './events';
+
+export type { TaskEventSource } from './events';
 
 // "Now" as a Pacific wall-clock string, the same convention events use.
 function now(): string {
@@ -78,7 +81,8 @@ export async function subtreeIds(id: number, userId: number): Promise<number[]> 
 }
 
 /**
- * Delete tasks and everything that points at them.
+ * Delete tasks and everything that points at them. Each one is logged as
+ * `removed` first; the activity log itself is never deleted.
  *
  * Order matters: task_tags and task_completions both hold a foreign key to
  * tasks with no cascade, so dropping the task rows while either still refers
@@ -86,9 +90,14 @@ export async function subtreeIds(id: number, userId: number): Promise<number[]> 
  * is what a tagged task's delete used to do — the row survived and the page
  * came back as a server error.
  */
-export async function deleteTaskRows(ids: number[], userId: number): Promise<void> {
+export async function deleteTaskRows(
+  ids: number[],
+  userId: number,
+  source: TaskEventSource | null = null
+): Promise<void> {
   if (ids.length === 0) return;
 
+  await logTaskEvents(userId, ids, 'removed', source);
   await db.delete(taskTags).where(inArray(taskTags.taskId, ids));
   await db.delete(taskCompletions).where(
     and(inArray(taskCompletions.taskId, ids), eq(taskCompletions.userId, userId))
@@ -117,8 +126,15 @@ export async function snapshotTaskRows(ids: number[], userId: number): Promise<T
   };
 }
 
-/** Reinserts a snapshot under its original ids. Its lists must still exist. */
-export async function insertTaskSnapshot(snapshot: TaskSnapshot, userId: number): Promise<{ error?: string }> {
+/**
+ * Reinserts a snapshot under its original ids, logged as `restored`. Its
+ * lists must still exist.
+ */
+export async function insertTaskSnapshot(
+  snapshot: TaskSnapshot,
+  userId: number,
+  source: TaskEventSource | null = null
+): Promise<{ error?: string }> {
   if (snapshot.tasks.length === 0) return {};
 
   const boardIds = [...new Set(snapshot.tasks.map((t) => t.boardId))];
@@ -141,13 +157,16 @@ export async function insertTaskSnapshot(snapshot: TaskSnapshot, userId: number)
       : []
   );
 
+  // Only the rows that were actually missing count as restored.
+  const restored: number[] = [];
   db.transaction((tx) => {
     // Parents before children.
     const ordered = [...snapshot.tasks].sort((a, b) => a.depth - b.depth);
     for (const t of ordered) {
       // Its number may have gone to another task since; assignTaskNumbers
       // gives it the smallest free one instead.
-      tx.insert(tasks).values({ ...t, userId, number: null }).onConflictDoNothing().run();
+      const { changes } = tx.insert(tasks).values({ ...t, userId, number: null }).onConflictDoNothing().run();
+      if (changes > 0) restored.push(t.id);
     }
     const links = snapshot.taskTags.filter((l) => taskIds.has(l.taskId) && ownTags.has(l.tagId));
     if (links.length) tx.insert(taskTags).values(links).onConflictDoNothing().run();
@@ -156,6 +175,7 @@ export async function insertTaskSnapshot(snapshot: TaskSnapshot, userId: number)
       tx.insert(taskCompletions).values(done.map((c) => ({ ...c, userId }))).onConflictDoNothing().run();
     }
   });
+  await logTaskEvents(userId, restored, 'restored', source);
   return {};
 }
 
@@ -321,12 +341,13 @@ export function resolveReminder(
  *
  * Ticking appends to task_completions; unticking removes the most recent row
  * for that task, so an undo doesn't leave a phantom completion for the stats
- * page to count.
+ * page to count. The activity log only appends: `completed` or `uncompleted`.
  */
 export async function applyCompletion(
   userId: number,
   rows: { id: number; title: string; dueDatetime: string | null; dueAsap: number }[],
-  completed: boolean
+  completed: boolean,
+  source: TaskEventSource | null = null
 ): Promise<void> {
   const ids = rows.map((r) => r.id);
   const stamp = completed ? now() : null;
@@ -360,6 +381,8 @@ export async function applyCompletion(
       `);
     }
   }
+
+  await logTaskEvents(userId, ids, completed ? 'completed' : 'uncompleted', source, stamp ?? undefined);
 }
 
 /**
@@ -403,7 +426,8 @@ export async function createTask(
   boardId: number,
   title: string,
   parentId: number | null = null,
-  details: CreateTaskInput = {}
+  details: CreateTaskInput = {},
+  source: TaskEventSource | null = null
 ): Promise<number> {
   const trimmed = title.trim();
   if (!trimmed) throw new Error('Task title is required');
@@ -490,6 +514,7 @@ export async function createTask(
   if (details.tagIds?.length) {
     await replaceTaskTags(created.id, userId, details.tagIds);
   }
+  await logTaskEvents(userId, [created.id], 'created', source);
 
   await tasksChanged(userId);
   return created.id;
@@ -507,7 +532,8 @@ export async function setTaskCompleted(
   tz: string,
   id: number,
   completed: boolean,
-  cascade: boolean
+  cascade: boolean,
+  source: TaskEventSource | null = null
 ): Promise<{ changed: number[]; rolled: RolledForward | null }> {
   const candidateIds = cascade ? await subtreeIds(id, userId) : [id];
   if (candidateIds.length === 0) throw new Error('Task not found');
@@ -538,7 +564,8 @@ export async function setTaskCompleted(
       dueDatetime: r.dueDatetime,
       dueAsap: r.dueAsap,
     })),
-    completed
+    completed,
+    source
   );
 
   // A recurring task doesn't stay done — the completion is recorded, then the
@@ -655,12 +682,16 @@ export async function setTaskPublic(userId: number, id: number, isPublic: boolea
 }
 
 /** Deletes a task and its subtasks; the snapshot is what Undo puts back. */
-export async function deleteTask(userId: number, id: number): Promise<TaskSnapshot> {
+export async function deleteTask(
+  userId: number,
+  id: number,
+  source: TaskEventSource | null = null
+): Promise<TaskSnapshot> {
   const ids = await subtreeIds(id, userId);
   if (ids.length === 0) throw new Error('Task not found');
 
   const snapshot = await snapshotTaskRows(ids, userId);
-  await deleteTaskRows(ids, userId);
+  await deleteTaskRows(ids, userId, source);
 
   await tasksChanged(userId);
   return snapshot;

@@ -155,6 +155,50 @@ export const taskCompletions = sqliteTable('task_completions', {
   asapSnapshot: integer('asap_snapshot').notNull().default(0),
 });
 
+// Append-only log of what happened to each task, kept for to-do statistics.
+// Unlike task_completions it outlives the task: task_id is a plain number with
+// no foreign key, and deleting a task never touches these rows. Each row holds
+// the task as it stood at that moment, so a removed task can still be counted
+// by board, tag or priority.
+//
+// `at` is a Pacific wall-clock string (SERVER_TIMEZONE), the same convention as
+// tasks.completed_at and task_completions.completed_at. Rows from before this
+// table existed were backfilled by migration 0021, with null source.
+//
+// An undo writes its own row rather than erasing one: unticking writes
+// `uncompleted`, and bringing a deleted task back writes `restored`.
+export const TASK_EVENT_KINDS = ['created', 'completed', 'uncompleted', 'removed', 'restored'] as const;
+export const TASK_EVENT_SOURCES = ['web', 'discord', 'claude', 'duet', 'mcp'] as const;
+
+export const taskEvents = sqliteTable('task_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  taskId: integer('task_id').notNull(),
+  kind: text('kind', { enum: TASK_EVENT_KINDS }).notNull(),
+  // Where the change came from, when the caller knew: web, discord (slash or
+  // typed), claude (/claude, cl, or Claude reading /tda), duet (MCP add_task
+  // with from_duet), mcp (any other token client). Null when unknown.
+  source: text('source', { enum: TASK_EVENT_SOURCES }),
+  at: text('at').notNull(),
+
+  // The task at that moment. The title has its {n} counter filled in.
+  title: text('title').notNull(),
+  boardId: integer('board_id'),
+  boardName: text('board_name'),
+  priority: integer('priority').notNull().default(0),
+  dueDatetime: text('due_datetime'),
+  dueHasTime: integer('due_has_time').notNull().default(0),
+  dueAsap: integer('due_asap').notNull().default(0),
+  rrule: text('rrule'),
+  isPublic: integer('is_public').notNull().default(0),
+  parentId: integer('parent_id'),
+  depth: integer('depth').notNull().default(0),
+  // JSON array of tag names.
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+}, (t) => ({
+  userAtIdx: index('task_events_user_at_idx').on(t.userId, t.at),
+}));
+
 // ==========================================
 // Discord bot
 // ==========================================

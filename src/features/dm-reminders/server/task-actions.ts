@@ -47,7 +47,7 @@ export async function actOnReminder(
   const title = displayTitle(task.title, task.counterValue);
 
   if (action === 'complete') {
-    const { rolled } = await setTaskCompleted(userId, timeZone, taskId, true, true);
+    const { rolled } = await setTaskCompleted(userId, timeZone, taskId, true, true, 'discord');
     let next: string | null = null;
     if (rolled) {
       const [row] = await db
