@@ -1017,7 +1017,7 @@ async function handleClaude(interaction) {
 
 const { requestPinSync } = createPinSync({ client, api, config, logError });
 
-const typedTodos = createTypedTodos({ client, api, appFailure, notADateRow, requestPinSync, logError });
+const typedTodos = createTypedTodos({ client, api, config, appFailure, notADateRow, requestPinSync, logError });
 
 const handlers = {
   link: handleLink,

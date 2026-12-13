@@ -1,9 +1,10 @@
 // Typed to-do commands, no slash: `tda essay fri`, `tdc 3`, `tdr 3`, `tdl`,
-// `tdpublic 3`, `tdprivate 3`. They work only in the author's own home
-// channel and are ignored anywhere else. Success is a ✅ reaction and the
+// `tdpublic 3`, `tdprivate 3`, and `cl <anything>` for Claude. They work only
+// in the author's own home channel and are ignored anywhere else. Success is a ✅ reaction and the
 // pinned lists updating; problems get a short reply that deletes itself.
 
 const { PermissionFlagsBits } = require('discord.js');
+const { claudeFailureText, claudeOffText, splitAnswer } = require('./reply');
 const { addFailureText, isHomeChannel, parseTypedCommand, typedAddedText } = require('./todos');
 
 const ERROR_SECONDS = 8;
@@ -12,13 +13,18 @@ const POINTER_SECONDS = 15;
 const DATE_REPLY_SECONDS = 60;
 // Long enough to see the ✅ before the command is cleaned up.
 const CLEANUP_SECONDS = 5;
+// Claude's setup steps or failure reason take longer to read than an error.
+const CLAUDE_ERROR_SECONDS = 30;
+// Discord shows "typing…" for 10 seconds per call.
+const TYPING_EVERY_MS = 8000;
+const NO_PINGS = { parse: [], repliedUser: false };
 
-function createTypedTodos({ client, api, appFailure, notADateRow, requestPinSync, logError }) {
+function createTypedTodos({ client, api, config, appFailure, notADateRow, requestPinSync, logError }) {
   const later = (seconds, fn) => setTimeout(() => fn().catch(() => {}), seconds * 1000);
 
   /** A reply to the command that deletes itself after `seconds`. */
   async function shortReply(message, content, seconds, components = []) {
-    const reply = await message.reply({ content, components, allowedMentions: { parse: [], repliedUser: false } });
+    const reply = await message.reply({ content, components, allowedMentions: NO_PINGS });
     later(seconds, () => reply.delete());
   }
 
@@ -80,6 +86,39 @@ function createTypedTodos({ client, api, appFailure, notADateRow, requestPinSync
     return shortReply(message, "your list isn't up yet, it'll be pinned here in a few seconds", POINTER_SECONDS);
   }
 
+  /**
+   * `cl`: /claude, answered in the channel. The app tells Claude the reply
+   * is public, so it keeps private tasks out of it and adds public ones.
+   * The answer stays; the command isn't cleaned up, so the reply keeps its context.
+   */
+  async function ask(message, { text }) {
+    if (!text) return fail(message, "say what to ask, like `cl what's due this week?`");
+    const typing = () => message.channel.sendTyping().catch(() => {});
+    typing();
+    const timer = setInterval(typing, TYPING_EVERY_MS);
+    let result;
+    try {
+      result = await api.askClaude(message.author.id, text, true);
+    } finally {
+      clearInterval(timer);
+    }
+    if (!result.ok) {
+      // A failure part-way can still have changed tasks.
+      if (result.error === 'claude_failed') requestPinSync();
+      const content =
+        result.error === 'claude_off'
+          ? claudeOffText(result.reason, config.publicUrl)
+          : result.error === 'claude_failed'
+            ? claudeFailureText(result)
+            : appFailure(result);
+      return shortReply(message, content, CLAUDE_ERROR_SECONDS);
+    }
+    const [first, ...more] = splitAnswer(result.answer);
+    await message.reply({ content: first, allowedMentions: NO_PINGS });
+    for (const part of more) await message.channel.send({ content: part, allowedMentions: NO_PINGS });
+    requestPinSync();
+  }
+
   const run = {
     tda: add,
     tdc: byNumber(api.completeTodo),
@@ -87,6 +126,7 @@ function createTypedTodos({ client, api, appFailure, notADateRow, requestPinSync
     tdpublic: byNumber((id, number) => api.setTodoPublic(id, number, true)),
     tdprivate: byNumber((id, number) => api.setTodoPublic(id, number, false)),
     tdl: pointToList,
+    cl: ask,
   };
 
   /** From the messageCreate listener, for every message a person posts. */

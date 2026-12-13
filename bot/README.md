@@ -100,7 +100,8 @@ app's edit dialog. Subtasks aren't on the Discord lists, so they have no toggle.
 ### Typed commands
 
 In your home channel, the same commands work typed as a normal message:
-`tda essay fri !h`, `tdc 3`, `tdr 3`, `tdl`, `tdpublic 3`, `tdprivate 3`. The
+`tda essay fri !h`, `tdc 3`, `tdr 3`, `tdl`, `tdpublic 3`, `tdprivate 3`, and
+`cl <anything>` for Claude. The
 command word can be in any case and has to come first. Anywhere else, or typed
 by someone whose home channel this isn't, they're ignored. The bot only looks
 at messages that start with one of those words, so nothing else costs a call.
@@ -118,6 +119,12 @@ at messages that start with one of those words, so nothing else costs a call.
   answer. Use `/tdl` for everything.
 - `tdc`, `tdr`, `tdpublic` and `tdprivate` take any of your task numbers,
   private ones included. The channel only sees the number and the ✅.
+- `cl` is `/claude` answered in the channel: the bot shows "typing…" while
+  Claude works, and the answer stays. Claude is told the reply is public, so
+  tasks it adds are public unless you ask for private, and it refers to private
+  tasks by number only. `cl` messages aren't deleted, so the answer keeps its
+  question. With Claude off or failing, the reply says why and deletes itself
+  after 30 seconds.
 
 If the bot has **Manage Messages** in the channel, it deletes your command a
 few seconds after the ✅, so the channel stays just the list. Without it your

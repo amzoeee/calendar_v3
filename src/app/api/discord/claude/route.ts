@@ -4,7 +4,7 @@ import { getClaudeAccess, getClaudeSettings } from '@/features/claude/server/set
 import { discordCaller } from '@/features/claude/server/warm';
 import { readLinkedRequest } from '../todos/request';
 
-// /claude: a question or request, answered by Claude with trackurtime's tools
+// /claude and a typed `cl`: a question or request, answered by Claude with trackurtime's tools
 // on the person's own Claude plan. 409 when Claude isn't on for them, so the
 // bot can say how to set it up; 422 when the run failed, with why.
 export async function POST(request: NextRequest) {
@@ -20,7 +20,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'claude_off', reason: settings.tokenSet ? 'off' : 'no_token' }, { status: 409 });
   }
 
-  const result = await askClaude(access, await discordCaller(req.userId, req.timeZone), text);
+  // A typed `cl` is answered in the home channel, for everyone there to read.
+  const isPublic = req.body.public === true;
+  const result = await askClaude(access, await discordCaller(req.userId, req.timeZone), text, isPublic);
   if (!result.ok) {
     return NextResponse.json(
       { error: 'claude_failed', kind: result.failure.kind, reason: result.failure.reason, timing: result.timing },

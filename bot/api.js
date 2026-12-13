@@ -67,8 +67,13 @@ const listTodos = (discordUserId) => call(`/api/discord/todos?discordUserId=${en
 const addTodo = (discordUserId, text, isPublic) =>
   call('/api/discord/todos', { method: 'POST', body: { discordUserId, text, public: isPublic }, timeoutMs: TDA_TIMEOUT_MS });
 
-const askClaude = (discordUserId, text) =>
-  call('/api/discord/claude', { method: 'POST', body: { discordUserId, text }, timeoutMs: CLAUDE_TIMEOUT_MS });
+// isPublic: a typed `cl`, answered in the home channel for everyone there.
+const askClaude = (discordUserId, text, isPublic = false) =>
+  call('/api/discord/claude', {
+    method: 'POST',
+    body: { discordUserId, text, public: isPublic },
+    timeoutMs: CLAUDE_TIMEOUT_MS,
+  });
 
 const completeTodo = (discordUserId, number) =>
   call('/api/discord/todos/complete', { method: 'POST', body: { discordUserId, number } });

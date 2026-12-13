@@ -118,10 +118,12 @@ describe('typed commands', () => {
     expect(parseTypedCommand('tdpublic 4')).toEqual({ command: 'tdpublic', number: 4 });
     expect(parseTypedCommand('tdprivate 4')).toEqual({ command: 'tdprivate', number: 4 });
     expect(parseTypedCommand('tdl')).toEqual({ command: 'tdl' });
+    expect(parseTypedCommand('CL what is due\nthis week?')).toEqual({ command: 'cl', text: 'what is due\nthis week?' });
+    expect(parseTypedCommand('cl')).toEqual({ command: 'cl', text: '' });
   });
 
   it('ignores ordinary chat', () => {
-    for (const text of ['tdaessay', 'tdcs 3', 'hey tda essay', 'tdl is short for to-do list', '/tda essay', '', 'td 3']) {
+    for (const text of ['tdaessay', 'tdcs 3', 'hey tda essay', 'tdl is short for to-do list', '/tda essay', '', 'td 3', 'clean my room', 'cls', '/cl hi']) {
       expect(parseTypedCommand(text)).toBeNull();
     }
   });

@@ -400,6 +400,23 @@ describe('/claude', () => {
     expect(task).toMatchObject({ title: 'gym', rrule: 'FREQ=WEEKLY;INTERVAL=1', sourceText: 'gym every mon 7am', isPublic: 0 });
   });
 
+  it('tells Claude a typed cl is answered in public, with the same system prompt as /claude', async () => {
+    await settings.saveClaudeToken(userId, TOKEN);
+    const access = (await settings.getClaudeAccess(userId))!;
+    sdk.script = async function* () {
+      yield init;
+      yield result('ok');
+    };
+    await askClaude(access, { ...caller, userId }, 'what is due?');
+    await askClaude(access, { ...caller, userId }, 'what is due?', true);
+    const [privateRun, publicRun] = sdk.runs;
+    expect(privateRun.prompt).not.toContain('public there');
+    expect(publicRun.prompt).toContain('Typed in my home channel: your reply is public there.');
+    // One system prompt for both, so they share the waiting process.
+    expect(publicRun.options.systemPrompt).toBe(privateRun.options.systemPrompt);
+    expect(publicRun.options.systemPrompt).toMatch(/never names or describes a private task/);
+  });
+
   it('reports the usage limit as a failure', async () => {
     await settings.saveClaudeToken(userId, TOKEN);
     sdk.script = usageLimit(Date.parse('2026-03-04T20:00:00Z') / 1000);

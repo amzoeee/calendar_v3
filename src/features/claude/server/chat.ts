@@ -25,13 +25,20 @@ Your reply is posted to Discord as it is. Keep it short: plain sentences or a sh
 
 New tasks are private. Make one public only when they ask for it on their public list, the one pinned in their Discord home channel for others to see.
 
+A message that says it was typed in their home channel is answered there, where everyone in the channel reads your reply. For those, new tasks are public unless they ask for private, and your reply never names or describes a private task: refer to it by its number only, or say "a private task".
+
 When you change something, say what changed in a few words, with task numbers. If a request is unclear, or would remove or overwrite several things at once, ask before doing it.`;
 }
 
-export function chatPrompt(text: string, timeZone: string, now = Date.now()): string {
+// Where the reply goes is said here, in the message, rather than in the
+// system prompt, so /claude and a typed `cl` share one waiting process.
+const PUBLIC_NOTE = 'Typed in my home channel: your reply is public there.';
+
+export function chatPrompt(text: string, timeZone: string, now = Date.now(), isPublic = false): string {
   const clock = clockAt(now, timeZone);
   const time = `${String(Math.floor(clock.minutes / 60)).padStart(2, '0')}:${String(clock.minutes % 60).padStart(2, '0')}`;
-  return `Now: ${SHORT_DAYS[isoWeekday(clock.today)]} ${clock.today} ${time}, timezone ${timeZone}.\n\n${text}`;
+  const where = isPublic ? `\n${PUBLIC_NOTE}` : '';
+  return `Now: ${SHORT_DAYS[isoWeekday(clock.today)]} ${clock.today} ${time}, timezone ${timeZone}.${where}\n\n${text}`;
 }
 
 export function chatSetup(access: ClaudeAccess, caller: McpCaller): JobSetup {
@@ -54,12 +61,18 @@ export type ChatAnswer =
   | { ok: true; answer: string; timing: RunResult['timing'] }
   | { ok: false; failure: ClaudeFailure; timing: RunResult['timing'] };
 
-export async function askClaude(access: ClaudeAccess, caller: McpCaller, text: string): Promise<ChatAnswer> {
-  const run = await runClaude(chatSetup(access, caller), chatPrompt(text, caller.timeZone), {
+/** `isPublic`: a typed `cl` in the home channel, answered where everyone there can read it. */
+export async function askClaude(
+  access: ClaudeAccess,
+  caller: McpCaller,
+  text: string,
+  isPublic = false,
+): Promise<ChatAnswer> {
+  const run = await runClaude(chatSetup(access, caller), chatPrompt(text, caller.timeZone, Date.now(), isPublic), {
     timeoutMs: TIMEOUT_MS,
     timeZone: caller.timeZone,
   });
-  track(caller.userId, 'claude.chat', { result: run.failure?.kind ?? 'ok', warm: run.timing.warm });
+  track(caller.userId, 'claude.chat', { result: run.failure?.kind ?? 'ok', warm: run.timing.warm, public: isPublic });
   if (run.failure) return { ok: false, failure: run.failure, timing: run.timing };
   return { ok: true, answer: run.text!.trim() || '(Claude had nothing to say)', timing: run.timing };
 }
