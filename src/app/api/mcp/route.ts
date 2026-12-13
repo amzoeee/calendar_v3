@@ -15,6 +15,7 @@ async function handle(request: Request): Promise<Response> {
     );
   }
 
+  await logRequest(request, caller.username);
   const server = buildMcpServer(caller);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -25,6 +26,28 @@ async function handle(request: Request): Promise<Response> {
     return await transport.handleRequest(request);
   } finally {
     await server.close();
+  }
+}
+
+/**
+ * One line per call in the server log: who, which tool, which client. It's
+ * how to tell whether Claude Duet calls trackurtime while nobody is chatting.
+ */
+async function logRequest(request: Request, username: string): Promise<void> {
+  if (request.method !== 'POST') return;
+  const body = await request
+    .clone()
+    .json()
+    .catch(() => null);
+  for (const msg of Array.isArray(body) ? body : [body]) {
+    if (!msg || typeof msg.method !== 'string' || msg.method.startsWith('notifications/')) continue;
+    const what =
+      msg.method === 'tools/call'
+        ? `tools/call ${msg.params?.name}`
+        : msg.method === 'initialize'
+          ? `initialize ${msg.params?.clientInfo?.name ?? '?'}/${msg.params?.clientInfo?.version ?? '?'}`
+          : msg.method;
+    console.log(`[mcp] ${username} ${what} · ${request.headers.get('user-agent') ?? 'no user-agent'}`);
   }
 }
 

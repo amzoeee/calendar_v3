@@ -247,6 +247,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   server.registerTool(
     'list_tasks',
     {
+      title: 'List tasks',
       description:
         'Lists open top-level tasks in the order the Discord list shows them: high priority first, then ASAP, then soonest due, then undated. ' +
         'Each has its number, board, tags, priority, public (shown in the Discord home channel too), due (a date, or a time with offset), ' +
@@ -286,6 +287,8 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   server.registerTool(
     'add_task',
     {
+      title: 'Add task',
+      annotations: { destructiveHint: false },
       description: [
         'Adds a task. Either `text`, one line in the same shorthand as Discord\'s /tda, e.g. "essay fri 5pm !h #reading ~school"',
         '(a date or repeat in words, !h/!m/!l priority, #tag, ~board, quotes keep words literal), or `title` with the other fields.',
@@ -376,6 +379,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   server.registerTool(
     'update_task',
     {
+      title: 'Update task',
       description:
         'Changes a task\'s title, board, tags, priority, due date, repeat or whether it is public. Fields left out are kept; due null clears the date ' +
         '(and any repeat), repeat null stops it repeating, tags replaces the whole set. Returns the previous values, so it can be put back.',
@@ -390,7 +394,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         repeat: z.string().nullable().optional().describe(REPEAT_HELP),
         public: z.boolean().optional().describe(PUBLIC_HELP),
       },
-      annotations: { idempotentHint: true },
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     run('mcp.update_task', async (args: {
       number?: number;
@@ -447,6 +451,8 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   server.registerTool(
     'complete_task',
     {
+      title: 'Complete task',
+      annotations: { destructiveHint: false },
       description:
         'Ticks a task off, with its subtasks, the same as in the app: it is recorded as done, and a repeating task moves on to its next due date ' +
         'instead of closing. Find it by number, id or title. completed false unticks a task by id. For a repeating task, putting ' +
@@ -493,6 +499,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   server.registerTool(
     'remove_task',
     {
+      title: 'Remove task',
       description:
         'Deletes a task and its subtasks without recording it as done. Returns it in full, so add_task can recreate it.',
       inputSchema: TASK_REF,

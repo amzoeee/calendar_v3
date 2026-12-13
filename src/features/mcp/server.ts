@@ -136,6 +136,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'get_events',
     {
+      title: 'Get tracked events',
       description: 'Lists events overlapping [start, end), oldest first.',
       inputSchema: {
         start: z.string().describe(TIME_HELP),
@@ -160,6 +161,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'get_pending_events',
     {
+      title: 'Get pending events',
       description:
         'Lists pending events, oldest first: imports staged for review that are not on the calendar or in any totals yet. ' +
         'update_events and delete_events take their ids; approve_pending or discard_pending settles them all.',
@@ -181,6 +183,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'search_events',
     {
+      title: 'Search tracked events',
       description:
         'Finds events whose title, description or tag contains `query` (case-insensitive substring, the same as the app\'s search box). Newest first.',
       inputSchema: {
@@ -205,6 +208,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'get_time_stats',
     {
+      title: 'Get time stats',
       description:
         'Time spent on an activity or tag between start and end, counted the same way as the app\'s Lifetime stats. ' +
         'With `query`, "exact" is events named exactly that (ignoring case and [bracketed] context) and "related" is ' +
@@ -235,6 +239,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'list_tags',
     {
+      title: 'List tags',
       description: 'Lists tags in the order the app shows them. Subtags name their parent. Scope says whether a tag is for events, tasks or both.',
       inputSchema: {},
       annotations: { readOnlyHint: true },
@@ -259,6 +264,8 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'create_event',
     {
+      title: 'Create tracked event',
+      annotations: { destructiveHint: false },
       description: 'Adds one event.',
       inputSchema: {
         title: z.string().min(1),
@@ -287,6 +294,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'update_events',
     {
+      title: 'Update tracked events',
       description:
         'Changes title, tag or description on one or more events at once, or the time of a single event. Pending events are left pending. ' +
         'Fields left out are kept; tag null clears it. Returns the previous values.',
@@ -299,7 +307,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
         start: z.string().optional().describe(`Only with a single id and scope "this". ${TIME_HELP}`),
         end: z.string().optional().describe(`Only with a single id and scope "this". ${TIME_HELP}`),
       },
-      annotations: { idempotentHint: true },
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     run('mcp.update_events', async (args: {
       ids: number[];
@@ -353,6 +361,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'delete_events',
     {
+      title: 'Delete tracked events',
       description: 'Deletes events, pending ones included. Returns them in full, so they can be recreated if this was a mistake.',
       inputSchema: {
         ids: z.array(z.number().int()).min(1).max(500),
@@ -379,6 +388,8 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'log_activities',
     {
+      title: 'Log activities',
+      annotations: { destructiveHint: false },
       description: [
         'Adds events from a shorthand activity log, the same format as the app\'s log import and Discord bot. One activity per line: "<time> <name>", e.g.',
         '"930 breakfast", "1:15pm gym", "1430 study". The time is when that activity ENDED; it started when the previous one ended.',
@@ -452,6 +463,8 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'approve_pending',
     {
+      title: 'Approve pending events',
+      annotations: { destructiveHint: false },
       description:
         'Approves every pending event, the same as Approve in the app\'s import review: they join the calendar and totals, ' +
         'back-to-back events with the same name merge, and a first event matching the one right before it extends that event. ' +
@@ -495,6 +508,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   server.registerTool(
     'discard_pending',
     {
+      title: 'Discard pending events',
       description:
         'Deletes every pending event, the same as Discard in the app\'s import review. Returns them in full; ' +
         'create_event can re-add them, though as approved events.',
@@ -514,9 +528,10 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   if (caller.tokenId != null) server.registerTool(
     'set_timezone',
     {
+      title: 'Set timezone',
       description: 'Changes the timezone this connection reads and writes times in, e.g. when travelling. Takes an IANA name like "America/New_York".',
       inputSchema: { timezone: z.string() },
-      annotations: { idempotentHint: true },
+      annotations: { destructiveHint: false, idempotentHint: true },
     },
     run('mcp.set_timezone', async ({ timezone }: { timezone: string }) => {
       if (!isValidTimeZone(timezone)) throw new Error(`Unknown timezone "${timezone}". Use an IANA name like "Europe/London".`);
@@ -533,6 +548,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
   if (!options.inDiscord) server.registerTool(
     'message_me_on_discord',
     {
+      title: 'Message me on Discord',
       description:
         `Sends ${caller.username} a Discord DM from the trackurtime bot, @mentioning them so it notifies. ` +
         'Use it for anything you bring to them on your own (a brief, a check-in, a reminder) and when they ask to be pinged. ' +
@@ -546,7 +562,7 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
           .max(MAX_MESSAGE_LENGTH, `At most ${MAX_MESSAGE_LENGTH} characters. Shorten it and call again.`)
           .describe(`The message, at most ${MAX_MESSAGE_LENGTH} characters. Plain text; Discord markdown works.`),
       },
-      annotations: { openWorldHint: true },
+      annotations: { destructiveHint: false, openWorldHint: true },
     },
     run('mcp.message_me_on_discord', async ({ text }: { text: string }) => {
       const notSent = (why: string, next: string) => new Error(`Not sent: ${why} ${next}`);

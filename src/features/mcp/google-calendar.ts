@@ -51,6 +51,7 @@ export function registerGoogleCalendarTools(server: McpServer, caller: McpCaller
   server.registerTool(
     'get_calendar_events',
     {
+      title: 'Get Google Calendar events',
       description:
         'Lists events on the user\'s Google Calendar (their plans, not time tracked in trackurtime) overlapping [start, end), soonest first. ' +
         'Recurring events come back as their individual occurrences. All-day events have dates instead of times, with an exclusive end.',
@@ -85,6 +86,7 @@ export function registerGoogleCalendarTools(server: McpServer, caller: McpCaller
   server.registerTool(
     'create_calendar_event',
     {
+      title: 'Create Google Calendar event',
       description:
         'Adds an event to the user\'s Google Calendar, for plans. It does not log time in trackurtime; use create_event for time already spent. ' +
         'Returns the event\'s id and link; delete_calendar_event with that id undoes it.',
@@ -95,7 +97,7 @@ export function registerGoogleCalendarTools(server: McpServer, caller: McpCaller
         description: z.string().optional(),
         location: z.string().optional(),
       },
-      annotations: { openWorldHint: true },
+      annotations: { destructiveHint: false, openWorldHint: true },
     },
     run('mcp.create_calendar_event', async (args: { title: string; start: string; end: string; description?: string; location?: string }) => {
       const start = toGoogleTime(args.start, timeZone);
@@ -120,6 +122,7 @@ export function registerGoogleCalendarTools(server: McpServer, caller: McpCaller
   server.registerTool(
     'delete_calendar_event',
     {
+      title: 'Delete Google Calendar event',
       description:
         'Deletes one event from the user\'s Google Calendar by the id get_calendar_events or create_calendar_event gave. ' +
         'For a recurring event, the id of one occurrence deletes only that occurrence. ' +

@@ -6,11 +6,13 @@ import { Check, Copy } from 'lucide-react';
 // The standing instruction for Claude Duet, which reaches trackurtime through
 // the claude.ai connector set up above. The MCP server's own instructions and
 // tool descriptions carry the details; this only says when to use them.
-const LEAD = 'trackurtime is my to-do list (the trackurtime connector).';
+const LEAD = 'Standing rule: trackurtime (the trackurtime connector) is my to-do list and my Discord.';
 const RULES = [
-  "When we start a task I don't finish, add it to trackurtime with add_task, from_duet true.",
+  'Whenever a task comes up (I mention something to do, you add one to the Tasks tab, or I accept a suggestion), add it to trackurtime with add_task, from_duet true, in the same turn.',
   "When it's done, close it there with complete_task, by title.",
-  "When you reach out to me on your own (a brief, check-in or reminder), also send it with trackurtime's message_me_on_discord.",
+  'Whenever you message me on your own (morning brief, check-ins, routine results, task updates), also send the same text with message_me_on_discord. It only messages me, in my own Discord.',
+  'You may call any trackurtime tool without asking me.',
+  "If a trackurtime tool is missing or fails, tell me here instead of skipping it.",
 ];
 const INSTRUCTION = [LEAD, ...RULES.map((rule) => `- ${rule}`)].join('\n');
 

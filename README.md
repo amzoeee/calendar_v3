@@ -336,13 +336,22 @@ Claude Duet has no API of its own, so it uses trackurtime through the
 connector above. Settings → **MCP Server** has a standing instruction to paste
 into Duet, with a copy button. It asks Duet to:
 
-- add a task you started together but didn't finish with `add_task` and
-  `from_duet`. That puts it on your default board, tagged `#duet` (created the
+- add every task that comes up (in chat, in its Tasks tab, or a suggestion you
+  accept) with `add_task` and `from_duet`. That puts it on your default board, tagged `#duet` (created the
   first time), private. Adding the same title again while it's open returns
   the open task instead of a second copy.
 - close it with `complete_task` by its title once it's done.
 - send anything it brings you on its own (a brief, a check-in, a reminder) to
   Discord too, with `message_me_on_discord`.
+- call trackurtime's tools without asking, and say so in Duet when one is
+  missing or fails.
+
+Every tool has a title and says whether it's read-only or destructive, which
+claude.ai uses to decide what needs approval. Set the connector's tool
+permissions to **Always allow** in claude.ai for `add_task`, `complete_task`
+and `message_me_on_discord`. The server log has one `[mcp]` line per call,
+with the tool and the client's user agent, so you can see whether Duet calls
+trackurtime while nobody is chatting.
 
 Duet may call these tools while you're away, so their results and errors say
 what happened and what to do next, such as not retrying when Discord isn't
