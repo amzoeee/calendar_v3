@@ -3,7 +3,8 @@ import { discordLinks, discordMessages } from '../db/schema';
 import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 
 export const MESSAGES_PER_HOUR = 5;
-export const MAX_MESSAGE_LENGTH = 500;
+// Discord's limit is 2000, and the bot puts an @mention (up to 23 characters) in front.
+export const MAX_MESSAGE_LENGTH = 1900;
 const HOUR_MS = 60 * 60 * 1000;
 
 export interface QueuedMessage {

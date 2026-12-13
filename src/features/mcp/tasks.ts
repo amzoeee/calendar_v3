@@ -21,6 +21,7 @@ import {
   tasksChanged,
 } from '@/features/tasks/server/core';
 import { getBoards, getTagsByTask, getTaskTagOptions } from '@/features/tasks/server/queries';
+import { DUET_TAG, ensureDuetTag } from './duet';
 import type { ToolResult } from './server';
 import { formatToolTime, parseToolTime } from './time';
 
@@ -40,6 +41,10 @@ const REPEAT_HELP =
 const PUBLIC_HELP =
   'true puts it on the person\'s public list, pinned in their Discord home channel for others to see; false keeps it ' +
   'private (their DM list and the web app only).';
+const FROM_DUET_HELP =
+  `true for a task Claude Duet (or another assistant acting on its own) is handing over: it goes on the default board, tagged #${DUET_TAG}, ` +
+  'private, and when an open task already has this title it is returned as `existing` instead of adding a second one. ' +
+  'Leave out board and public with it.';
 const TASK_REF = {
   number: z.number().int().min(1).optional().describe('The task\'s number from list_tasks, the same as in Discord.'),
   id: z.number().int().optional().describe('The task\'s id, which also reaches subtasks and completed tasks.'),
@@ -147,6 +152,45 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
           : {}),
       },
     };
+  }
+
+  /** Lowercase with runs of spaces collapsed, for matching titles. */
+  const titleKey = (title: string) => title.replace(/\s+/g, ' ').trim().toLowerCase();
+
+  /** Tasks, open or done, whose title is `title` (or contains it, with `partial`), top-level ones first. */
+  async function tasksTitled(title: string, { open, partial = false }: { open: boolean; partial?: boolean }): Promise<TaskRow[]> {
+    const wanted = titleKey(title);
+    const rows = await db
+      .select(taskColumns)
+      .from(tasks)
+      .innerJoin(taskBoards, eq(taskBoards.id, tasks.boardId))
+      .where(and(eq(tasks.userId, userId), open ? isNull(tasks.completedAt) : isNotNull(tasks.completedAt)));
+    const matches = (key: string) => (partial ? key.includes(wanted) : key === wanted);
+    return rows
+      .filter((r) => matches(titleKey(r.title)) || matches(titleKey(displayTitle(r.title, r.counterValue))))
+      .sort((a, b) => Number(a.parentId != null) - Number(b.parentId != null) || (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+  }
+
+  /**
+   * The open task `title` names: an exact title first, else the one title
+   * containing it. With none open, a done task of that exact title comes back
+   * as `done`, so closing it twice isn't an error.
+   */
+  async function openTaskByTitle(title: string): Promise<{ id: number } | { done: TaskRow }> {
+    assignTaskNumbers(userId);
+    const exact = await tasksTitled(title, { open: true });
+    const found = exact.length ? exact : await tasksTitled(title, { open: true, partial: true });
+    if (found.length === 1) return { id: found[0].id };
+    if (found.length > 1) {
+      const listed = found
+        .slice(0, 10)
+        .map((r) => `${r.number != null ? `#${r.number} ` : ''}"${displayTitle(r.title, r.counterValue)}" (id ${r.id})`)
+        .join(', ');
+      throw new Error(`Several open tasks match "${title}": ${listed}. Call complete_task again with the id of the one you mean.`);
+    }
+    const [done] = await tasksTitled(title, { open: false });
+    if (done) return { done };
+    throw new Error(`No open task is titled "${title}" or has it in its title. list_tasks shows the open tasks; it may have been removed.`);
   }
 
   /** The id `number` or `id` points at. */
@@ -257,6 +301,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         asap: z.boolean().optional().describe('Due as soon as possible, instead of a date.'),
         repeat: z.string().optional().describe(REPEAT_HELP),
         public: z.boolean().optional().describe(`${PUBLIC_HELP} Default false: private. Goes with \`text\` or \`title\`.`),
+        from_duet: z.boolean().optional().describe(FROM_DUET_HELP),
       },
     },
     run('mcp.add_task', async (args: {
@@ -269,6 +314,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       asap?: boolean;
       repeat?: string;
       public?: boolean;
+      from_duet?: boolean;
     }) => {
       if (!args.text === !args.title) throw new Error('Give exactly one of `text` or `title`.');
       const fields = [args.board, args.tags, args.priority, args.due, args.asap, args.repeat];
@@ -293,6 +339,23 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
           repeatLabel: null,
           dateText: null,
         };
+      }
+
+      if (args.from_duet) {
+        if (args.board !== undefined || parsed.board) {
+          throw new Error('A from_duet task always goes on the default board. Call add_task again without the board (or ~board in the text).');
+        }
+        if (args.public) throw new Error('A from_duet task is always private. Call add_task again without public.');
+        if (parsed.title) {
+          const [existing] = await tasksTitled(parsed.title, { open: true });
+          if (existing) {
+            return {
+              existing: (await loadTask(existing.id)).view,
+              note: 'An open task already has this title, so nothing was added. update_task changes it; complete_task closes it when it is done.',
+            };
+          }
+        }
+        parsed = { ...parsed, tags: [...parsed.tags, await ensureDuetTag(userId)] };
       }
 
       const result = await addTodo(userId, tz(), args.text ?? null, parsed, args.public ?? false);
@@ -386,16 +449,36 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     {
       description:
         'Ticks a task off, with its subtasks, the same as in the app: it is recorded as done, and a repeating task moves on to its next due date ' +
-        'instead of closing. completed false unticks a task by id. For a repeating task, putting `previous_due` back with update_task undoes the move.',
+        'instead of closing. Find it by number, id or title. completed false unticks a task by id. For a repeating task, putting ' +
+        '`previous_due` back with update_task undoes the move.',
       inputSchema: {
         ...TASK_REF,
+        title: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe('The open task\'s title, ignoring case; part of a title works when only one open task contains it.'),
         completed: z.boolean().optional().describe('Default true.'),
       },
     },
-    run('mcp.complete_task', async (args: { number?: number; id?: number; completed?: boolean }) => {
-      const id = await taskId(args);
-      const before = await loadTask(id);
+    run('mcp.complete_task', async (args: { number?: number; id?: number; title?: string; completed?: boolean }) => {
       const completed = args.completed ?? true;
+      let id: number;
+      if (args.title != null) {
+        if (args.number != null || args.id != null) throw new Error('Give exactly one of `number`, `id` or `title`.');
+        if (!completed) throw new Error('A title only finds open tasks. To untick a task, pass its id.');
+        const match = await openTaskByTitle(args.title);
+        if ('done' in match) {
+          const [view] = await taskViews([match.done]);
+          return { already_done: view, note: 'No open task has this title; this one is already done, so nothing changed.' };
+        }
+        id = match.id;
+      } else {
+        if (args.number == null && args.id == null) throw new Error('Give exactly one of `number`, `id` or `title`.');
+        id = await taskId(args);
+      }
+      const before = await loadTask(id);
       const { changed, rolled } = await setTaskCompleted(userId, tz(), id, completed, true);
       const after = (await loadTask(id)).view;
       return {

@@ -21,6 +21,7 @@ import { formatToolTime, nowContext, parseToolTime, TIME_HELP } from './time';
 import { GOOGLE_CALENDAR_INSTRUCTIONS, registerGoogleCalendarTools } from './google-calendar';
 import { googleCalendarConfig } from '@/features/google-calendar/server/connection';
 import { registerTaskTools, TASK_INSTRUCTIONS } from './tasks';
+import { duetInstructions } from './duet';
 
 const MAX_EVENTS = 1500;
 // Write results list at most this many events; a whole recurring series can run to hundreds.
@@ -52,7 +53,8 @@ function instructions(caller: McpCaller, options: McpServerOptions) {
     ...(options.inDiscord
       ? []
       : [
-          `message_me_on_discord DMs ${caller.username} on Discord through the trackurtime bot, at most ${MESSAGES_PER_HOUR} an hour. Use it when they ask to be pinged, or when something needs them and they may not be watching this chat.`,
+          `message_me_on_discord DMs ${caller.username} on Discord through the trackurtime bot, at most ${MESSAGES_PER_HOUR} an hour. Use it when they ask to be pinged, when you reach out to them on your own, or when something needs them and they may not be watching this chat.`,
+          duetInstructions(caller.username),
         ]),
   ].join('\n');
 }
@@ -532,33 +534,49 @@ export function buildMcpServer(caller: McpCaller, options: McpServerOptions = {}
     'message_me_on_discord',
     {
       description:
-        `Sends ${caller.username} a short Discord DM from the trackurtime bot, @mentioning them so it notifies. ` +
-        `Only reaches their own linked Discord account. At most ${MESSAGES_PER_HOUR} per hour; the bot delivers it within seconds while it's running.`,
+        `Sends ${caller.username} a Discord DM from the trackurtime bot, @mentioning them so it notifies. ` +
+        'Use it for anything you bring to them on your own (a brief, a check-in, a reminder) and when they ask to be pinged. ' +
+        `Only reaches their own linked Discord account. At most ${MESSAGES_PER_HOUR} per hour, so put everything for one moment in one message. ` +
+        'If it can\'t be sent, the error says why and whether to try again.',
       inputSchema: {
-        text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH).describe('The message. Plain text; Discord markdown works.'),
+        text: z
+          .string()
+          .trim()
+          .min(1)
+          .max(MAX_MESSAGE_LENGTH, `At most ${MAX_MESSAGE_LENGTH} characters. Shorten it and call again.`)
+          .describe(`The message, at most ${MAX_MESSAGE_LENGTH} characters. Plain text; Discord markdown works.`),
       },
       annotations: { openWorldHint: true },
     },
     run('mcp.message_me_on_discord', async ({ text }: { text: string }) => {
+      const notSent = (why: string, next: string) => new Error(`Not sent: ${why} ${next}`);
       if (!process.env.DISCORD_BOT_SECRET) {
-        throw new Error('The Discord bot isn\'t set up on this trackurtime server, so there is nothing to deliver the message.');
+        throw notSent(
+          'this trackurtime server has no Discord bot set up, so nothing can deliver it.',
+          `Don't retry. Tell ${caller.username} what you wanted to say where you are talking to them now.`,
+        );
       }
       const result = queueDiscordMessage(userId, text);
       if (!result.queued && result.reason === 'not_linked') {
-        throw new Error(
-          `${caller.username} has no Discord account linked. They can run /link with the trackurtime bot in Discord, ` +
-            'then paste the code under Settings → Discord Bot.',
+        throw notSent(
+          `${caller.username} hasn't linked a Discord account to trackurtime.`,
+          `Don't retry. Tell them what you wanted to say where you are talking to them now, and that to get these on Discord ` +
+            'they can run /link with the trackurtime bot in Discord, then paste the code under Settings → Discord Bot.',
         );
       }
       if (!result.queued) {
         const retryAt = formatToolTime(dateToServerDbString(new Date(result.retryAt)), caller.timeZone);
-        throw new Error(`Already sent ${MESSAGES_PER_HOUR} Discord messages in the last hour, the most allowed. The next one can go at ${retryAt}.`);
+        throw notSent(
+          `${caller.username} has already had ${MESSAGES_PER_HOUR} Discord messages from trackurtime in the last hour, the most allowed.`,
+          `The next one can go at ${retryAt}. Don't retry before then; if it still matters later, put it in your next message.`,
+        );
       }
       return {
         queued: true,
         to: result.discordUsername,
         sent_this_hour: result.sentThisHour,
         limit_per_hour: MESSAGES_PER_HOUR,
+        delivery: 'The trackurtime bot DMs it within seconds while it is running; one it can\'t deliver within an hour is dropped.',
       };
     }),
   );

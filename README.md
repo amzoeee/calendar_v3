@@ -294,12 +294,12 @@ ask Claude to use `set_timezone` while travelling.
 | `approve_pending` | Approves every pending event, like Approve in the import review |
 | `discard_pending` | Deletes every pending event, like Discard in the import review |
 | `list_tasks` | Open tasks with the numbers the Discord bot shows, in the same order, optionally one board or due before a time |
-| `add_task` | Adds a task from one line of `/tda` shorthand, or from a title and fields (board, tags, priority, due, ASAP, repeat) |
+| `add_task` | Adds a task from one line of `/tda` shorthand, or from a title and fields (board, tags, priority, due, ASAP, repeat). `from_duet` files it the way Claude Duet's tasks go (see below) |
 | `update_task` | Changes a task's title, board, tags, priority, due date or repeat |
-| `complete_task` | Ticks a task off like the app does (a repeating one moves to its next date), or unticks it |
+| `complete_task` | Ticks a task off like the app does (a repeating one moves to its next date), or unticks it. Finds it by number, id or title |
 | `remove_task` | Deletes a task and its subtasks without recording it as done |
 | `set_timezone` | Changes the token's timezone |
-| `message_me_on_discord` | DMs you on Discord through the bot, with an @mention, at most 5 an hour |
+| `message_me_on_discord` | DMs you on Discord through the bot, with an @mention, up to 1900 characters, at most 5 an hour |
 
 Writes apply immediately, with no pending review and no undo in the app
 (`approve_pending` can't be undone over MCP). Each
@@ -329,6 +329,26 @@ on the public internet over HTTPS on port 443.
 
 claude.ai can't change a connector's credential after it's added. To rotate
 the token, remove the connector and add it again.
+
+### Claude Duet
+
+Claude Duet has no API of its own, so it uses trackurtime through the
+connector above. Settings → **MCP Server** has a standing instruction to paste
+into Duet, with a copy button. It asks Duet to:
+
+- add a task you started together but didn't finish with `add_task` and
+  `from_duet`. That puts it on your default board, tagged `#duet` (created the
+  first time), private. Adding the same title again while it's open returns
+  the open task instead of a second copy.
+- close it with `complete_task` by its title once it's done.
+- send anything it brings you on its own (a brief, a check-in, a reminder) to
+  Discord too, with `message_me_on_discord`.
+
+Duet may call these tools while you're away, so their results and errors say
+what happened and what to do next, such as not retrying when Discord isn't
+linked or the hourly limit is used up. Whether Duet's background runs can use
+claude.ai connectors at all isn't documented; if they can't, only what it does
+while you're chatting with it reaches trackurtime.
 
 ### Database
 
