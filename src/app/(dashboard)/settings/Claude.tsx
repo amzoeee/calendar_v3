@@ -98,8 +98,7 @@ function Connectors({ initial }: { initial: ClaudeConnectorView[] }) {
         </button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Claude only gets the tools that read, never ones that send or change anything. In your home channel it says what it
-        did, not what it read.
+        Claude only gets tools that read. In your home channel it says what it did, not what it read.
       </p>
       {connectors.length === 0 ? (
         <p className="text-xs text-muted-foreground">
@@ -264,10 +263,10 @@ export default function Claude({ available, settings }: { available: boolean; se
         <div className="space-y-3">
           <p className="text-xs text-foreground">
             1.{' '}
-            <a href={signInUrl} target="_blank" rel="noreferrer" className="text-primary font-semibold hover:underline">
+            <a href={signInUrl} target="_blank" rel="noreferrer" className="text-primary font-semibold underline">
               Sign in on claude.ai
-            </a>{' '}
-            in a new tab. 2. Paste the code it shows you here.
+            </a>
+            . 2. Paste the code it shows you here.
           </p>
           <div className="flex flex-col lg:flex-row lg:items-end gap-3">
             <div className="w-full lg:w-80">
