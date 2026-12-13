@@ -27,7 +27,7 @@ export async function listConnectors(userId: number): Promise<Listing> {
   const q = query({
     prompt: nothing(),
     options: {
-      cwd: path.join(env.HOME, 'work'),
+      cwd: path.join(env.CLAUDE_CONFIG_DIR, 'work'),
       env,
       tools: [],
       mcpServers: {},

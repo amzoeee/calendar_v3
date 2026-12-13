@@ -93,7 +93,7 @@ function optionsFor(setup: JobSetup, abortController: AbortController, context: 
   return {
     abortController,
     // An empty folder: nothing for Claude Code to pick up as a project.
-    cwd: path.join(env.HOME, 'work'),
+    cwd: path.join(env.CLAUDE_CONFIG_DIR, 'work'),
     env,
     model: setup.model,
     // Replaces Claude Code's own prompt, which is about coding and long.
