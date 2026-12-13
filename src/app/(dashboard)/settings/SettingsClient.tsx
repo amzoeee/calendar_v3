@@ -245,7 +245,14 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
   const [isLogStaging, setIsLogStaging] = useState(false);
 
   // --- Discord Link State ---
-  const [linkCode, setLinkCode] = useState('');
+  // `/link` in Discord sends `?code=`; fill it but leave the click to the user,
+  // so a link from someone else can't attach their Discord to this account.
+  const codeParam = searchParams.get('code');
+  const [linkCode, setLinkCode] = useState(() => codeParam?.toUpperCase() ?? '');
+  const discordSectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (codeParam) discordSectionRef.current?.scrollIntoView({ block: 'center' });
+  }, [codeParam]);
   const [linkError, setLinkError] = useState('');
   const [isLinking, setIsLinking] = useState(false);
 
@@ -476,6 +483,7 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
       return;
     }
     setLinkCode('');
+    if (codeParam) router.replace('/settings', { scroll: false });
     router.refresh();
   };
 
@@ -1058,7 +1066,7 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
       </section>
 
       {/* Discord Bot */}
-      <section className="bg-card rounded-xl border border-border p-4 lg:p-6 space-y-6">
+      <section ref={discordSectionRef} className="bg-card rounded-xl border border-border p-4 lg:p-6 space-y-6">
         <div className="flex items-center gap-3">
           <Link2 className="h-5 w-5 text-primary" />
           <h2 className="text-xl font-bold tracking-tight">Discord Bot</h2>
