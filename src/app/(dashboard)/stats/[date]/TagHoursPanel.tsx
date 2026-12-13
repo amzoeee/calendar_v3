@@ -225,7 +225,7 @@ export default function TagHoursPanel({
           <div>{calendar('lg')}</div>
         </Overlay>
       )}
-      {pickerAt instanceof DOMRect && (
+      {pickerAt && pickerAt !== 'sheet' && (
         <Overlay
           variant="none"
           onClose={() => setPickerAt(null)}
