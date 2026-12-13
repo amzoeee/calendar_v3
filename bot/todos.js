@@ -163,8 +163,31 @@ function parseTypedCommand(content) {
   const rest = (match[2] ?? '').replace(/\s+/g, ' ').trim();
   if (command === 'tdl') return rest ? null : { command };
   if (command === 'tda') return { command, text: rest };
-  const number = /^\d+$/.test(rest) ? Number(rest) : NaN;
-  return { command, number: Number.isSafeInteger(number) && number >= 1 ? number : null };
+  return { command, ...taskNumbers(rest) };
+}
+
+/**
+ * Every task number in what follows `tdc` (or tdr, tdpublic, tdprivate),
+ * whatever separates them: `3 5`, `3, 5`, `3 and 5`. Repeats count once.
+ * `invalid` holds numbers that can't be a task's (0, or too long).
+ */
+function taskNumbers(rest) {
+  const numbers = [];
+  const invalid = [];
+  for (const digits of rest.match(/\d+/g) ?? []) {
+    const number = Number(digits);
+    if (!Number.isSafeInteger(number) || number < 1) invalid.push(digits);
+    else if (!numbers.includes(number)) numbers.push(number);
+  }
+  return { numbers, invalid };
+}
+
+/** `tda essay fri; gym mon 7am` is two tasks. Empty pieces are dropped. */
+function splitTasks(text) {
+  return String(text ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -185,6 +208,7 @@ module.exports = {
   listText,
   matchChoices,
   parseTypedCommand,
+  splitTasks,
   taskLine,
   typedAddedText,
 };

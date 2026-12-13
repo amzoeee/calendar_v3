@@ -26,7 +26,7 @@ const {
   stageText,
 } = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
-const { addFailureText, addedText, listText, matchChoices } = require('./todos');
+const { addFailureText, addedText, listText, matchChoices, splitTasks } = require('./todos');
 const { createPinSync } = require('./todo-pins');
 const { createTypedTodos } = require('./typed-todos');
 const { createDmReminders } = require('./dm-reminders');
@@ -159,7 +159,7 @@ const commands = [
   remindCommand('fetch', 'ping you in this channel whenever you go this long without running fetch'),
   new SlashCommandBuilder()
     .setName('tda')
-    .setDescription('add a private task, like: essay fri 5pm !h #reading ~school')
+    .setDescription('add a private task, like: essay fri 5pm !h #reading ~school; split several with ;')
     .addStringOption((option) =>
       option
         .setName('task')
@@ -900,17 +900,26 @@ const notADateRow = (taskId, dateText, ownerId = null) =>
       .setStyle(ButtonStyle.Secondary),
   );
 
+// One task, or several split on `;`, added in order, one reply for all.
 async function handleTda(interaction) {
-  const result = await api.addTodo(interaction.user.id, interaction.options.getString('task'), false);
-  if (!result.ok) {
-    await interaction.editReply(result.status === 422 ? addFailureText(result) : appFailure(result));
-    return;
+  const items = splitTasks(interaction.options.getString('task'));
+  const parts = [];
+  const rows = [];
+  let anyAdded = false;
+  for (const item of items) {
+    const result = await api.addTodo(interaction.user.id, item, false);
+    if (!result.ok) {
+      const why = result.status === 422 ? addFailureText(result) : appFailure(result);
+      parts.push(items.length > 1 ? `\`${item}\`: ${why}` : why);
+      continue;
+    }
+    anyAdded = true;
+    parts.push(addedText(result));
+    // Discord allows 5 rows of buttons: one "not a date" button per task.
+    if (result.dateText && rows.length < 5) rows.push(notADateRow(result.id, result.dateText));
   }
-  await interaction.editReply({
-    content: addedText(result),
-    components: result.dateText ? [notADateRow(result.id, result.dateText)] : [],
-  });
-  requestPinSync();
+  await interaction.editReply({ content: parts.join('\n\n') || 'say what the task is', components: rows });
+  if (anyAdded) requestPinSync();
 }
 
 async function handleNotADateButton(interaction) {

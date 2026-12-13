@@ -9,6 +9,7 @@ const {
   listText,
   matchChoices,
   parseTypedCommand,
+  splitTasks,
   taskLine,
   typedAddedText,
 } = createRequire(import.meta.url)('./todos.js');
@@ -106,6 +107,14 @@ describe('the two pinned lists', () => {
   });
 });
 
+describe('splitTasks', () => {
+  it('splits on semicolons and drops empty pieces', () => {
+    expect(splitTasks('essay fri; gym mon 7am ;; laundry;')).toEqual(['essay fri', 'gym mon 7am', 'laundry']);
+    expect(splitTasks('just one')).toEqual(['just one']);
+    expect(splitTasks(' ; ')).toEqual([]);
+  });
+});
+
 describe('typed commands', () => {
   it('reads the command word in any case, then the rest', () => {
     expect(parseTypedCommand('tda essay fri 5pm !h #reading ~school')).toEqual({
@@ -113,10 +122,10 @@ describe('typed commands', () => {
       text: 'essay fri 5pm !h #reading ~school',
     });
     expect(parseTypedCommand('Tda   essay\nfri')).toEqual({ command: 'tda', text: 'essay fri' });
-    expect(parseTypedCommand('tdc 3')).toEqual({ command: 'tdc', number: 3 });
-    expect(parseTypedCommand('  TDR 12 ')).toEqual({ command: 'tdr', number: 12 });
-    expect(parseTypedCommand('tdpublic 4')).toEqual({ command: 'tdpublic', number: 4 });
-    expect(parseTypedCommand('tdprivate 4')).toEqual({ command: 'tdprivate', number: 4 });
+    expect(parseTypedCommand('tdc 3')).toEqual({ command: 'tdc', numbers: [3], invalid: [] });
+    expect(parseTypedCommand('  TDR 12 ')).toEqual({ command: 'tdr', numbers: [12], invalid: [] });
+    expect(parseTypedCommand('tdpublic 4')).toEqual({ command: 'tdpublic', numbers: [4], invalid: [] });
+    expect(parseTypedCommand('tdprivate 4')).toEqual({ command: 'tdprivate', numbers: [4], invalid: [] });
     expect(parseTypedCommand('tdl')).toEqual({ command: 'tdl' });
     expect(parseTypedCommand('LS')).toEqual({ command: 'tdl' });
     expect(parseTypedCommand('CL what is due\nthis week?')).toEqual({ command: 'cl', text: 'what is due\nthis week?' });
@@ -130,11 +139,12 @@ describe('typed commands', () => {
   });
 
   it('hands back a missing or bad number, or an empty task, for the handler to explain', () => {
-    expect(parseTypedCommand('tdc')).toEqual({ command: 'tdc', number: null });
-    expect(parseTypedCommand('tdc three')).toEqual({ command: 'tdc', number: null });
-    expect(parseTypedCommand('tdc 0')).toEqual({ command: 'tdc', number: null });
-    expect(parseTypedCommand('tdc 3 4')).toEqual({ command: 'tdc', number: null });
-    expect(parseTypedCommand('tdc 99999999999999999999')).toEqual({ command: 'tdc', number: null });
+    expect(parseTypedCommand('tdc')).toEqual({ command: 'tdc', numbers: [], invalid: [] });
+    expect(parseTypedCommand('tdc three')).toEqual({ command: 'tdc', numbers: [], invalid: [] });
+    expect(parseTypedCommand('tdc 0')).toEqual({ command: 'tdc', numbers: [], invalid: ['0'] });
+    expect(parseTypedCommand('tdc 3 4')).toEqual({ command: 'tdc', numbers: [3, 4], invalid: [] });
+    expect(parseTypedCommand('tdr 3,4, 7 and 3;9')).toEqual({ command: 'tdr', numbers: [3, 4, 7, 9], invalid: [] });
+    expect(parseTypedCommand('tdc 99999999999999999999')).toEqual({ command: 'tdc', numbers: [], invalid: ['99999999999999999999'] });
     expect(parseTypedCommand('tda')).toEqual({ command: 'tda', text: '' });
   });
 

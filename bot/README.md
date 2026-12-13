@@ -107,6 +107,11 @@ by someone whose home channel this isn't, they're ignored. The bot only looks
 at messages that start with one of those words, so nothing else costs a call.
 
 - On success the bot reacts ✅ (🎉 for `tdc`) and both lists update. There's no reply.
+  Completing or removing task 6 or 7 gets 6️⃣ 7️⃣ instead.
+- `tda` (typed or `/tda`) takes several tasks split by `;`: `tda essay fri; gym mon 7am`.
+  `tdc`, `tdr`, `tdpublic` and `tdprivate` take several numbers, split by anything:
+  `tdc 3 5`, `tdr 3, 4`. The ones that worked are done; any that didn't get a short
+  reply, and then the command isn't deleted.
 - A `tda` that read a date also gets a short reply saying what it read, with
   the "not a date" button. Only you can press it, and the reply deletes itself
   after a minute.
