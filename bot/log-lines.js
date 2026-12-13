@@ -137,6 +137,7 @@ function collectLogLines(messages, userId) {
   let markerFound = false;
   let startAt = null;
   let marker = null;
+  let markerMessage = null;
 
   const resolved = () => !resolveNameRefs(entries.map((e) => ({ ...e })).reverse(), above);
 
@@ -155,6 +156,7 @@ function collectLogLines(messages, userId) {
       if (isMarker(raw)) {
         markerFound = true;
         marker = raw.trim();
+        markerMessage = message;
         startAt = message.createdAt;
         continue;
       }
@@ -177,6 +179,7 @@ function collectLogLines(messages, userId) {
     startAt,
     latest: entries.at(-1) ?? null,
     marker,
+    markerMessage,
     unresolved,
   };
 }

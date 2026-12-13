@@ -120,7 +120,7 @@ const commands = [
     .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('debug-fetch')
-    .setDescription("stage anyone's log lines into your trackurtime and list every event it made")
+    .setDescription("list the events anyone's log lines would make, without staging them")
     // Admins only, and only in servers: a permission default means nothing in DMs.
     .setDefaultMemberPermissions(0)
     .setContexts(InteractionContextType.Guild)
@@ -557,11 +557,11 @@ function eventLine(event, timeZone) {
   return `${start} → ${endShown}  ${event.title}` + (event.tag ? `  #${event.tag}` : '');
 }
 
-// Like /fetch, but from any author (or all of them), never leaving a marker
-// behind, and listing every event it made so the scheduling can be checked.
+// Like /fetch, but from any author (or all of them), and only lists the events
+// it would make so the scheduling can be checked. Nothing is staged.
 async function handleDebugFetch(interaction) {
   const target = interaction.options.getUser('user');
-  const { lines: scraped, sources, markerFound, marker, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
+  const { lines: scraped, sources, markerFound, marker, markerMessage, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
     interaction.channel,
     target ? target.id : null,
     scanControl(interaction),
@@ -573,12 +573,18 @@ async function handleDebugFetch(interaction) {
   const warning = capWarning(markerFound, hitCap, messagesScanned, stopped);
   const source = target ? `<@${target.id}>'s lines` : "everyone's lines";
 
+  const markerLink = markerMessage ? `\n[the \`---\` it stopped at](${markerMessage.url})` : '';
+
   if (lines.length === 0) {
-    await interaction.editReply(
-      (markerFound
-        ? `none of ${source} since the last \`---\``
-        : `couldn't find any of ${source} in the last ${messagesScanned} messages`) + warning,
-    );
+    await interaction.editReply({
+      content:
+        (markerFound
+          ? `none of ${source} since the last \`---\``
+          : `couldn't find any of ${source} in the last ${messagesScanned} messages`) +
+        markerLink +
+        warning,
+      flags: MessageFlags.SuppressEmbeds,
+    });
     return;
   }
 
@@ -590,7 +596,7 @@ async function handleDebugFetch(interaction) {
     military: interaction.options.getBoolean('military') ?? true,
     fallbackAt: startAt ? startAt.toISOString() : null,
     markerFound,
-    skipMarker: true,
+    dryRun: true,
   });
 
   if (!result.ok) {
@@ -603,11 +609,11 @@ async function handleDebugFetch(interaction) {
 
   await interaction.editReply({
     content:
-      `staged **${events.length}** events from **${lines.length}** of ${source} ${boundary}, ` +
-      `on **${result.dateUsed}** (${result.timeZone}) for **${result.username}**, no \`---\` will be posted\n` +
-      `approve them at ${config.publicUrl}/calendar/${result.dateUsed}` +
+      `**${events.length}** events from **${lines.length}** of ${source} ${boundary}, ` +
+      `on **${result.dateUsed}** (${result.timeZone}), nothing was staged` +
+      markerLink +
       warning,
-    components: [clearButtonRow()],
+    flags: MessageFlags.SuppressEmbeds,
   });
 
   const linked = eventSources(events, lines, runSources).map(

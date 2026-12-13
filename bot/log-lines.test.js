@@ -71,6 +71,7 @@ describe('collectLogLines', () => {
     expect(result.lines).toEqual(['1000 study', '1100 work', '1200 lunch']);
     expect(result.markerFound).toBe(true);
     expect(result.startAt).toBe('t1');
+    expect(result.markerMessage.createdAt).toBe('t1');
     expect(result.latest.line).toBe('1200 lunch');
     expect(result.sources.map((m) => m.createdAt)).toEqual(['t2', 't3', 't3']);
   });
@@ -89,6 +90,7 @@ describe('collectLogLines', () => {
     const result = collectLogLines([msg('1000 a', 'x', 't2'), msg('900 b', 'y', 't1')], null);
     expect(result.lines).toEqual(['900 b', '1000 a']);
     expect(result.markerFound).toBe(false);
+    expect(result.markerMessage).toBeNull();
     expect(result.startAt).toBe('t1');
   });
 });
