@@ -120,7 +120,7 @@ const commands = [
     .addIntegerOption(lookbackOption),
   new SlashCommandBuilder()
     .setName('debug-fetch')
-    .setDescription("stage anyone's log lines into your trackurtime and list every event it made")
+    .setDescription("list the events anyone's log lines would make, without staging them")
     // Admins only, and only in servers: a permission default means nothing in DMs.
     .setDefaultMemberPermissions(0)
     .setContexts(InteractionContextType.Guild)
@@ -557,8 +557,8 @@ function eventLine(event, timeZone) {
   return `${start} → ${endShown}  ${event.title}` + (event.tag ? `  #${event.tag}` : '');
 }
 
-// Like /fetch, but from any author (or all of them), never leaving a marker
-// behind, and listing every event it made so the scheduling can be checked.
+// Like /fetch, but from any author (or all of them), and only lists the events
+// it would make so the scheduling can be checked. Nothing is staged.
 async function handleDebugFetch(interaction) {
   const target = interaction.options.getUser('user');
   const { lines: scraped, sources, markerFound, marker, startAt, messagesScanned, hitCap, stopped } = await scrapeLogLines(
@@ -590,7 +590,7 @@ async function handleDebugFetch(interaction) {
     military: interaction.options.getBoolean('military') ?? true,
     fallbackAt: startAt ? startAt.toISOString() : null,
     markerFound,
-    skipMarker: true,
+    dryRun: true,
   });
 
   if (!result.ok) {
@@ -603,11 +603,9 @@ async function handleDebugFetch(interaction) {
 
   await interaction.editReply({
     content:
-      `staged **${events.length}** events from **${lines.length}** of ${source} ${boundary}, ` +
-      `on **${result.dateUsed}** (${result.timeZone}) for **${result.username}**, no \`---\` will be posted\n` +
-      `approve them at ${config.publicUrl}/calendar/${result.dateUsed}` +
+      `**${events.length}** events from **${lines.length}** of ${source} ${boundary}, ` +
+      `on **${result.dateUsed}** (${result.timeZone}), nothing was staged` +
       warning,
-    components: [clearButtonRow()],
   });
 
   const linked = eventSources(events, lines, runSources).map(
