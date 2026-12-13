@@ -40,4 +40,6 @@ module.exports = {
   // How often the bot asks the app for messages Claude queued with the MCP
   // tool message_me_on_discord.
   messagePollSeconds: Number(process.env.MESSAGE_POLL_SECONDS || 15),
+  // How often the bot asks the app for reminder DMs that are due.
+  reminderPollSeconds: Number(process.env.REMINDER_POLL_SECONDS || 30),
 };

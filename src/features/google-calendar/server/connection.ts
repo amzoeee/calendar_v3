@@ -88,6 +88,9 @@ export async function disconnectGoogleCalendar(userId: number): Promise<{ revoke
 /** Message meant for the model: says what's wrong and what the user can do. */
 export class GoogleCalendarNotConnected extends Error {}
 
+/** Google stopped accepting the connection (revoked or expired), so it was deleted. */
+export class GoogleCalendarRevoked extends GoogleCalendarNotConnected {}
+
 const RECONNECT = 'They can connect it in trackurtime under Settings → Google Calendar.';
 
 /**
@@ -111,7 +114,7 @@ export async function withGoogleCalendar<T>(userId: number, fn: (api: CalendarAp
     } catch (error) {
       if (!(error instanceof GoogleGrantError)) throw error;
       await deleteConnection(userId);
-      throw new GoogleCalendarNotConnected(
+      throw new GoogleCalendarRevoked(
         `Google no longer accepts trackurtime's access to this user's calendar (revoked or expired), so it was disconnected. ${RECONNECT}`,
       );
     }

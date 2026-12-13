@@ -11,6 +11,7 @@ import { getTags } from '@/features/tags/server/queries';
 import { getClaudeSettings } from '@/features/claude/server/settings';
 import { hasEncryptionKey } from '@/lib/secret-box';
 import { getNewTasksPublic } from '@/features/tasks/server/queries';
+import { getDmReminderView } from '@/features/dm-reminders/server/settings';
 
 export default async function SettingsPage() {
   const session = await getSession();
@@ -28,6 +29,7 @@ export default async function SettingsPage() {
       weekStart={await getWeekStart()}
       subtagDisplay={await getSubtagDisplay()}
       discordLinks={await getLinksForUser(session.userId)}
+      dmReminders={await getDmReminderView(session.userId)}
       mcpTokens={await listMcpTokens(session.userId)}
       // Null hides the section: the server has no Google credentials.
       googleCalendar={googleCalendarConfig() ? { connection: await getGoogleCalendarConnection(session.userId) } : null}

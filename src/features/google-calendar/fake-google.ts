@@ -17,6 +17,9 @@ interface FakeEvent {
   end: { dateTime?: string; date?: string; timeZone?: string };
   created: string;
   updated: string;
+  // Only set through addEvent: what invitations and Meet give an event.
+  attendees?: { email?: string; self?: boolean; responseStatus?: string }[];
+  hangoutLink?: string;
 }
 
 interface Grant {
@@ -71,6 +74,17 @@ export class FakeGoogle {
   /** Like the user removing the app at myaccount.google.com/permissions, or a Testing-mode token passing 7 days. */
   revokeAllGrants(): void {
     for (const g of this.grants) g.revoked = true;
+  }
+
+  /**
+   * An event as if someone invited the user or added a Meet link, which the
+   * plain insert below doesn't take. Returns its id.
+   */
+  addEvent(fields: Pick<FakeEvent, 'start' | 'end'> & Partial<Omit<FakeEvent, 'id' | 'created' | 'updated'>>): string {
+    const now = new Date().toISOString();
+    const event: FakeEvent = { status: 'confirmed', ...fields, id: random(26), created: now, updated: now };
+    this.events.set(event.id, event);
+    return event.id;
   }
 
   liveGrantCount(): number {
@@ -251,6 +265,8 @@ export class FakeGoogle {
       ...(e.summary !== undefined ? { summary: e.summary } : {}),
       ...(e.description !== undefined ? { description: e.description } : {}),
       ...(e.location !== undefined ? { location: e.location } : {}),
+      ...(e.attendees !== undefined ? { attendees: e.attendees } : {}),
+      ...(e.hangoutLink !== undefined ? { hangoutLink: e.hangoutLink } : {}),
       creator: { email, self: true },
       organizer: { email, self: true },
       start: e.start,

@@ -97,6 +97,16 @@ const listQueuedMessages = () => call('/api/discord/messages');
 
 const acknowledgeMessages = (ids) => call('/api/discord/messages', { method: 'POST', body: { ids } });
 
+// Reminder DMs that are due; the app records each as sent when it hands it over.
+const listDmReminders = () => call('/api/discord/dm-reminders');
+
+// [{ userId, keys }] for DMs that failed for a passing reason, to retry next poll.
+const releaseDmReminders = (releases) => call('/api/discord/dm-reminders', { method: 'POST', body: { releases } });
+
+// action: complete, snooze or tomorrow, from a reminder DM's buttons.
+const actOnTaskReminder = (discordUserId, { taskId, action, occurrence }) =>
+  call('/api/discord/dm-reminders/task', { method: 'POST', body: { discordUserId, taskId, action, occurrence } });
+
 // Fire-and-forget: a failed report must never affect the command itself.
 const reportUsage = (discordUserId, command, options = []) =>
   call('/api/discord/usage', { method: 'POST', body: { discordUserId, command, options } }).catch(() => {});
@@ -122,6 +132,7 @@ function reportError(location, error, discordUserId = null) {
 
 module.exports = {
   acknowledgeMarkers,
+  actOnTaskReminder,
   acknowledgePins,
   addTodo,
   acknowledgeMessages,
@@ -131,11 +142,13 @@ module.exports = {
   createLinkCode,
   getLinkStatus,
   listApprovedMarkers,
+  listDmReminders,
   listQueuedMessages,
   listReminders,
   listStalePins,
   listTodos,
   notADate,
+  releaseDmReminders,
   removeTodo,
   setTodoPublic,
   reportError,

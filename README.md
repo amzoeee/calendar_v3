@@ -218,7 +218,9 @@ where the bot keeps your public tasks pinned and where typing `tda essay fri`
 every task. The web app's add-task box reads the same text and shows what it
 found before you press Enter. `bot/README.md` has the full syntax. `/claude`
 asks Claude to answer or make changes for you, see
-[Claude in Discord](#claude-in-discord).
+[Claude in Discord](#claude-in-discord). The bot also DMs you task reminders
+(with Complete and Snooze buttons), upcoming Google Calendar events and a 9am
+list of overdue tasks; Settings → Discord Bot turns each off.
 
 Each link records the timezone of the browser that set it up, so several people
 in different zones can share one bot and each have their times read correctly.
@@ -249,7 +251,8 @@ The bot adds three tables (`discord_links`, `discord_link_codes`,
 settings on `discord_links`. Migration 0019 adds public and private tasks
 (`tasks.is_public`, `users.new_tasks_public`), the home channel
 (`discord_links.home_channel_id`, `discord_link_codes.home_channel_id`) and the
-second pinned list. Whether a database picks these
+second pinned list. Migration 0020 adds the reminder DMs
+(`dm_reminder_settings`, `dm_reminders_sent`). Whether a database picks these
 up by itself depends on whether it has Drizzle's migration history, which
 differs per database — check the one in front of you rather than assuming:
 

@@ -278,6 +278,36 @@ setup-token` on your computer and paste the token in Settings → Claude in
 Discord. The main README's [Claude in Discord](../README.md#claude-in-discord)
 section has the details.
 
+## Reminder DMs
+
+Once you're linked, the bot DMs you:
+
+- **Task reminders:** when a task's reminder time arrives, and when its
+  deadline does if it has a time. Subtasks count too. The DM has three
+  buttons: **Complete** (like `/tdc`, subtasks included, a repeat moves to its
+  next date), **Snooze 1h** and **Tomorrow 9am** (9am in your link's
+  timezone). Snoozing moves the reminder, never the deadline. Once pressed, the
+  DM says what happened and the buttons go. Only you can press them.
+- **Google Calendar events:** 10 minutes before each timed event on your
+  primary calendar, with its time, location and Meet link. All-day events and
+  ones you declined are skipped. Needs Google Calendar connected (see the main
+  README). If Google stops accepting the connection, you get one DM saying so
+  and event reminders pause until you reconnect.
+- **Overdue tasks:** at 9am in your link's timezone, a list of open tasks past
+  their deadline, with their numbers. Nothing is sent when none are.
+
+Settings → Discord Bot → Reminders by DM switches each one off, and sets how
+long before an event (5, 10, 15, 30 or 60 minutes). They go to the Discord
+account you linked most recently.
+
+Each reminder is sent once, even across restarts. One that's more than an hour
+late (the bot or app was down) is skipped rather than sent; overdue tasks
+still show up in the next morning's list. The bot asks the app for due
+reminders every `REMINDER_POLL_SECONDS`, and the app asks Google for the next
+hour of events at most every 5 minutes per person, so an event added less than
+5 minutes before its reminder can be missed. Discord only lets the bot DM you
+if you share a server with it and allow DMs from that server's members.
+
 ## Messages from Claude
 
 The MCP tool `message_me_on_discord` lets Claude DM you through the bot, for
@@ -351,3 +381,4 @@ alongside `SECRET_KEY`.
 | `MARKER_POLL_SECONDS` | no | `15` | How often it checks for newly approved batches. |
 | `TODO_POLL_SECONDS` | no | `15` | How often it checks for task changes made in the web app, to update the pinned lists. |
 | `MESSAGE_POLL_SECONDS` | no | `15` | How often it checks for messages Claude queued with `message_me_on_discord`. |
+| `REMINDER_POLL_SECONDS` | no | `30` | How often it checks for [reminder DMs](#reminder-dms) that are due. |

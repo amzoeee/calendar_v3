@@ -332,3 +332,37 @@ export const claudeSettings = sqliteTable('claude_settings', {
   chatModel: text('chat_model').notNull().default('claude-opus-5-5'),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
+
+// ==========================================
+// Discord DM reminders
+// ==========================================
+
+// Which reminders the bot DMs a person, set in Settings → Discord Bot. No
+// row means the defaults: everything on, calendar events 10 minutes ahead.
+export const dmReminderSettings = sqliteTable('dm_reminder_settings', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  // A DM when a task's reminder time or timed deadline arrives.
+  taskReminders: integer('task_reminders').notNull().default(1),
+  // Minutes before a Google Calendar event; null is off.
+  calendarLeadMinutes: integer('calendar_lead_minutes').default(10),
+  // The 9am list of overdue tasks.
+  overdueDigest: integer('overdue_digest').notNull().default(1),
+  // When Google stopped accepting the calendar connection (it is deleted
+  // then), so the bot says so once. ISO 8601.
+  calendarRevokedAt: text('calendar_revoked_at'),
+});
+
+// Every reminder DM claimed for sending, so none goes out twice, across
+// restarts too. `key` names what it was for, e.g. "task:12:due:2026-12-13
+// 17:00:00", "event:abc:2026-12-13T10:00:00Z" or "digest:2026-12-13". Swept
+// after two days, long past the point where a key could come up again.
+export const dmRemindersSent = sqliteTable('dm_reminders_sent', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  // ISO 8601.
+  sentAt: text('sent_at').notNull(),
+}, (t) => ({
+  userKeyUnique: uniqueIndex('dm_reminders_sent_user_key_unique').on(t.userId, t.key),
+  sentAtIdx: index('dm_reminders_sent_sent_at_idx').on(t.sentAt),
+}));

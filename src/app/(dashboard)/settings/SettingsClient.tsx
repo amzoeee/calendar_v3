@@ -35,6 +35,8 @@ import {
 } from '@/features/import/server/actions';
 import { changePasswordAction } from '@/features/auth/server/actions';
 import { setNewTasksPublicAction } from '@/features/tasks/server/actions';
+import DiscordReminders from './DiscordReminders';
+import type { DmReminderView } from '@/features/dm-reminders/server/settings';
 import TagSelect from '@/app/components/TagSelect';
 import Select from '@/app/components/Select';
 import {
@@ -151,6 +153,7 @@ interface SettingsClientProps {
   weekStart: WeekStart;
   subtagDisplay: SubtagDisplay;
   discordLinks: DiscordLinkView[];
+  dmReminders: DmReminderView | null;
   mcpTokens: McpTokenView[];
   googleCalendar: { connection: GoogleCalendarView | null } | null;
   claude: { available: boolean; settings: ClaudeSettingsView };
@@ -162,7 +165,7 @@ const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
   parent: 'Parent tag',
 };
 
-export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens, googleCalendar, claude, newTasksPublic }: SettingsClientProps) {
+export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, dmReminders, mcpTokens, googleCalendar, claude, newTasksPublic }: SettingsClientProps) {
   const router = useRouter();
   const { confirm } = useConfirm();
   const { raiseUndo } = useUndo();
@@ -1149,6 +1152,8 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
           Public tasks also show in the list the bot pins in the channel you last ran{' '}
           <code className="bg-secondary px-1 rounded text-primary">/link</code> in.
         </p>
+
+        {dmReminders && <DiscordReminders {...dmReminders} />}
       </section>
 
       <McpTokens tokens={mcpTokens} />

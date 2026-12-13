@@ -44,6 +44,9 @@ export const USAGE_CATALOG = {
   'bot.remind_fetch': { group: 'Discord bot', label: '/remind-fetch' },
   'bot.clear_button': { group: 'Discord bot', label: 'Clear button under /fetch' },
   'bot.delete_log_button': { group: 'Discord bot', label: 'Delete log button' },
+  'bot.reminder_complete_button': { group: 'Discord bot', label: 'Complete button on a reminder DM' },
+  'bot.reminder_snooze_button': { group: 'Discord bot', label: 'Snooze 1h button on a reminder DM' },
+  'bot.reminder_tomorrow_button': { group: 'Discord bot', label: 'Tomorrow 9am button on a reminder DM' },
   'bot.tda': { group: 'Discord bot', label: '/tda (add task)' },
   'bot.tdc': { group: 'Discord bot', label: '/tdc (complete task)' },
   'bot.tdr': { group: 'Discord bot', label: '/tdr (remove task)' },
@@ -103,6 +106,7 @@ export const USAGE_CATALOG = {
   'board.default': { group: 'Tasks', label: 'Set default list' },
   'board.sort': { group: 'Tasks', label: 'Change list sort mode' },
   'board.delete': { group: 'Tasks', label: 'Delete list' },
+  'reminders.settings': { group: 'Tasks', label: 'Change Discord reminder DMs' },
 
   'mcp.token_create': { group: 'MCP', label: 'Create token' },
   'mcp.token_revoke': { group: 'MCP', label: 'Revoke token' },

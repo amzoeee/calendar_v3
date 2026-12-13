@@ -149,6 +149,12 @@ export interface GoogleEvent {
   start: GoogleEventTime;
   end: GoogleEventTime;
   recurringEventId?: string;
+  /** "default", "workingLocation", "outOfOffice", "focusTime", ... */
+  eventType?: string;
+  /** `self` marks the calendar owner's own entry, with their RSVP. */
+  attendees?: { email?: string; self?: boolean; responseStatus?: string }[];
+  hangoutLink?: string;
+  conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
 }
 
 export interface GoogleEventList {

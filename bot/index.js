@@ -29,6 +29,7 @@ const { createReminders, formatLength, parseLength } = require('./remind');
 const { addFailureText, addedText, listText, matchChoices } = require('./todos');
 const { createPinSync } = require('./todo-pins');
 const { createTypedTodos } = require('./typed-todos');
+const { createDmReminders } = require('./dm-reminders');
 
 // en-CA formats as YYYY-MM-DD, the shape the calendar wants.
 function dateStrInZone(date, timeZone) {
@@ -1019,6 +1020,8 @@ const { requestPinSync } = createPinSync({ client, api, config, logError });
 
 const typedTodos = createTypedTodos({ client, api, config, appFailure, notADateRow, requestPinSync, logError });
 
+const dmReminders = createDmReminders({ client, api, config, logError, requestPinSync });
+
 const handlers = {
   link: handleLink,
   profile: handleProfile,
@@ -1073,6 +1076,10 @@ client.on('interactionCreate', async (interaction) => {
   if (interaction.isButton() && interaction.customId.startsWith(NOT_A_DATE_PREFIX)) {
     api.reportUsage(interaction.user.id, 'not-a-date-button');
     await handleNotADateButton(interaction).catch((error) => logError('not-a-date button', error, interaction.user.id));
+    return;
+  }
+  if (dmReminders.isReminderButton(interaction)) {
+    await dmReminders.handleButton(interaction).catch((error) => logError('reminder button', error, interaction.user.id));
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(STOP_SCAN_PREFIX)) {
@@ -1207,6 +1214,10 @@ client.once('clientReady', async (readyClient) => {
   setInterval(() => {
     deliverQueuedMessages().catch((error) => logError('message poll', error));
   }, config.messagePollSeconds * 1000);
+
+  setInterval(() => {
+    dmReminders.deliverDueReminders().catch((error) => logError('reminder poll', error));
+  }, config.reminderPollSeconds * 1000);
 });
 
 // Node 20 exits on an unhandled rejection, which would take the bot offline
