@@ -12,6 +12,7 @@ import {
   revokeMcpTokenAction,
   setMcpTokenTimeZoneAction,
 } from '@/features/mcp/server/actions';
+import DuetInstruction from './DuetInstruction';
 
 function formatLastUsed(iso: string | null): string {
   if (!iso) return 'never used';
@@ -196,6 +197,8 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
       {browserTz && <p className="text-xs text-muted-foreground">New tokens start in {browserTz}.</p>}
 
       {error && <p className="text-xs text-red-400">{error}</p>}
+
+      <DuetInstruction />
     </section>
   );
 }
