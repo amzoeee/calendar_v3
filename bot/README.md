@@ -106,7 +106,7 @@ command word can be in any case and has to come first. Anywhere else, or typed
 by someone whose home channel this isn't, they're ignored. The bot only looks
 at messages that start with one of those words, so nothing else costs a call.
 
-- On success the bot reacts ✅ and both lists update. There's no reply.
+- On success the bot reacts ✅ (🎉 for `tdc`) and both lists update. There's no reply.
 - A `tda` that read a date also gets a short reply saying what it read, with
   the "not a date" button. Only you can press it, and the reply deletes itself
   after a minute.

@@ -34,13 +34,13 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
    * ✅ on the command. With Manage Messages the bot also deletes the
    * command a few seconds later, so the channel stays just the pinned list.
    */
-  async function succeed(message) {
+  async function succeed(message, emoji = '✅') {
     requestPinSync();
     try {
-      await message.react('✅');
+      await message.react(emoji);
     } catch {
       // No Add Reactions: say it in words instead.
-      await shortReply(message, 'done ✅', ERROR_SECONDS).catch(() => {});
+      await shortReply(message, `done ${emoji}`, ERROR_SECONDS).catch(() => {});
     }
     if (message.channel.permissionsFor?.(client.user)?.has(PermissionFlagsBits.ManageMessages)) {
       later(CLEANUP_SECONDS, () => message.delete());
@@ -64,13 +64,14 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
   }
 
   // tdc, tdr, tdpublic and tdprivate: a task number, then one call.
-  const byNumber = (call) => async (message, { command, number }) => {
+  // Finishing a task gets 🎉; everything else gets ✅.
+  const byNumber = (call, emoji) => async (message, { command, number }) => {
     if (number == null) return fail(message, `\`${command}\` needs a task number, like \`${command} 3\``);
     const result = await call(message.author.id, number);
     if (!result.ok) {
       return fail(message, result.error === 'no_task' ? `no open task \`${number}\`` : appFailure(result));
     }
-    await succeed(message);
+    await succeed(message, emoji);
   };
 
   /**
@@ -119,7 +120,7 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
 
   const run = {
     tda: add,
-    tdc: byNumber(api.completeTodo),
+    tdc: byNumber(api.completeTodo, '🎉'),
     tdr: byNumber(api.removeTodo),
     tdpublic: byNumber((id, number) => api.setTodoPublic(id, number, true)),
     tdprivate: byNumber((id, number) => api.setTodoPublic(id, number, false)),
