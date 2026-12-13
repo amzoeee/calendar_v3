@@ -296,9 +296,9 @@ ask Claude to use `set_timezone` while travelling.
 | `log_activities` | Adds events from a shorthand log, same format as the import and the Discord bot |
 | `approve_pending` | Approves every pending event, like Approve in the import review |
 | `discard_pending` | Deletes every pending event, like Discard in the import review |
-| `list_tasks` | Open tasks with the numbers the Discord bot shows, in the same order, optionally one board or due before a time |
-| `add_task` | Adds a task from one line of `/tda` shorthand, or from a title and fields (board, tags, priority, due, ASAP, repeat). `from_duet` files it the way Claude Duet's tasks go (see below) |
-| `update_task` | Changes a task's title, board, tags, priority, due date or repeat |
+| `list_tasks` | Open tasks with the numbers the Discord bot shows, in the same order, optionally one board or due before a time. Notes come cut to 200 characters |
+| `add_task` | Adds a task from one line of `/tda` shorthand, or from a title and fields (board, tags, priority, due, ASAP, repeat). `notes` fills the task's notes, for links, agendas or context. `from_duet` files it the way Claude Duet's tasks go (see below) |
+| `update_task` | Changes a task's title, board, tags, priority, due date, repeat or notes (null clears them) |
 | `complete_task` | Ticks a task off like the app does (a repeating one moves to its next date), or unticks it. Finds it by number, id or title |
 | `remove_task` | Deletes a task and its subtasks without recording it as done |
 | `set_timezone` | Changes the token's timezone |
@@ -457,21 +457,27 @@ any images or PDFs you attach, and
 `/tda` (and a typed `tda` in your home channel) has Claude read the line
 instead of the fixed rules. Tasks Claude adds are private unless you ask for
 your public list, and a typed `tda` still comes out public. Each person's
-Claude runs on their own Claude Pro or Max plan, through a token from
-`claude setup-token`. There's no API key and nothing for the server to set up.
+Claude runs on their own Claude Pro or Max plan, signed in with their Claude
+account or through a token from `claude setup-token`. There's no API key and
+nothing for the server to set up.
 
-To turn it on:
+To turn it on, either:
 
-1. On your own computer, with [Claude Code](https://code.claude.com) installed,
-   run `claude setup-token` and sign in with your Claude account. It prints a
-   token that lasts a year.
-2. Paste it in Settings → **Claude in Discord** and save. It's stored
-   encrypted with `ENCRYPTION_KEY` and never shown again. Without that key set,
-   the section says so and can't save a token.
-3. Link Discord if you haven't (see [Discord bot](#discord-bot)), then try
-   `/claude what's on my list?`.
+- **Sign in with Claude** in Settings → **Claude in Discord**: open the
+  claude.ai link it gives you, sign in, and paste back the code claude.ai
+  shows. Claude Code keeps the sign-in in your folder on the server and renews
+  it itself. Only this way can Claude read your claude.ai connectors (below).
+- Or, on your own computer with [Claude Code](https://code.claude.com)
+  installed, run `claude setup-token`, sign in, and paste the token it prints
+  (it lasts a year) in the same section. It's stored encrypted with
+  `ENCRYPTION_KEY` and never shown again. Without that key set, the section
+  says so and can't save a token.
 
-The section's switch turns it off without removing the token. The two pickers
+Then link Discord if you haven't (see [Discord bot](#discord-bot)) and try
+`/claude what's on my list?`. While you're signed in, the sign-in is used and
+any token waits; signing out goes back to the token.
+
+The section's switch turns it off without removing the token or the sign-in. The two pickers
 choose the model for each command: Claude Haiku 5.5 reads `/tda` lines by
 default (fast, and light on the plan's usage), and Claude Opus 5.5 answers
 `/claude`. A model your plan can't use shows up as an error in the reply.
@@ -479,9 +485,29 @@ default (fast, and light on the plan's usage), and Claude Opus 5.5 answers
 The server runs Claude through the [Claude Agent
 SDK](https://code.claude.com/docs/en/agent-sdk/overview), which ships its own
 Claude Code binary for Linux and macOS, so the Docker image needs nothing extra.
-Claude gets only trackurtime's own tools: no shell, files or web, and none of
-your claude.ai connectors. It sees nothing from the server's environment except
-the token.
+Claude gets only trackurtime's own tools and the connectors you turn on (below):
+no shell, files or web. It sees nothing from the server's environment except
+your token or sign-in.
+
+### Connectors
+
+Signed in with Claude, the section lists your claude.ai connectors (Slack,
+Gmail, Google Drive and so on, as added at claude.ai), each with a switch, all
+off at first. `/claude`, a DM to the bot and a typed `cl` get the ones that are
+on, and from those only the tools that read: ones the connector marks
+read-only, or, when it doesn't say, ones named to search, read, get, list or
+fetch. Nothing that sends, posts, creates, updates or deletes, whatever it
+says. The others never load: each connector that's on is passed to Claude Code
+by its claude.ai id and address, and nothing else is.
+
+Connectors connect a second or so after Claude Code starts, so a message waits
+for them (5 seconds at most). One that fails or needs reconnecting on
+claude.ai is left out, and the answer says so in one small line.
+
+In a reply in your home channel, Claude doesn't quote or describe what it read
+through a connector; it says what it did, such as "updated task 6 with the
+standup details". Claude can put details in a task's notes, which only you
+see.
 
 Starting Claude Code takes a few seconds, so the app keeps one started process
 waiting per person for each command, and starts the next one as soon as one is
@@ -503,9 +529,10 @@ contents are never logged.
 
 Replying to one of Claude's answers continues the conversation for 30 minutes
 after that answer. Claude Code keeps each conversation, files and tool results
-included, in the person's own folder under the server's temp directory
-(`trackurtime-claude/user-<id>`), and the app deletes it once nobody can
-continue it. A follow-up resumes its conversation in a process started for it,
+included, in the person's own folder, and the app deletes it once nobody can
+continue it. The folders are `claude/user-<id>` next to the database when
+`DATABASE_PATH` is an absolute path (the Docker volume, so a sign-in survives a
+new image), else `trackurtime-claude/user-<id>` in the temp directory. A follow-up resumes its conversation in a process started for it,
 since the waiting process can't take an earlier conversation; on a Mac that
 costs about 60 ms over taking the waiting one.
 
@@ -526,6 +553,14 @@ late reply can be told that it started a new conversation. By hand:
 
 ```bash
 sqlite3 <path-to-calendar.db> < drizzle/0022_claude_conversations.sql
+```
+
+Migration 0023 adds `claude_settings.login_email` (set while signed in with
+Claude) and `claude_settings.connectors` (the connectors as last listed, and
+which are on, as JSON):
+
+```bash
+sqlite3 <path-to-calendar.db> < drizzle/0023_claude_connectors.sql
 ```
 
 ---

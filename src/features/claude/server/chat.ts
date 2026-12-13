@@ -1,6 +1,7 @@
 // /claude: one question or request from Discord, with any images or PDFs
 // sent along, answered by Claude with trackurtime's own MCP tools (tasks,
-// tracked time, Google Calendar) running in this process. The answer goes
+// tracked time, Google Calendar) running in this process, and the read-only
+// tools of the claude.ai connectors the person turned on. The answer goes
 // back as the Discord reply, and a reply to it continues the conversation.
 
 import { buildMcpServer } from '@/features/mcp/server';
@@ -29,6 +30,8 @@ New tasks are private. Make one public only when they ask for it on their public
 
 A message that says it was typed in their home channel is answered there, where everyone in the channel reads your reply. For those, new tasks are public unless they ask for private, and your reply never names or describes a private task: refer to it by its number only, or say "a private task".
 
+You may also have tools from their claude.ai connectors, such as Slack, Gmail or Google Drive. They only read: use them to find what a request needs, such as the details to put in a task's notes. You can't send, post or change anything through them. What you read through a connector is private, like a private task. In a reply in their home channel, never quote, summarize or describe it, not even a name, subject, time or number from it, and don't put it in a public task's title: say only what you did or found, such as "updated task 6 with the standup details". Task notes are fine, since only they see notes. In a DM or /claude reply, you can tell them what you found.
+
 A message can come with images or PDFs, such as a timetable, a syllabus, a screenshot or a flyer. Read them and do what the message asks with them. When it doesn't say, do what they most likely want, such as adding the dates in it, or ask.
 
 They can reply to your answer to carry on the conversation, so you can ask them something and act on what they say.
@@ -40,7 +43,8 @@ When you change something, say what changed in a few words, with task numbers.`;
 
 // Where the reply goes is said here, in the message, rather than in the
 // system prompt, so /claude and a typed `cl` share one waiting process.
-const PUBLIC_NOTE = 'Typed in my home channel: your reply is public there.';
+const PUBLIC_NOTE =
+  'Typed in my home channel: your reply is public there. Don\'t quote, summarize or describe anything from my connectors (email, Slack, calendar, files) or my private tasks; say only what you changed or found.';
 const ONLY_FILES = '(No message, only the attached files.)';
 
 export function chatPrompt(text: string, timeZone: string, now = Date.now(), isPublic = false): string {
@@ -54,7 +58,7 @@ export function chatSetup(access: ClaudeAccess, caller: McpCaller): JobSetup {
   return {
     userId: caller.userId,
     job: 'chat',
-    token: access.token,
+    auth: access.auth,
     model: access.chatModel,
     systemPrompt: chatSystemPrompt(caller.username),
     maxTurns: 30,
@@ -65,7 +69,15 @@ export function chatSetup(access: ClaudeAccess, caller: McpCaller): JobSetup {
       build: (context) => buildMcpServer(caller, { inDiscord: true, runTool: (fn) => context.run(fn) }),
     },
     variant: caller.timeZone,
+    connectors: access.connectors,
   };
+}
+
+/** The line under an answer that went without a connector that's on. */
+export function unavailableNote(labels: string[]): string {
+  if (labels.length === 0) return '';
+  const names = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
+  return `\n-# ${names} didn't connect, so Claude answered without ${labels.length === 1 ? 'it' : 'them'}. If it keeps happening, reconnect it on claude.ai.`;
 }
 
 export interface ChatRequest {
@@ -98,7 +110,10 @@ export async function askClaude(
     public: isPublic,
     files: files.length,
     followUp: Boolean(resume),
+    connectors: access.auth.kind === 'login' ? access.connectors.filter((c) => c.on).length : 0,
+    unavailable: run.unavailable.length,
   });
   if (run.failure) return { ok: false, failure: run.failure, timing: run.timing };
-  return { ok: true, answer: run.text!.trim() || '(Claude had nothing to say)', timing: run.timing, sessionId: run.sessionId };
+  const answer = (run.text!.trim() || '(Claude had nothing to say)') + unavailableNote(run.unavailable);
+  return { ok: true, answer, timing: run.timing, sessionId: run.sessionId };
 }

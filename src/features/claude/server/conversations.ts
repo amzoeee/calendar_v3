@@ -8,7 +8,7 @@ import path from 'node:path';
 import { eq, inArray, lt } from 'drizzle-orm';
 import { db } from '@/db';
 import { claudeConversationMessages, claudeConversations } from '@/db/schema';
-import { claudeHome, claudeRoot } from './runner';
+import { claudeHome, claudeRoot } from './home';
 
 /** How long after Claude's last answer a reply still continues the conversation. */
 export const FOLLOW_UP_MS = 30 * 60_000;

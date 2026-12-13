@@ -374,6 +374,12 @@ export const claudeSettings = sqliteTable('claude_settings', {
   // Model ids: one reads /tda lines, the other answers /claude.
   tdaModel: text('tda_model').notNull().default('claude-haiku-5-5'),
   chatModel: text('chat_model').notNull().default('claude-opus-5-5'),
+  // Set while the person is signed in with Claude (a claude.ai login kept in
+  // their Claude folder, which Claude Code renews). Used instead of the token.
+  loginEmail: text('login_email'),
+  // Their claude.ai connectors as last listed, with which ones are on: JSON,
+  // see features/claude/server/connectors.ts.
+  connectors: text('connectors').notNull().default('[]'),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 

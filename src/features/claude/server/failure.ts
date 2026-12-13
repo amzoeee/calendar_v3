@@ -49,8 +49,16 @@ function errorText(thrown: unknown): string {
   return thrown instanceof Error ? thrown.message : String(thrown);
 }
 
-/** The failure a run ended in, or null when it succeeded. */
-export function classifyFailure(signals: RunSignals, timeZone: string): ClaudeFailure | null {
+const AUTH_REASONS = {
+  token: "Claude didn't accept your token, make a new one with `claude setup-token` and paste it in Settings",
+  login: "Claude didn't accept your sign-in, sign in with Claude again in Settings",
+};
+
+/**
+ * The failure a run ended in, or null when it succeeded. `auth` is how the
+ * person's Claude signs in, for what a refused one should do about it.
+ */
+export function classifyFailure(signals: RunSignals, timeZone: string, auth: 'token' | 'login' = 'token'): ClaudeFailure | null {
   const { assistantError, rateLimit, result, thrown, timedOut } = signals;
   // A clean result wins over anything said on the way: a busy API retried,
   // or a limit warning that extra usage covered.
@@ -70,11 +78,7 @@ export function classifyFailure(signals: RunSignals, timeZone: string): ClaudeFa
   switch (assistantError?.error) {
     case 'authentication_failed':
     case 'oauth_org_not_allowed':
-      return {
-        kind: 'auth',
-        reason: "Claude didn't accept your token, make a new one with `claude setup-token` and paste it in Settings",
-        detail,
-      };
+      return { kind: 'auth', reason: AUTH_REASONS[auth], detail };
     case 'account_on_hold':
       return { kind: 'auth', reason: 'your Claude account is on hold', detail };
     case 'rate_limit':
@@ -83,13 +87,9 @@ export function classifyFailure(signals: RunSignals, timeZone: string): ClaudeFa
     case 'model_not_found':
       return { kind: 'error', reason: "your Claude plan can't use the model picked in Settings", detail };
   }
-  if (status === 401 || status === 403) {
-    return {
-      kind: 'auth',
-      reason: "Claude didn't accept your token, make a new one with `claude setup-token` and paste it in Settings",
-      detail,
-    };
-  }
+  if (status === 401 || status === 403) return { kind: 'auth', reason: AUTH_REASONS[auth], detail };
+  // What Claude Code says when it finds no sign-in or token at all.
+  if (texts.some((t) => t && /not logged in/i.test(t))) return { kind: 'auth', reason: AUTH_REASONS[auth], detail };
 
   if (assistantError || thrown || result?.isError || (result && result.subtype !== 'success')) {
     const code = assistantError?.error ?? (status ? `HTTP ${status}` : result && result.subtype !== 'success' ? result.subtype : 'unknown');

@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   const access = await getClaudeAccess(req.userId);
   if (!access) {
     const settings = await getClaudeSettings(req.userId);
-    return NextResponse.json({ error: 'claude_off', reason: settings.tokenSet ? 'off' : 'no_token' }, { status: 409 });
+    return NextResponse.json({ error: 'claude_off', reason: settings.tokenSet || settings.signedIn ? 'off' : 'no_token' }, { status: 409 });
   }
 
   const continued = followUp.kind === 'continue' ? followUp.conversation : null;

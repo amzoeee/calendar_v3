@@ -31,6 +31,8 @@ const sdk = vi.hoisted(() => ({
   script: null as unknown as Script,
   runs: [] as Run[],
   started: [] as Options[],
+  /** What a process reports for its MCP servers, asked again on each poll. */
+  mcpStatus: (() => []) as (options: Options) => import('@anthropic-ai/claude-agent-sdk/core').McpServerStatus[],
 }));
 
 vi.mock('@anthropic-ai/claude-agent-sdk/core', async (importOriginal) => {
@@ -42,13 +44,19 @@ vi.mock('@anthropic-ai/claude-agent-sdk/core', async (importOriginal) => {
     const messages = async function* () {
       if (typeof prompt !== 'string') {
         for await (const m of prompt) {
-          entry.blocks = m.message.content as Run['blocks'];
-          entry.prompt = entry.blocks!.map((b) => (b.type === 'text' ? b.text : '')).join('');
+          // Plain text sent as a message (while connectors connect) stays text.
+          const content = m.message.content;
+          if (typeof content === 'string') {
+            entry.prompt = content;
+          } else {
+            entry.blocks = content as Run['blocks'];
+            entry.prompt = entry.blocks!.map((b) => (b.type === 'text' ? b.text : '')).join('');
+          }
         }
       }
       yield* sdk.script(entry.prompt, options);
     };
-    return Object.assign(messages(), { close: () => {} });
+    return Object.assign(messages(), { close: () => {}, mcpServerStatus: async () => sdk.mcpStatus(options) });
   };
   return {
     ...real,
@@ -167,6 +175,7 @@ beforeEach(async () => {
   forgetWarm(userId);
   sdk.runs.length = 0;
   sdk.started.length = 0;
+  sdk.mcpStatus = () => [];
   await db.delete(claudeSettings);
 });
 
@@ -174,6 +183,9 @@ describe('token storage', () => {
   it('seals the token, never shows it, and needs it switched on', async () => {
     expect(await settings.getClaudeSettings(userId)).toEqual({
       tokenSet: false,
+      signedIn: false,
+      loginEmail: null,
+      connectors: [],
       enabled: true,
       tdaModel: 'claude-haiku-5-5',
       chatModel: 'claude-opus-5-5',
@@ -182,7 +194,7 @@ describe('token storage', () => {
     const [row] = await db.select().from(claudeSettings);
     expect(row.token).not.toContain(TOKEN.slice(14));
     expect((await settings.getClaudeSettings(userId)).tokenSet).toBe(true);
-    expect((await settings.getClaudeAccess(userId))?.token).toBe(TOKEN);
+    expect((await settings.getClaudeAccess(userId))?.auth).toEqual({ kind: 'token', token: TOKEN });
 
     await settings.updateClaudeSettings(userId, { enabled: false });
     expect(await settings.getClaudeAccess(userId)).toBeNull();
@@ -652,5 +664,155 @@ describe('clearing old conversations', () => {
     expect(fs.existsSync(`${root}/user-1/tmp/claude-501/-work/${b}`)).toBe(true);
     // Claude Code's own files are left alone.
     expect(fs.existsSync(`${root}/user-1/tmp/claude-501/fswatch-probe/probe`)).toBe(true);
+  });
+});
+
+describe('signed in with Claude, with connectors', () => {
+  const caller = { tokenId: null, userId: 0, username: 'alice', timeZone: TZ };
+  const connector = (id: string, name: string, on: boolean) => ({
+    id,
+    name,
+    url: `https://mcp-proxy.anthropic.com/v1/mcp/${id}`,
+    on,
+    readTools: ['slack_search_public_and_private', 'slack_read_thread'],
+    otherTools: ['slack_send_message'],
+  });
+  const SLACK = connector('mcpsrv_slack', 'claude.ai Slack 1e3144ab', true);
+  const GMAIL = connector('mcpsrv_gmail', 'claude.ai Gmail', false);
+
+  async function signIn(connectors = [SLACK, GMAIL]) {
+    await settings.saveSignIn(userId, 'alice@example.com');
+    await settings.saveConnectors(userId, connectors);
+  }
+
+  it('saves the sign-in and the connectors, and the sign-in wins over a token until signing out', async () => {
+    await settings.saveClaudeToken(userId, TOKEN);
+    await signIn();
+    expect(await settings.getClaudeSettings(userId)).toMatchObject({
+      tokenSet: true,
+      signedIn: true,
+      loginEmail: 'alice@example.com',
+      connectors: [
+        { id: 'mcpsrv_slack', label: 'Slack 1e3144ab', on: true, readTools: 2, otherTools: 1 },
+        { id: 'mcpsrv_gmail', label: 'Gmail', on: false, readTools: 2, otherTools: 1 },
+      ],
+    });
+    expect(await settings.getClaudeAccess(userId)).toMatchObject({ auth: { kind: 'login' }, connectors: [SLACK, GMAIL] });
+
+    expect(await settings.setConnectorOn(userId, 'mcpsrv_gmail', true)).toBe(true);
+    expect(await settings.setConnectorOn(userId, 'nope', true)).toBe(false);
+    expect((await settings.getSavedConnectors(userId)).map((c) => c.on)).toEqual([true, true]);
+
+    await settings.clearSignIn(userId);
+    expect(await settings.getClaudeAccess(userId)).toMatchObject({ auth: { kind: 'token', token: TOKEN }, connectors: [] });
+    expect(await settings.getClaudeSettings(userId)).toMatchObject({ signedIn: false, loginEmail: null, connectors: [] });
+  });
+
+  it('runs on the sign-in, with only the connectors that are on, and only their read-only tools', async () => {
+    await signIn();
+    sdk.mcpStatus = () => [{ name: 'Slack_1e3144ab', status: 'connected' }, { name: 'trackurtime', status: 'connected' }];
+    sdk.script = answers('Found it.');
+    const out = await askClaude((await settings.getClaudeAccess(userId))!, { ...caller, userId }, { text: 'what did sam say about the demo?' });
+    expect(out).toMatchObject({ ok: true, answer: 'Found it.' });
+
+    const { options } = sdk.runs[0];
+    // No token: Claude Code reads the sign-in from the person's folder.
+    expect(options.env?.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
+    expect(options.env?.ENABLE_CLAUDEAI_MCP_SERVERS).toBe('true');
+    expect(options.strictMcpConfig).toBe(true);
+    expect(Object.keys(options.mcpServers!)).toEqual(['trackurtime', 'Slack_1e3144ab']);
+    expect(options.mcpServers!.Slack_1e3144ab).toEqual({ type: 'claudeai-proxy', url: SLACK.url, id: 'mcpsrv_slack' });
+    expect(options.allowedTools).toEqual([
+      'mcp__trackurtime__*',
+      'mcp__Slack_1e3144ab__slack_search_public_and_private',
+      'mcp__Slack_1e3144ab__slack_read_thread',
+    ]);
+    expect(options.disallowedTools).toEqual(['mcp__Slack_1e3144ab__slack_send_message']);
+    expect(options.permissionMode).toBe('dontAsk');
+  });
+
+  it('holds the prompt until the connectors have connected, on a waiting process too', async () => {
+    await signIn();
+    // Nothing at first, then connecting, then connected: one step per poll.
+    let polls = 0;
+    sdk.mcpStatus = () => {
+      polls++;
+      if (polls === 1) return [];
+      if (polls === 2) return [{ name: 'Slack_1e3144ab', status: 'pending' }];
+      return [{ name: 'Slack_1e3144ab', status: 'connected' }];
+    };
+    let pollsWhenAsked = 0;
+    sdk.script = async function* () {
+      pollsWhenAsked = polls;
+      yield init;
+      yield result('ok');
+    };
+    const access = (await settings.getClaudeAccess(userId))!;
+    await askClaude(access, { ...caller, userId }, { text: 'hi' });
+    expect(pollsWhenAsked).toBe(3);
+
+    // The next one takes the process started behind it, and waits the same way.
+    polls = 0;
+    await askClaude(access, { ...caller, userId }, { text: 'hi again' });
+    expect(sdk.runs.map((r) => r.warm)).toEqual([false, true]);
+    expect(pollsWhenAsked).toBe(3);
+    // The prompt goes as one user message once released.
+    expect(sdk.runs[1].prompt).toMatch(/hi again$/);
+  });
+
+  it('answers without a connector that failed, and says so in one line', async () => {
+    await signIn([SLACK, { ...GMAIL, on: true }]);
+    sdk.mcpStatus = () => [
+      { name: 'Slack_1e3144ab', status: 'connected' },
+      { name: 'Gmail', status: 'needs-auth' },
+    ];
+    sdk.script = answers('Updated task 6 with the standup details.');
+    const out = await askClaude((await settings.getClaudeAccess(userId))!, { ...caller, userId }, { text: 'add the standup details to 6', isPublic: true });
+    expect(out.ok && out.answer).toBe(
+      "Updated task 6 with the standup details.\n-# Gmail didn't connect, so Claude answered without it. If it keeps happening, reconnect it on claude.ai.",
+    );
+  });
+
+  it('tells Claude, in the system prompt and in a public message, to keep connector contents out of public replies', async () => {
+    await signIn();
+    sdk.mcpStatus = () => [{ name: 'Slack_1e3144ab', status: 'connected' }];
+    sdk.script = answers('ok');
+    await askClaude((await settings.getClaudeAccess(userId))!, { ...caller, userId }, { text: 'what is new?', isPublic: true });
+    const [run] = sdk.runs;
+    expect(run.options.systemPrompt).toMatch(/never quote, summarize or describe it/);
+    expect(run.options.systemPrompt).toMatch(/"updated task 6 with the standup details"/);
+    expect(run.prompt).toContain("Don't quote, summarize or describe anything from my connectors");
+  });
+
+  it('keeps connectors out with a token, and a token run has nothing to wait for', async () => {
+    await settings.saveClaudeToken(userId, TOKEN);
+    sdk.script = answers('ok');
+    await askClaude((await settings.getClaudeAccess(userId))!, { ...caller, userId }, { text: 'hi' });
+    const { options } = sdk.runs[0];
+    expect(options.env?.CLAUDE_CODE_OAUTH_TOKEN).toBe(TOKEN);
+    expect(options.env?.ENABLE_CLAUDEAI_MCP_SERVERS).toBe('false');
+    expect(Object.keys(options.mcpServers!)).toEqual(['trackurtime']);
+    expect(options.disallowedTools).toBeUndefined();
+  });
+
+  it('starts a new waiting process when the connectors that are on or the way of signing in change', async () => {
+    await signIn();
+    await warmClaude(userId);
+    expect(sdk.started).toHaveLength(2);
+    await warmClaude(userId);
+    expect(sdk.started).toHaveLength(2);
+
+    await settings.setConnectorOn(userId, 'mcpsrv_gmail', true);
+    await warmClaude(userId);
+    // /claude's process restarts; /tda's has no connectors, so it stays.
+    expect(sdk.started).toHaveLength(3);
+    expect(Object.keys(sdk.started[2].mcpServers!)).toEqual(['trackurtime', 'Slack_1e3144ab', 'Gmail']);
+
+    await settings.saveClaudeToken(userId, TOKEN);
+    await settings.clearSignIn(userId);
+    await warmClaude(userId);
+    // Both restart on the token.
+    expect(sdk.started).toHaveLength(5);
+    expect(sdk.started.slice(3).map((o) => o.env?.CLAUDE_CODE_OAUTH_TOKEN)).toEqual([TOKEN, TOKEN]);
   });
 });

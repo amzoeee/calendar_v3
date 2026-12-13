@@ -109,9 +109,9 @@ function claudeOffText(reason, publicUrl) {
   const settings = `${publicUrl}/settings#claude`;
   if (reason === 'off') return `Claude is switched off for you, turn it on in Settings → Claude in Discord: ${settings}`;
   return (
-    "Claude isn't set up for you yet. it runs on your own Claude plan:\n" +
-    '1. run `claude setup-token` in a terminal and sign in\n' +
-    `2. paste the token it prints into Settings → Claude in Discord: ${settings}`
+    "Claude isn't set up for you yet. it runs on your own Claude plan: in Settings → Claude in Discord, " +
+    `click Sign in with Claude (which also lets it read your claude.ai connectors), or run \`claude setup-token\` ` +
+    `in a terminal and paste the token it prints: ${settings}`
   );
 }
 

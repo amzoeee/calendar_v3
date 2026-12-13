@@ -149,7 +149,7 @@ export function tdaSetup(userId: number, access: ClaudeAccess): JobSetup {
   return {
     userId,
     job: 'tda',
-    token: access.token,
+    auth: access.auth,
     model: access.tdaModel,
     systemPrompt: TDA_SYSTEM_PROMPT,
     maxTurns: 1,

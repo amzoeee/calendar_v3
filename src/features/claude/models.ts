@@ -18,9 +18,28 @@ export function isClaudeModel(value: unknown): value is ClaudeModel {
   return CLAUDE_MODELS.some((m) => m.id === value);
 }
 
+/** One claude.ai connector as Settings shows it. */
+export interface ClaudeConnectorView {
+  id: string;
+  /** Its name without "claude.ai " in front, e.g. "Slack 1e3144ab". */
+  label: string;
+  on: boolean;
+  /** How many of its tools only read, which Claude may use. */
+  readTools: number;
+  /** How many it has that do something, which Claude never gets. */
+  otherTools: number;
+  /** From a fresh listing only. */
+  status?: 'connected' | 'failed' | 'needs-auth' | 'pending' | 'disabled';
+}
+
 /** What Settings shows; the token itself never leaves the server. */
 export interface ClaudeSettingsView {
   tokenSet: boolean;
+  /** Signed in with Claude, which is used instead of the token. */
+  signedIn: boolean;
+  /** The account's email, when Claude Code said it. */
+  loginEmail: string | null;
+  connectors: ClaudeConnectorView[];
   enabled: boolean;
   tdaModel: ClaudeModel;
   chatModel: ClaudeModel;

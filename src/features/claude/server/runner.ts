@@ -1,7 +1,9 @@
 // Runs Claude through the Claude Agent SDK, which drives a Claude Code
 // process, on one person's own plan: their setup-token goes in that process's
-// environment and nothing else of this server's does. Claude gets no built-in
-// tools (no shell, files or web), only the in-process tools a job hands it.
+// environment, or their sign-in with Claude is read from their folder, and
+// nothing else of this server's does. Claude gets no built-in tools (no
+// shell, files or web), only the in-process tools a job hands it and the
+// read-only tools of the claude.ai connectors they turned on.
 //
 // Starting the process takes seconds, so each person keeps one started
 // process per job, made with the SDK's startup(). A request takes it and a
@@ -11,15 +13,27 @@
 // each one to the person's folder, and a later request resumes it by its
 // session id. Resuming is a start-up option, so a resumed request starts its
 // own process instead of taking the waiting one.
+//
+// Connectors connect in the background after start-up, so with any on, the
+// prompt waits (a few seconds at most) until they have, and the answer
+// notes any that didn't.
 
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { AsyncResource } from 'node:async_hooks';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { query, startup, type Options, type Query, type SDKUserMessage, type WarmQuery } from '@anthropic-ai/claude-agent-sdk/core';
+import {
+  query,
+  startup,
+  type McpServerConfig,
+  type Options,
+  type Query,
+  type SDKUserMessage,
+  type WarmQuery,
+} from '@anthropic-ai/claude-agent-sdk/core';
+import { CONNECTOR_WAIT_MS, runConnectors, waitForConnectors, type SavedConnector } from './connectors';
 import { classifyFailure, type ClaudeFailure, type RunSignals } from './failure';
+import { claudeEnv, type ClaudeAuth } from './home';
 
 export type ClaudeJob = 'tda' | 'chat';
 
@@ -41,7 +55,7 @@ export interface ToolContext {
 export interface JobSetup {
   userId: number;
   job: ClaudeJob;
-  token: string;
+  auth: ClaudeAuth;
   model: string;
   systemPrompt: string;
   maxTurns: number;
@@ -52,6 +66,8 @@ export interface JobSetup {
   variant?: string;
   /** Keep each conversation on disk, so a later request can resume it. */
   resumable?: boolean;
+  /** The person's claude.ai connectors; the ones that are on load, with a sign-in. */
+  connectors?: SavedConnector[];
 }
 
 export interface RunResult {
@@ -61,66 +77,42 @@ export interface RunResult {
   timing: { warm: boolean; firstMessageMs: number | null; totalMs: number };
   /** The conversation's id, for resuming it; null when the run never started one. */
   sessionId: string | null;
+  /** Connectors that were on but didn't connect, by label: Claude answered without them. */
+  unavailable: string[];
 }
 
-// Variables the Claude Code process may need from ours. Everything else,
-// any ANTHROPIC_API_KEY included, stays out, so the person's token is the
-// only credential it can see.
-const PASSED_ENV = ['PATH', 'TMPDIR', 'LANG', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
-
-/** Where every person's config folder lives. */
-export function claudeRoot(): string {
-  return path.join(os.tmpdir(), 'trackurtime-claude');
-}
-
-/**
- * A config folder per person, so the two never share Claude Code state. Kept
- * conversations go in its projects/ folder, and the images in them in its
- * tmp/ folder (Claude Code's own temp folder, which must be private).
- */
-export function claudeHome(userId: number): string {
-  return path.join(claudeRoot(), `user-${userId}`);
-}
-
-function homeFor(userId: number): string {
-  const dir = claudeHome(userId);
-  fs.mkdirSync(path.join(dir, 'work'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'tmp'), { recursive: true, mode: 0o700 });
-  return dir;
+/** The connectors a run loads: only with a sign-in, which is what can load them. */
+function connectorsOf(setup: JobSetup) {
+  return runConnectors(setup.auth.kind === 'login' ? (setup.connectors ?? []) : []);
 }
 
 function optionsFor(setup: JobSetup, abortController: AbortController, context: ToolContext, resume?: string): Options {
-  const home = homeFor(setup.userId);
-  const passed = Object.fromEntries(PASSED_ENV.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+  const connectors = connectorsOf(setup);
+  const anyConnector = Object.keys(connectors.servers).length > 0;
+  const env = claudeEnv(setup.userId, setup.auth, { connectors: anyConnector });
   return {
     abortController,
     // An empty folder: nothing for Claude Code to pick up as a project.
-    cwd: path.join(home, 'work'),
-    env: {
-      ...passed,
-      HOME: home,
-      CLAUDE_CONFIG_DIR: home,
-      CLAUDE_CODE_TMPDIR: path.join(home, 'tmp'),
-      CLAUDE_CODE_OAUTH_TOKEN: setup.token,
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
-      CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1',
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-      ENABLE_CLAUDEAI_MCP_SERVERS: 'false',
-      // A few quick retries for a busy API; a usage limit isn't retried.
-      CLAUDE_CODE_MAX_RETRIES: '2',
-      CLAUDE_AGENT_SDK_CLIENT_APP: 'trackurtime',
-    },
+    cwd: path.join(env.HOME, 'work'),
+    env,
     model: setup.model,
     // Replaces Claude Code's own prompt, which is about coding and long.
     systemPrompt: setup.systemPrompt,
     tools: [],
-    mcpServers: setup.tools
-      ? { [setup.tools.name]: { type: 'sdk', name: setup.tools.name, instance: setup.tools.build(context) } }
-      : {},
-    allowedTools: setup.tools ? [`mcp__${setup.tools.name}__*`] : [],
+    mcpServers: {
+      ...(setup.tools ? { [setup.tools.name]: { type: 'sdk', name: setup.tools.name, instance: setup.tools.build(context) } } : {}),
+      // Each connector that's on, by its claude.ai id and address: Claude
+      // Code takes these in mcpServers, though the SDK's type leaves them out.
+      ...(connectors.servers as unknown as Record<string, McpServerConfig>),
+    },
+    allowedTools: [...(setup.tools ? [`mcp__${setup.tools.name}__*`] : []), ...connectors.allowed],
+    // A connector's tools that do something, kept out of Claude's sight.
+    ...(connectors.disallowed.length ? { disallowedTools: connectors.disallowed } : {}),
     // Anything not allowed above is refused rather than asked about: there is nobody to ask.
     permissionMode: 'dontAsk',
     settingSources: [],
+    // Only the servers above: with it, Claude Code loads none of the
+    // person's other claude.ai connectors.
     strictMcpConfig: true,
     persistSession: Boolean(setup.resumable),
     ...(resume ? { resume } : {}),
@@ -144,11 +136,12 @@ const pool = (globalPool.claudeWarm ??= new Map<string, Warm>());
 
 const poolKey = (setup: Pick<JobSetup, 'userId' | 'job'>) => `${setup.userId}:${setup.job}`;
 
-function fingerprint(setup: JobSetup): string {
-  const { token, model, systemPrompt, maxTurns, effort, variant, resumable } = setup;
+export function fingerprint(setup: JobSetup): string {
+  const { auth, model, systemPrompt, maxTurns, effort, variant, resumable } = setup;
+  const { servers, allowed, disallowed } = connectorsOf(setup);
   return crypto
     .createHash('sha256')
-    .update(JSON.stringify([token, model, systemPrompt, maxTurns, effort, variant, resumable]))
+    .update(JSON.stringify([auth, model, systemPrompt, maxTurns, effort, variant, resumable, servers, allowed, disallowed]))
     .digest('hex');
 }
 
@@ -206,16 +199,20 @@ interface Attempt {
   /** False when the process gave nothing back at all, e.g. it had exited. */
   answered: boolean;
   sessionId: string | null;
+  /** Server names of connectors that didn't connect. */
+  unavailable: string[];
 }
 
 /**
  * What the SDK takes as a prompt. Content blocks go as one user message in a
- * stream, which a waiting process takes the same as a string. Made fresh for
+ * stream, which a waiting process takes the same as a string, and so does a
+ * prompt that must wait for `gate` (connectors connecting). Made fresh for
  * each attempt, since a stream can be read only once.
  */
-function sdkPrompt(prompt: ClaudePrompt): string | AsyncIterable<SDKUserMessage> {
-  if (typeof prompt === 'string') return prompt;
+function sdkPrompt(prompt: ClaudePrompt, gate?: Promise<void>): string | AsyncIterable<SDKUserMessage> {
+  if (typeof prompt === 'string' && !gate) return prompt;
   return (async function* () {
+    await gate;
     yield { type: 'user' as const, message: { role: 'user' as const, content: prompt }, parent_tool_use_id: null };
   })();
 }
@@ -233,6 +230,12 @@ async function attempt(
   let firstMessageMs: number | null = null;
   let answered = false;
   let sessionId: string | null = null;
+  let unavailable: string[] = [];
+
+  // With connectors on, the prompt is held until they've connected.
+  const connectorNames = Object.keys(connectorsOf(setup).servers);
+  let release = () => {};
+  const gate = connectorNames.length ? new Promise<void>((resolve) => (release = resolve)) : undefined;
 
   // Tool calls run in this request's context (see ToolContext).
   const inThisRequest = AsyncResource.bind(<T>(fn: () => Promise<T>) => fn());
@@ -241,12 +244,27 @@ async function attempt(
   try {
     if (warm) {
       warm.context.run = inThisRequest;
-      q = (await warm.ready).query(sdkPrompt(prompt));
+      q = (await warm.ready).query(sdkPrompt(prompt, gate));
     } else {
-      q = query({ prompt: sdkPrompt(prompt), options: optionsFor(setup, abort, { run: inThisRequest }, resume) });
+      q = query({ prompt: sdkPrompt(prompt, gate), options: optionsFor(setup, abort, { run: inThisRequest }, resume) });
     }
   } catch (error) {
-    return { signals: { thrown: error }, text, firstMessageMs, answered, sessionId };
+    return { signals: { thrown: error }, text, firstMessageMs, answered, sessionId, unavailable };
+  }
+
+  if (gate) {
+    try {
+      const capMs = Math.min(CONNECTOR_WAIT_MS, Math.max(0, deadline - Date.now()));
+      const readiness = await waitForConnectors(q, connectorNames, capMs, setup.tools ? [setup.tools.name] : []);
+      unavailable = readiness.unavailable;
+      console.log(
+        `[claude] ${setup.job} for user ${setup.userId}: connectors ${readiness.ready.length}/${connectorNames.length} ready in ${readiness.waitedMs} ms` +
+          (unavailable.length ? `, not connected: ${unavailable.join(', ')}` : ''),
+      );
+      if (readiness.others.length) console.warn(`[claude] user ${setup.userId}'s process also has servers it wasn't given: ${readiness.others.join(', ')}`);
+    } finally {
+      release();
+    }
   }
 
   const timer = setTimeout(() => {
@@ -283,7 +301,7 @@ async function attempt(
     clearTimeout(timer);
     q.close();
   }
-  return { signals, text, firstMessageMs, answered, sessionId };
+  return { signals, text, firstMessageMs, answered, sessionId, unavailable };
 }
 
 /**
@@ -308,12 +326,14 @@ export async function runClaude(
   // Ready for this person's next request.
   warmUp(setup);
 
-  const failure = classifyFailure(result.signals, timeZone) ?? (result.text == null ? { kind: 'error' as const, reason: 'Claude gave no answer' } : null);
+  const failure =
+    classifyFailure(result.signals, timeZone, setup.auth.kind) ?? (result.text == null ? { kind: 'error' as const, reason: 'Claude gave no answer' } : null);
   const timing = { warm: Boolean(warm) && result.answered, firstMessageMs: result.firstMessageMs, totalMs: Date.now() - started };
   console.log(
     `[claude] ${setup.job} for user ${setup.userId} on ${setup.model}: ${timing.warm ? 'warm' : 'cold'}${resume ? ', resumed' : ''}, ` +
       `first message ${timing.firstMessageMs ?? '-'} ms, done in ${timing.totalMs} ms` +
       (failure ? `, failed (${failure.kind}): ${failure.detail ?? failure.reason}` : ''),
   );
-  return { text: failure ? null : result.text, failure, timing, sessionId: result.sessionId };
+  const labels = connectorsOf(setup).labels;
+  return { text: failure ? null : result.text, failure, timing, sessionId: result.sessionId, unavailable: result.unavailable.map((name) => labels[name] ?? name) };
 }

@@ -306,9 +306,9 @@ with the fixed rules and the reply ends with a small line saying why, e.g.
 from `/claude` or `/tda`, are private unless you ask for your public list; a
 typed `tda` stays public. `/claude`'s reply is only shown to you.
 
-Without a token, `/claude` replies with how to set one up: run `claude
-setup-token` on your computer and paste the token in Settings → Claude in
-Discord. The main README's [Claude in Discord](../README.md#claude-in-discord)
+Without a token or a sign-in, `/claude` replies with how to set one up: Sign
+in with Claude in Settings → Claude in Discord, or run `claude setup-token` on
+your computer and paste the token there. The main README's [Claude in Discord](../README.md#claude-in-discord)
 section has the details.
 
 ## Reminder DMs

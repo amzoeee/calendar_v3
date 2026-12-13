@@ -149,6 +149,9 @@ export const USAGE_CATALOG = {
   'claude.token_remove': { group: 'Claude', label: 'Remove setup-token' },
   'claude.toggle': { group: 'Claude', label: 'Turn Claude on / off' },
   'claude.model': { group: 'Claude', label: 'Change a model' },
+  'claude.sign_in': { group: 'Claude', label: 'Sign in with Claude' },
+  'claude.sign_out': { group: 'Claude', label: 'Sign out of Claude' },
+  'claude.connector': { group: 'Claude', label: 'Turn a connector on / off' },
 
   'undo.event': { group: 'Undo', label: 'Undo event delete' },
   'undo.tag': { group: 'Undo', label: 'Undo tag delete' },
