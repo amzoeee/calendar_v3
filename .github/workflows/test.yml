@@ -17,7 +17,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            bot/package-lock.json
       - run: npm ci
+      # The bot's tests load discord.js from the bot's own packages.
+      - run: npm ci --prefix bot
       - run: npm test
 
   build:
