@@ -115,8 +115,9 @@ at messages that start with one of those words, so nothing else costs a call.
   there's no button.
 - Problems (unknown `#tag` or `~list`, no such task number, no title) get a
   short reply that deletes itself after a few seconds.
-- `tdl` replies with a link to your pinned list, since that's already the
-  answer. Use `/tdl` for everything.
+- `tdl` replies with a copy of your public list as it is right now, the same
+  text as the pinned one. The copy isn't updated afterwards; the pin is. Use
+  `/tdl` for everything, private tasks included.
 - `tdc`, `tdr`, `tdpublic` and `tdprivate` take any of your task numbers,
   private ones included. The channel only sees the number and the ✅.
 - `cl` is `/claude` answered in the channel: the bot shows "typing…" while

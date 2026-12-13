@@ -5,7 +5,7 @@
 
 const { PermissionFlagsBits } = require('discord.js');
 const { claudeFailureText, claudeOffText, splitAnswer } = require('./reply');
-const { addFailureText, isHomeChannel, parseTypedCommand, typedAddedText } = require('./todos');
+const { addFailureText, isHomeChannel, listText, parseTypedCommand, typedAddedText } = require('./todos');
 
 const ERROR_SECONDS = 8;
 const POINTER_SECONDS = 15;
@@ -73,17 +73,15 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
     await succeed(message);
   };
 
-  async function pointToList(message, _typed, status) {
-    const pin = status.todoPins?.channel;
-    if (pin?.channelId === message.channelId) {
-      const url = `https://discord.com/channels/${message.guildId}/${pin.channelId}/${pin.messageId}`;
-      return shortReply(message, `your public list is pinned here: ${url}\n\`/tdl\` shows everything, only to you`, POINTER_SECONDS);
-    }
-    if (status.todoPins?.channelError) {
-      return shortReply(message, `i couldn't pin your list here, ${status.todoPins.channelError}\nit's in our DM`, POINTER_SECONDS);
-    }
-    requestPinSync();
-    return shortReply(message, "your list isn't up yet, it'll be pinned here in a few seconds", POINTER_SECONDS);
+  /**
+   * `tdl`: a copy of the public list as it is right now, the same text as the
+   * pinned one. It isn't kept up to date; the pin is.
+   */
+  async function showList(message) {
+    const result = await api.listTodos(message.author.id);
+    if (!result.ok) return fail(message, appFailure(result));
+    const content = listText(result.tasks, config.publicUrl, { channel: true, owner: message.author.username });
+    await message.reply({ content, allowedMentions: NO_PINGS });
   }
 
   /**
@@ -125,7 +123,7 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
     tdr: byNumber(api.removeTodo),
     tdpublic: byNumber((id, number) => api.setTodoPublic(id, number, true)),
     tdprivate: byNumber((id, number) => api.setTodoPublic(id, number, false)),
-    tdl: pointToList,
+    tdl: showList,
     cl: ask,
   };
 
