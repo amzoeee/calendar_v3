@@ -10,7 +10,7 @@ import { getTags } from '@/features/tags/server/queries';
 import { findMergeNeighbour, parseLogText } from '@/lib/discord-log';
 import { planPendingMerge } from '@/lib/merge-pending';
 import { isValidTimeZone, setMcpTokenTimeZone, type McpCaller } from '@/lib/mcp-tokens';
-import { approvePendingImport, discardPendingImport } from '@/lib/pending-import';
+import { approvePendingImport, discardPendingImport, unapprovePendingImport, type ApprovedImport } from '@/lib/pending-import';
 import { dropStagesIfNothingPending } from '@/lib/discord-markers';
 import { dateStrInTimeZone } from '@/lib/timezone';
 import { track } from '@/lib/usage';
@@ -61,6 +61,39 @@ async function resolveTag(userId: number, name: string | null | undefined): Prom
 }
 
 /** The caller's rows for `ids`, pending included, widened to whole series when `scope` is "series". */
+const approvedImportSchema = z.object({
+  ids: z.array(z.number().int()),
+  absorbed: z.array(
+    z.object({
+      id: z.number().int(),
+      startDatetime: z.string(),
+      endDatetime: z.string(),
+      title: z.string(),
+      description: z.string().nullable(),
+      tag: z.string().nullable(),
+      userId: z.number().int(),
+      recurrenceId: z.string().nullable(),
+      rrule: z.string().nullable(),
+      originalStart: z.string().nullable(),
+      isPending: z.number().int(),
+      createdAt: z.string().nullable(),
+    }),
+  ),
+  extended: z.array(z.object({ id: z.number().int(), endDatetime: z.string() })),
+  stageIds: z.array(z.number().int()),
+});
+
+// Opaque to the model, so it passes the value back rather than editing it.
+const encodeUndo = (snapshot: ApprovedImport) => Buffer.from(JSON.stringify(snapshot)).toString('base64url');
+
+function decodeUndo(undo: string): ApprovedImport {
+  try {
+    return approvedImportSchema.parse(JSON.parse(Buffer.from(undo, 'base64url').toString('utf8')));
+  } catch {
+    throw new Error('`undo` isn\'t a value approve_pending returned.');
+  }
+}
+
 async function targetRows(userId: number, ids: number[], scope: 'this' | 'series') {
   const own = await db
     .select()
@@ -431,7 +464,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
       description:
         'Approves every pending event, the same as Approve in the app\'s import review: they join the calendar and totals, ' +
         'back-to-back events with the same name merge, and a first event matching the one right before it extends that event. ' +
-        'Can\'t be undone here, so check get_pending_events first.',
+        'Returns `undo`, which unapprove_pending takes to put them back in pending.',
       inputSchema: {},
     },
     run('mcp.approve_pending', async () => {
@@ -452,6 +485,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
       return {
         approved_count: approved.length,
         approved: approved.slice(0, MAX_LISTED).map((r) => eventOut(r, caller.timeZone)),
+        undo: encodeUndo(result),
         ...(result.absorbed.length ? { merged_count: result.absorbed.length } : {}),
         ...(neighbour
           ? {
@@ -465,6 +499,29 @@ export function buildMcpServer(caller: McpCaller): McpServer {
             }
           : {}),
       };
+    }),
+  );
+
+  server.registerTool(
+    'unapprove_pending',
+    {
+      description:
+        'Undoes approve_pending, the same as Undo after Approve in the app: the events go back to pending, merged ones are split out ' +
+        'again and an event it extended gets its old end back. A Discord `---` marker the bot already posted stays posted.',
+      inputSchema: {
+        undo: z.string().min(1).describe('The `undo` value approve_pending returned, unchanged.'),
+      },
+    },
+    run('mcp.unapprove_pending', async ({ undo }: { undo: string }) => {
+      const snapshot = decodeUndo(undo);
+      unapprovePendingImport(userId, snapshot);
+      changed();
+      const rows = await db
+        .select()
+        .from(events)
+        .where(and(eq(events.userId, userId), eq(events.isPending, 1)))
+        .orderBy(asc(events.startDatetime));
+      return { pending: rows.map((r) => eventOut(r, caller.timeZone)) };
     }),
   );
 
