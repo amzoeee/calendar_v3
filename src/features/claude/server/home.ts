@@ -59,7 +59,11 @@ export function claudeEnv(userId: number, auth: ClaudeAuth | null, { connectors 
   const passed = Object.fromEntries(PASSED_ENV.filter((k) => process.env[k]).map((k) => [k, process.env[k]!]));
   return {
     ...passed,
-    HOME: home,
+    // On macOS Claude Code keeps a sign-in in the login keychain, which it
+    // finds under the real home folder; another HOME makes macOS ask to create
+    // a keychain. CLAUDE_CONFIG_DIR still keeps each person's files, and their
+    // keychain entry, apart. Elsewhere a sign-in is a file in CLAUDE_CONFIG_DIR.
+    HOME: process.platform === 'darwin' ? os.homedir() : home,
     CLAUDE_CONFIG_DIR: home,
     CLAUDE_CODE_TMPDIR: path.join(home, 'tmp'),
     ...(auth?.kind === 'token' ? { CLAUDE_CODE_OAUTH_TOKEN: auth.token } : {}),
