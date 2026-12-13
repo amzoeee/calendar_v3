@@ -37,6 +37,9 @@ const DUE_HELP = 'YYYY-MM-DD for a day, or YYYY-MM-DDTHH:MM in your timezone for
 const REPEAT_HELP =
   'How it repeats: a phrase like "every mon", "every other week", "every 3rd fri", "daily", or an RRULE like ' +
   '"FREQ=WEEKLY;INTERVAL=1;BYDAY=MO". A repeat needs a due date, its first occurrence.';
+const PUBLIC_HELP =
+  'true puts it on the person\'s public list, pinned in their Discord home channel for others to see; false keeps it ' +
+  'private (their DM list and the web app only).';
 const TASK_REF = {
   number: z.number().int().min(1).optional().describe('The task\'s number from list_tasks, the same as in Discord.'),
   id: z.number().int().optional().describe('The task\'s id, which also reaches subtasks and completed tasks.'),
@@ -44,7 +47,9 @@ const TASK_REF = {
 
 export const TASK_INSTRUCTIONS =
   'Tasks (list_tasks, add_task, update_task, complete_task, remove_task) are the to-do list. Open top-level tasks carry ' +
-  'numbers, the same ones the Discord bot shows; a number is freed when its task is done or removed.';
+  'numbers, the same ones the Discord bot shows; a number is freed when its task is done or removed. A public task also shows ' +
+  'in the list pinned in the person\'s Discord home channel, where others can see it; a private one only in their DM list ' +
+  'and the web app. New tasks are private unless the person asks for their public list.';
 
 interface TaskRow {
   id: number;
@@ -58,6 +63,7 @@ interface TaskRow {
   dueAsap: number;
   rrule: string | null;
   completedAt: string | null;
+  isPublic: number;
   boardName: string;
 }
 
@@ -73,6 +79,7 @@ const taskColumns = {
   dueAsap: tasks.dueAsap,
   rrule: tasks.rrule,
   completedAt: tasks.completedAt,
+  isPublic: tasks.isPublic,
   boardName: taskBoards.name,
 };
 
@@ -108,6 +115,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         board: r.boardName,
         tags: (tagIds[r.id] ?? []).map((id) => names.get(id)).filter(Boolean),
         priority: PRIORITY_NAMES[r.priority] ?? 'none',
+        public: r.isPublic === 1,
         due,
         ...(r.dueAsap ? { asap: true } : {}),
         ...(overdue ? { overdue: true } : {}),
@@ -197,7 +205,8 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     {
       description:
         'Lists open top-level tasks in the order the Discord list shows them: high priority first, then ASAP, then soonest due, then undated. ' +
-        'Each has its number, board, tags, priority, due (a date, or a time with offset), repeat, and overdue when it is.',
+        'Each has its number, board, tags, priority, public (shown in the Discord home channel too), due (a date, or a time with offset), ' +
+        'repeat, and overdue when it is.',
       inputSchema: {
         board: z.string().optional().describe('Only this board.'),
         due_before: z.string().optional().describe(`Only tasks due before this (ASAP ones included). ${DUE_HELP}`),
@@ -247,6 +256,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         due: z.string().optional().describe(DUE_HELP),
         asap: z.boolean().optional().describe('Due as soon as possible, instead of a date.'),
         repeat: z.string().optional().describe(REPEAT_HELP),
+        public: z.boolean().optional().describe(`${PUBLIC_HELP} Default false: private. Goes with \`text\` or \`title\`.`),
       },
     },
     run('mcp.add_task', async (args: {
@@ -258,6 +268,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       due?: string;
       asap?: boolean;
       repeat?: string;
+      public?: boolean;
     }) => {
       if (!args.text === !args.title) throw new Error('Give exactly one of `text` or `title`.');
       const fields = [args.board, args.tags, args.priority, args.due, args.asap, args.repeat];
@@ -284,7 +295,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         };
       }
 
-      const result = await addTodo(userId, tz(), args.text ?? null, parsed);
+      const result = await addTodo(userId, tz(), args.text ?? null, parsed, args.public ?? false);
       if (!result.ok) {
         switch (result.error) {
           case 'no_title':
@@ -303,7 +314,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     'update_task',
     {
       description:
-        'Changes a task\'s title, board, tags, priority, due date or repeat. Fields left out are kept; due null clears the date ' +
+        'Changes a task\'s title, board, tags, priority, due date, repeat or whether it is public. Fields left out are kept; due null clears the date ' +
         '(and any repeat), repeat null stops it repeating, tags replaces the whole set. Returns the previous values, so it can be put back.',
       inputSchema: {
         ...TASK_REF,
@@ -314,6 +325,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         due: z.string().nullable().optional().describe(DUE_HELP),
         asap: z.boolean().optional().describe('true makes it due as soon as possible, clearing the date.'),
         repeat: z.string().nullable().optional().describe(REPEAT_HELP),
+        public: z.boolean().optional().describe(PUBLIC_HELP),
       },
       annotations: { idempotentHint: true },
     },
@@ -327,11 +339,12 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       due?: string | null;
       asap?: boolean;
       repeat?: string | null;
+      public?: boolean;
     }) => {
       const id = await taskId(args);
       const before = await loadTask(id);
-      const { title, board, tags, priority, due, asap, repeat } = args;
-      if ([title, board, tags, priority, due, asap, repeat].every((v) => v === undefined)) throw new Error('Nothing to change.');
+      const { title, board, tags, priority, due, asap, repeat, public: isPublic } = args;
+      if ([title, board, tags, priority, due, asap, repeat, isPublic].every((v) => v === undefined)) throw new Error('Nothing to change.');
       if (asap && due) throw new Error('A task is either ASAP or due on a date, not both.');
 
       // Everything is read before anything is written, so a bad field changes nothing.
@@ -341,12 +354,13 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       const dueAfter = asap ? null : newDue !== undefined ? newDue : (before.row.dueDatetime ?? newRepeat?.first ?? null);
       if (newRepeat && !dueAfter) throw new Error('A repeat needs a due date, its first occurrence.');
 
-      if (title !== undefined || priority !== undefined) {
+      if (title !== undefined || priority !== undefined || isPublic !== undefined) {
         await db
           .update(tasks)
           .set({
             ...(title !== undefined ? { title } : {}),
             ...(priority !== undefined ? { priority: PRIORITY_NAMES.indexOf(priority) } : {}),
+            ...(isPublic !== undefined ? { isPublic: isPublic ? 1 : 0 } : {}),
           })
           .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
       }

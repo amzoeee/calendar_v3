@@ -9,8 +9,8 @@ completes and lists trackurtime tasks, see [To-dos](#to-dos).
 
 | Command | What it does |
 | --- | --- |
-| `/link` | Gives you a one-time code to connect this Discord account to a trackurtime account. |
-| `/profile` | Shows your linked trackurtime account, Discord username, timezone, `/remind-log` and `/remind-fetch` settings, whether a `---` is posted after approving, and where your to-do list is pinned. |
+| `/link` | Gives you a one-time code to connect this Discord account to a trackurtime account. The channel you run it in becomes your [home channel](#the-home-channel). |
+| `/profile` | Shows your linked trackurtime account, Discord username, timezone, `/remind-log` and `/remind-fetch` settings, whether a `---` is posted after approving, your home channel and your two pinned to-do lists. |
 | `/fetch [date] [merge] [military] [lookback]` | Reads back through the channel until it hits a `---` marker, takes your lines that start with a valid time, and stages them. |
 | `/marker on:true\|false` | Choose whether a `---` gets posted in the channel after you approve a staged log. |
 | `/delete-marker [lookback]` | Deletes the newest `---` in the channel, for when one went up by mistake, so the next `/fetch` reads past it again. |
@@ -20,15 +20,17 @@ completes and lists trackurtime tasks, see [To-dos](#to-dos).
 | `/clear` | Throws away every event you have staged but not approved yet, same as discarding in the web UI. The reply to a `/fetch` also has a button that does this. |
 | `/remind-log length [persistent]` | Pings you in this channel whenever you go `length` without a log line here. `length:off` turns it off. |
 | `/remind-fetch length [persistent]` | Pings you in this channel whenever you go `length` without running `/fetch`. `length:off` turns it off. |
-| `/tda task` | Adds a task, e.g. `/tda essay fri 5pm !h #reading ~school`. |
+| `/tda task` | Adds a private task, e.g. `/tda essay fri 5pm !h #reading ~school`. |
 | `/tdc number` | Completes task `number`. Autocompletes your open tasks. |
 | `/tdr number` | Removes task `number` without completing it. Autocompletes too. |
-| `/tdl` | Lists your open tasks. |
-| `/todo-pin where:here\|dm\|off` | Keeps a pinned copy of your list in this channel, in a DM with the bot, or nowhere. |
+| `/tdl` | Lists all your open tasks, public and private. |
+| `/tdpublic number` | Makes task `number` public, so it shows in your home channel's list. Autocompletes too. |
+| `/tdprivate number` | Makes task `number` private again. Autocompletes too. |
 | `/claude ask` | Asks Claude to answer a question or make changes, e.g. `/claude move my essay to friday and add gym every mon 7am`. See [Claude](#claude). |
 
-All replies are ephemeral — only you see them — except `/log`'s line and the
-`/todo-pin` list, which are posted to the channel.
+All replies are ephemeral — only you see them — except `/log`'s line.
+In your home channel you can also type the to-do commands without the slash,
+see [Typed commands](#typed-commands).
 
 ## To-dos
 
@@ -58,8 +60,8 @@ Times are read in your link's timezone (see [Timezones](#timezones)).
 
 ### Numbers
 
-Every open top-level task has a number, shown in `/tdl` and used by `/tdc` and
-`/tdr`. A task keeps its number until it's completed or removed, and a new
+Every open top-level task has a number, shown in `/tdl` and used by `/tdc`,
+`/tdr`, `/tdpublic` and `/tdprivate`. A task keeps its number until it's completed or removed, and a new
 task takes the smallest free one, so numbers stay short. Tasks added in the web
 app get numbers too. A repeating task keeps its number when completed, since
 it moves to its next date rather than closing. `/tdc` also completes the task's
@@ -67,21 +69,79 @@ subtasks, like ticking it in the web app.
 
 `/tdl` sorts high priority first, then by deadline, with undated tasks last.
 
-### The pinned list
+### The home channel
 
-`/todo-pin where:here` posts your list in the channel and pins it.
-`where:dm` does the same in a DM with the bot, so only you see it.
-`where:off` deletes it. Running it again moves the list and deletes the old
-one. The bot edits the message whenever a task changes: at once for changes
-made from Discord, and within `TODO_POLL_SECONDS` for changes made in the web
-app. It also redraws at your midnight so "Today" and "Tomorrow" stay right. If
-someone deletes the message, the bot posts and pins a new one on the next
-change.
+The channel you run `/link` in becomes your home channel. Running `/link`
+again somewhere else moves it there and keeps every other setting; running it
+in a DM keeps the one you had. `/profile` shows it. Several people can share
+one home channel. `/fetch` and the reminders don't use it.
 
-In a server, the bot needs **View Channel**, **Send Messages** and **Pin
-Messages** in that channel. Discord split Pin Messages off Manage Messages in
-August 2025 and has required it since February 23, 2026; if it's missing,
-`/todo-pin` says so and pins nothing.
+### Public and private tasks
+
+Every task is public or private. Public tasks show in the list pinned in your
+home channel, where others can see them. Private ones only show in your DM
+list, `/tdl` and the web app.
+
+- A typed `tda` in your home channel adds a **public** task.
+- `/tda` adds a **private** task, wherever you run it.
+- A task added in the web app follows Settings → Discord Bot → "New tasks from
+  the web app are", which starts at private. The composer's details panel can
+  change it for one task.
+- Anything else that makes tasks (`/claude`, Claude reading `/tda`, the MCP
+  server) makes them private unless it says otherwise. Claude's task tools
+  take a `public` setting, so "add this to my public list" works.
+- With Claude on, a typed `tda` is still public: Claude reads the line, the
+  typed command decides who sees it.
+
+Switch a task with `/tdpublic 3` or `/tdprivate 3`, typed `tdpublic 3` or
+`tdprivate 3` in your home channel, or the Private / Public toggle in the web
+app's edit dialog. Subtasks aren't on the Discord lists, so they have no toggle.
+
+### Typed commands
+
+In your home channel, the same commands work typed as a normal message:
+`tda essay fri !h`, `tdc 3`, `tdr 3`, `tdl`, `tdpublic 3`, `tdprivate 3`. The
+command word can be in any case and has to come first. Anywhere else, or typed
+by someone whose home channel this isn't, they're ignored. The bot only looks
+at messages that start with one of those words, so nothing else costs a call.
+
+- On success the bot reacts ✅ and both lists update. There's no reply.
+- A `tda` that read a date also gets a short reply saying what it read, with
+  the "not a date" button. Only you can press it, and the reply deletes itself
+  after a minute.
+- With Claude on, a `tda` Claude couldn't read gets the same short reply with
+  the fixed-rules line (see [Claude](#claude)), gone after a few seconds when
+  there's no button.
+- Problems (unknown `#tag` or `~list`, no such task number, no title) get a
+  short reply that deletes itself after a few seconds.
+- `tdl` replies with a link to your pinned list, since that's already the
+  answer. Use `/tdl` for everything.
+- `tdc`, `tdr`, `tdpublic` and `tdprivate` take any of your task numbers,
+  private ones included. The channel only sees the number and the ✅.
+
+If the bot has **Manage Messages** in the channel, it deletes your command a
+few seconds after the ✅, so the channel stays just the list. Without it your
+messages stay. Failed commands are never deleted, so you can see what to fix.
+
+### The pinned lists
+
+Once you're linked, the bot keeps two lists pinned, with nothing to turn on:
+
+- **In your home channel:** your public tasks, headed with your username.
+- **In your DM with the bot:** every task. Public ones have 🌐 after the title.
+
+The bot edits both whenever a task changes: at once for changes made from
+Discord, and within `TODO_POLL_SECONDS` for changes made in the web app. It
+also redraws them at your midnight, so "Today" and "Tomorrow" stay right and
+yesterday's struck-through tasks drop off. If someone deletes one, the bot
+posts and pins a new one on the next change. When your home channel moves,
+the old channel list is deleted and a new one is pinned in the new channel.
+
+In your home channel the bot needs **View Channel**, **Send Messages** and
+**Pin Messages**. Discord split Pin Messages off Manage Messages in August 2025
+and has required it since February 23, 2026. If one is missing, the bot DMs
+you once saying which, `/profile` shows it, and the DM list carries on as
+normal. It tries again on the next task change, or when you rerun `/link`.
 
 ## `/log`
 
@@ -196,13 +256,15 @@ connected it, and answer questions about any of that. The reply shows
 and then Claude's answer. An answer over Discord's 2000 characters arrives in
 several messages.
 
-With Claude on, `/tda` also has Claude read the line, so phrasing the fixed
+With Claude on, `/tda` and a typed `tda` also have Claude read the line, so phrasing the fixed
 rules don't know can still get a date. Claude fills in the same things the rules do and only uses boards and tags you
 have. If it can't (the plan's usage limit is reached, the token stopped
 working, it took too long, or its answer didn't check out), the task is added
 with the fixed rules and the reply ends with a small line saying why, e.g.
 `read with the fixed rules: your Claude plan's usage limit is reached, resets
-3:45pm`. The "not a date" button works the same either way.
+3:45pm`. The "not a date" button works the same either way. Tasks Claude adds,
+from `/claude` or `/tda`, are private unless you ask for your public list; a
+typed `tda` stays public. `/claude`'s reply is only shown to you.
 
 Without a token, `/claude` replies with how to set one up: run `claude
 setup-token` on your computer and paste the token in Settings → Claude in
@@ -239,8 +301,11 @@ existed show no zone and fall back to the calendar's own.
    Gateway Intents*. Without it every message reads as empty and `/fetch`
    finds nothing.
 4. **OAuth2** -> **URL Generator**: tick the `bot` and `applications.commands`
-   scopes, then the `Send Messages`, `Read Message History` and `Pin Messages`
-   bot permissions (`Pin Messages` is only needed for `/todo-pin` in a server).
+   scopes, then the `View Channels`, `Send Messages`, `Read Message History`,
+   `Pin Messages` and `Add Reactions` bot permissions. `Pin Messages` is for
+   the list in your home channel, and `Add Reactions` for the ✅ on typed
+   commands (without it the bot replies "done ✅" instead). Add `Manage
+   Messages` too if you want typed commands deleted once they've run.
    Open the generated URL to add the bot to a server. Repeat for as many
    servers as you like — the bot registers its commands globally and keys
    everything off Discord user IDs, not servers.
@@ -277,5 +342,5 @@ alongside `SECRET_KEY`.
 | `FETCH_MAX_MESSAGES` | no | `10000` | How far back `/fetch` will look for a marker. |
 | `FETCH_POST_MARKER` | no | `true` | Kill switch for markers across the whole bot. Individual accounts opt out with `/marker`. |
 | `MARKER_POLL_SECONDS` | no | `15` | How often it checks for newly approved batches. |
-| `TODO_POLL_SECONDS` | no | `15` | How often it checks for task changes made in the web app, to update pinned lists. |
+| `TODO_POLL_SECONDS` | no | `15` | How often it checks for task changes made in the web app, to update the pinned lists. |
 | `MESSAGE_POLL_SECONDS` | no | `15` | How often it checks for messages Claude queued with `message_me_on_discord`. |

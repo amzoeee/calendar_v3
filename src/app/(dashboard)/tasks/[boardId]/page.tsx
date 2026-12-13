@@ -5,6 +5,7 @@ import TasksClient from './TasksClient';
 import {
   ensureDefaultBoard,
   getBoards,
+  getNewTasksPublic,
   getTagsByTask,
   getTaskRows,
   getTaskTagOptions,
@@ -130,6 +131,7 @@ export default async function TasksBoardPage({ params }: PageProps) {
       }
       rows={rows}
       remindersOnly={remindersOnly}
+      newTasksPublic={await getNewTasksPublic(session.userId)}
     />
   );
 }

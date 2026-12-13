@@ -61,6 +61,7 @@ import {
   restoreTaskDeadlineAction,
   setTaskReminderActiveAction,
   setTaskPriorityAction,
+  setTaskPublicAction,
 } from '@/features/tasks/server/actions';
 import { dateToServerDbString, pacificDbStringToDate } from '@/lib/timezone';
 import { formatDue, displayTitle } from '@/lib/taskSchedule';
@@ -76,6 +77,7 @@ import SchedulePicker from '@/features/tasks/components/SchedulePicker';
 import RepeatPicker from '@/features/tasks/components/RepeatPicker';
 import TagPicker from '@/features/tasks/components/TagPicker';
 import PriorityPicker from '@/features/tasks/components/PriorityPicker';
+import VisibilityPicker from '@/features/tasks/components/VisibilityPicker';
 import { asPriority } from '@/features/tasks/priority';
 import BoardNameDialog from '@/features/tasks/components/BoardNameDialog';
 
@@ -86,6 +88,7 @@ interface TasksClientProps {
   availableTags: TaskTag[];
   tagsByTask: Record<number, number[]>;
   remindersOnly: boolean;
+  newTasksPublic: boolean;
 }
 
 export default function TasksClient({
@@ -95,6 +98,7 @@ export default function TasksClient({
   availableTags,
   tagsByTask,
   remindersOnly: initialRemindersOnly,
+  newTasksPublic,
 }: TasksClientProps) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -410,6 +414,12 @@ export default function TasksClient({
     run(() => setTaskPriorityAction(row.id, priority));
   };
 
+  const setPublic = (row: TaskRow, isPublic: boolean) => {
+    if (Boolean(row.isPublic) === isPublic) return;
+    patchLocal([row.id], { isPublic: isPublic ? 1 : 0 });
+    run(() => setTaskPublicAction(row.id, isPublic));
+  };
+
   const setReminderActive = (row: TaskRow, active: boolean) => {
     patchLocal([row.id], { remindAt: active ? dateToServerDbString(new Date()) : null });
     run(() => setTaskReminderActiveAction(row.id, active));
@@ -541,6 +551,7 @@ export default function TasksClient({
     run,
     setVirtualSort,
     remindersOnly,
+    newTasksPublic,
     setRemindersOnly,
     editingId,
     setEditingId,
@@ -761,6 +772,14 @@ export default function TasksClient({
             <span className="text-[11px] md:text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Priority</span>
             <PriorityPicker value={asPriority(selected.priority)} onChange={(p) => setPriority(selected, p)} />
           </div>
+
+          {/* Only top-level tasks are on the Discord lists. */}
+          {selected.parentId == null && (
+            <div className="space-y-1">
+              <span className="text-[11px] md:text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Discord</span>
+              <VisibilityPicker value={selected.isPublic === 1} onChange={(v) => setPublic(selected, v)} />
+            </div>
+          )}
 
           <SchedulePicker
             key={`sched-${selected.id}`}

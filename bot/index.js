@@ -6,9 +6,7 @@ const {
   GatewayIntentBits,
   InteractionContextType,
   MessageFlags,
-  PermissionFlagsBits,
   REST,
-  RESTJSONErrorCodes,
   Routes,
   SlashCommandBuilder,
 } = require('discord.js');
@@ -29,6 +27,8 @@ const {
 } = require('./reply');
 const { createReminders, formatLength, parseLength } = require('./remind');
 const { addFailureText, addedText, listText, matchChoices } = require('./todos');
+const { createPinSync } = require('./todo-pins');
+const { createTypedTodos } = require('./typed-todos');
 
 // en-CA formats as YYYY-MM-DD, the shape the calendar wants.
 function dateStrInZone(date, timeZone) {
@@ -87,14 +87,15 @@ const remindCommand = (kind, description) =>
       option.setName('persistent').setDescription(`keep pinging every length until you ${kind}, defaults to true`),
     );
 
-// /tdc and /tdr pick a task by number, with the open ones offered as you type.
+// /tdc, /tdr, /tdpublic and /tdprivate pick a task by number, with the open
+// ones offered as you type.
 const taskNumberOption = (description) => (option) =>
   option.setName('number').setDescription(description).setRequired(true).setMinValue(1).setAutocomplete(true);
 
 const commands = [
   new SlashCommandBuilder()
     .setName('link')
-    .setDescription('get a code to connect this discord account to your trackurtime account'),
+    .setDescription('get a code to connect this discord account to trackurtime, and make this your home channel'),
   new SlashCommandBuilder()
     .setName('profile')
     .setDescription('show your linked account, timezone and reminder settings'),
@@ -157,7 +158,7 @@ const commands = [
   remindCommand('fetch', 'ping you in this channel whenever you go this long without running fetch'),
   new SlashCommandBuilder()
     .setName('tda')
-    .setDescription('add a task, like: essay fri 5pm !h #reading ~school')
+    .setDescription('add a private task, like: essay fri 5pm !h #reading ~school')
     .addStringOption((option) =>
       option
         .setName('task')
@@ -173,7 +174,15 @@ const commands = [
     .setName('tdr')
     .setDescription('remove a task by its number, without completing it')
     .addIntegerOption(taskNumberOption('the task to remove')),
-  new SlashCommandBuilder().setName('tdl').setDescription('show your to-do list, only you see it'),
+  new SlashCommandBuilder().setName('tdl').setDescription('show your whole to-do list, only you see it'),
+  new SlashCommandBuilder()
+    .setName('tdpublic')
+    .setDescription("show a task in your home channel's pinned list")
+    .addIntegerOption(taskNumberOption('the task to make public')),
+  new SlashCommandBuilder()
+    .setName('tdprivate')
+    .setDescription("keep a task out of your home channel's pinned list")
+    .addIntegerOption(taskNumberOption('the task to make private')),
   new SlashCommandBuilder()
     .setName('claude')
     .setDescription('ask Claude about your tasks, time and calendar, or have it change them')
@@ -183,20 +192,6 @@ const commands = [
         .setDescription('like: move my essay to friday and add gym every mon 7am')
         .setRequired(true)
         .setMaxLength(2000),
-    ),
-  new SlashCommandBuilder()
-    .setName('todo-pin')
-    .setDescription('keep your to-do list pinned, updated whenever a task changes')
-    .addStringOption((option) =>
-      option
-        .setName('where')
-        .setDescription('this channel, a DM with me, or off')
-        .setRequired(true)
-        .addChoices(
-          { name: 'this channel', value: 'here' },
-          { name: 'a DM with me', value: 'dm' },
-          { name: 'off', value: 'off' },
-        ),
     ),
 ].map((command) => command.toJSON());
 
@@ -413,7 +408,9 @@ const handleRemind = (kind) => async (interaction) => {
 };
 
 async function handleLink(interaction) {
-  const result = await api.createLinkCode(interaction.user.id, interaction.user.tag);
+  // The channel /link is run in becomes the home channel; a DM keeps the old one.
+  const homeChannelId = interaction.inGuild() ? interaction.channelId : null;
+  const result = await api.createLinkCode(interaction.user.id, interaction.user.tag, homeChannelId);
   if (!result.ok) {
     await interaction.editReply(`could not reach trackurtime :( (error: ${result.error || result.status})`);
     return;
@@ -423,9 +420,13 @@ async function handleLink(interaction) {
     ? `\n\nthis discord account is currently linked to **${result.currentUsername}**, redeeming a new code replaces it!`
     : '';
 
+  const homeNote = homeChannelId
+    ? '\n\nthis channel becomes your home channel: your public tasks get pinned here, and typed `tda`, `tdc`, `tdr` and `tdl` work here'
+    : '\n\nrun `/link` in a server channel instead to make it your home channel';
+
   await interaction.editReply(
     `your code is **${result.code}**, good for 15 minutes\n\n` +
-      `paste it into the Discord Bot section at ${config.publicUrl}/settings${relinkNote}`,
+      `paste it into the Discord Bot section at ${config.publicUrl}/settings${relinkNote}${homeNote}`,
   );
 }
 
@@ -888,16 +889,18 @@ function appFailure(result) {
 
 const NOT_A_DATE_PREFIX = 'not-a-date:';
 
-const notADateRow = (taskId, dateText) =>
+// `ownerId` is set on a reply everyone in the channel can see, so only the
+// person who added the task can press it. A /tda reply is ephemeral anyway.
+const notADateRow = (taskId, dateText, ownerId = null) =>
   new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId(`${NOT_A_DATE_PREFIX}${taskId}`)
+      .setCustomId(`${NOT_A_DATE_PREFIX}${taskId}${ownerId ? `:${ownerId}` : ''}`)
       .setLabel(`"${dateText}" is not a date`.slice(0, 80))
       .setStyle(ButtonStyle.Secondary),
   );
 
 async function handleTda(interaction) {
-  const result = await api.addTodo(interaction.user.id, interaction.options.getString('task'));
+  const result = await api.addTodo(interaction.user.id, interaction.options.getString('task'), false);
   if (!result.ok) {
     await interaction.editReply(result.status === 422 ? addFailureText(result) : appFailure(result));
     return;
@@ -910,9 +913,13 @@ async function handleTda(interaction) {
 }
 
 async function handleNotADateButton(interaction) {
+  const [taskId, ownerId] = interaction.customId.slice(NOT_A_DATE_PREFIX.length).split(':');
+  if (ownerId && ownerId !== interaction.user.id) {
+    await interaction.reply({ content: 'only the person who added that task can use this', flags: MessageFlags.Ephemeral });
+    return;
+  }
   await interaction.deferUpdate();
-  const taskId = Number(interaction.customId.slice(NOT_A_DATE_PREFIX.length));
-  const result = await api.notADate(interaction.user.id, taskId);
+  const result = await api.notADate(interaction.user.id, Number(taskId));
   const content = result.ok
     ? `ok, it's **${result.title}** with no date or repeat`
     : result.error === 'already'
@@ -956,8 +963,28 @@ async function handleTdr(interaction) {
 
 async function handleTdl(interaction) {
   const result = await api.listTodos(interaction.user.id);
-  await interaction.editReply(result.ok ? listText(result.tasks, config.publicUrl) : appFailure(result));
+  await interaction.editReply(
+    result.ok ? listText(result.tasks, config.publicUrl, { homeChannelId: result.homeChannelId }) : appFailure(result),
+  );
 }
+
+// /tdpublic and /tdprivate.
+const handleTdVisibility = (isPublic) => async (interaction) => {
+  const number = interaction.options.getInteger('number');
+  const result = await api.setTodoPublic(interaction.user.id, number, isPublic);
+  if (!result.ok) {
+    await interaction.editReply(
+      result.error === 'no_task' ? `no open task \`${number}\`, \`/tdl\` lists them` : appFailure(result),
+    );
+    return;
+  }
+  await interaction.editReply(
+    isPublic
+      ? `**${result.title}** is public, it shows in your home channel's list`
+      : `**${result.title}** is private, only you see it`,
+  );
+  requestPinSync();
+};
 
 async function handleTaskAutocomplete(interaction) {
   const result = await api.listTodos(interaction.user.id);
@@ -988,142 +1015,9 @@ async function handleClaude(interaction) {
   requestPinSync();
 }
 
-// Pinning has needed its own permission since Discord split it out of
-// Manage Messages in 2025.
-const PIN_PERMISSIONS = [
-  ['ViewChannel', 'View Channel'],
-  ['SendMessages', 'Send Messages'],
-  ['PinMessages', 'Pin Messages'],
-];
+const { requestPinSync } = createPinSync({ client, api, config, logError });
 
-function missingPinPermissions(channel) {
-  const permissions = channel.permissionsFor?.(client.user);
-  return PIN_PERMISSIONS.filter(([flag]) => !permissions?.has(PermissionFlagsBits[flag])).map(([, label]) => label);
-}
-
-async function deletePinnedList(pin) {
-  if (!pin?.messageId) return;
-  const channel = await client.channels.fetch(pin.channelId).catch(() => null);
-  await channel?.messages.delete(pin.messageId).catch(() => {});
-}
-
-async function handleTodoPin(interaction) {
-  const where = interaction.options.getString('where');
-  const current = await api.listTodos(interaction.user.id);
-  if (!current.ok) {
-    await interaction.editReply(appFailure(current));
-    return;
-  }
-
-  if (where === 'off') {
-    const result = await api.setTodoPin(interaction.user.id, null, null, false);
-    if (!result.ok) {
-      await interaction.editReply(appFailure(result));
-      return;
-    }
-    await deletePinnedList(current.pin);
-    await interaction.editReply(current.pin ? 'ok, your list is unpinned and deleted' : "your list wasn't pinned anywhere");
-    return;
-  }
-
-  const isPrivate = where === 'dm' || !interaction.inGuild();
-  const channel = isPrivate
-    ? await interaction.user.createDM()
-    : (interaction.channel ?? (await client.channels.fetch(interaction.channelId)));
-  if (!isPrivate) {
-    const missing = missingPinPermissions(channel);
-    if (missing.length) {
-      await interaction.editReply(
-        `i can't pin your list here, i'm missing **${missing.join('**, **')}** in this channel\n` +
-          'ask a server admin to give me that, or use `/todo-pin where:a DM with me`',
-      );
-      return;
-    }
-  }
-
-  let message;
-  try {
-    message = await channel.send(listText(current.tasks, config.publicUrl));
-    await message.pin();
-  } catch (error) {
-    if (message) await message.delete().catch(() => {});
-    if (error.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser) {
-      await interaction.editReply("i can't DM you, allow DMs from this server's members in your privacy settings");
-      return;
-    }
-    if (error.code === RESTJSONErrorCodes.MissingPermissions) {
-      await interaction.editReply("i don't have permission to pin here, i need **Pin Messages** in this channel");
-      return;
-    }
-    throw error;
-  }
-
-  const saved = await api.setTodoPin(interaction.user.id, channel.id, message.id, isPrivate);
-  if (!saved.ok) {
-    await message.delete().catch(() => {});
-    await interaction.editReply(appFailure(saved));
-    return;
-  }
-  if (current.pin && current.pin.messageId !== message.id) await deletePinnedList(current.pin);
-  await interaction.editReply(
-    `pinned your list ${isPrivate ? 'in our DM' : 'here'}, it updates whenever a task changes` +
-      (current.pin ? '\nthe old one is deleted' : ''),
-  );
-}
-
-/**
- * Edits every pinned list the app says is out of date. A change made in
- * Discord asks for this right away; the web app's changes are picked up by
- * the poll. Runs one at a time, once more if asked again meanwhile.
- */
-let pinSync = null;
-let pinSyncAgain = false;
-
-function requestPinSync() {
-  if (pinSync) {
-    pinSyncAgain = true;
-    return;
-  }
-  pinSync = (async () => {
-    do {
-      pinSyncAgain = false;
-      await syncStalePins();
-    } while (pinSyncAgain);
-  })()
-    .catch((error) => logError('pinned list sync', error))
-    .finally(() => {
-      pinSync = null;
-    });
-}
-
-async function syncStalePins() {
-  const result = await api.listStalePins();
-  if (!result.ok) return;
-  for (const pin of result.pins) {
-    try {
-      const messageId = await updatePinnedList(pin);
-      await api.acknowledgePin(pin.discordUserId, pin.version, pin.day, messageId);
-    } catch (error) {
-      // Left stale, so the next poll tries again.
-      logError('pinned list', error, pin.discordUserId);
-    }
-  }
-}
-
-// Returns the new message's id when the old one was deleted and it re-posted.
-async function updatePinnedList(pin) {
-  const channel = await client.channels.fetch(pin.channelId);
-  const content = listText(pin.tasks, config.publicUrl);
-  try {
-    await channel.messages.edit(pin.messageId, { content });
-    return null;
-  } catch (error) {
-    if (error.code !== RESTJSONErrorCodes.UnknownMessage) throw error;
-  }
-  const message = await channel.send(content);
-  await message.pin().catch((error) => logError('re-pin list', error, pin.discordUserId));
-  return message.id;
-}
+const typedTodos = createTypedTodos({ client, api, appFailure, notADateRow, requestPinSync, logError });
 
 const handlers = {
   link: handleLink,
@@ -1141,7 +1035,8 @@ const handlers = {
   tdc: handleTdc,
   tdr: handleTdr,
   tdl: handleTdl,
-  'todo-pin': handleTodoPin,
+  tdpublic: handleTdVisibility(true),
+  tdprivate: handleTdVisibility(false),
   claude: handleClaude,
 };
 
@@ -1164,9 +1059,11 @@ async function handleClearButton(interaction) {
   }
 }
 
+const TASK_NUMBER_COMMANDS = new Set(['tdc', 'tdr', 'tdpublic', 'tdprivate']);
+
 client.on('interactionCreate', async (interaction) => {
   if (interaction.isAutocomplete()) {
-    if (interaction.commandName === 'tdc' || interaction.commandName === 'tdr') {
+    if (TASK_NUMBER_COMMANDS.has(interaction.commandName)) {
       await handleTaskAutocomplete(interaction).catch((error) =>
         logError(`/${interaction.commandName} (autocomplete)`, error, interaction.user.id),
       );
@@ -1223,14 +1120,15 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
-// A typed log line restarts that person's /remind-log timer; /log does it in handleLog.
 client.on('messageCreate', (message) => {
   if (message.author.bot) return;
+  // A typed log line restarts that person's /remind-log timer; /log does it in handleLog.
   const reminder = reminders.get('log', message.author.id);
-  if (!reminder || reminder.channelId !== message.channelId) return;
-  if (message.content.split(/\r?\n/).some(isLogLine)) {
+  if (reminder?.channelId === message.channelId && message.content.split(/\r?\n/).some(isLogLine)) {
     reminders.reset('log', message.author.id, message.channelId);
   }
+  // tda, tdc, tdr, tdl, tdpublic and tdprivate in the author's home channel.
+  typedTodos.handleMessage(message).catch((error) => logError('typed to-do', error, message.author.id));
 });
 
 /**

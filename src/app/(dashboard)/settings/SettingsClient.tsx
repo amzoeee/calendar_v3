@@ -34,6 +34,7 @@ import {
   unlinkDiscordAction,
 } from '@/features/import/server/actions';
 import { changePasswordAction } from '@/features/auth/server/actions';
+import { setNewTasksPublicAction } from '@/features/tasks/server/actions';
 import TagSelect from '@/app/components/TagSelect';
 import Select from '@/app/components/Select';
 import {
@@ -153,6 +154,7 @@ interface SettingsClientProps {
   mcpTokens: McpTokenView[];
   googleCalendar: { connection: GoogleCalendarView | null } | null;
   claude: { available: boolean; settings: ClaudeSettingsView };
+  newTasksPublic: boolean;
 }
 
 const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
@@ -160,7 +162,7 @@ const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
   parent: 'Parent tag',
 };
 
-export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens, googleCalendar, claude }: SettingsClientProps) {
+export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens, googleCalendar, claude, newTasksPublic }: SettingsClientProps) {
   const router = useRouter();
   const { confirm } = useConfirm();
   const { raiseUndo } = useUndo();
@@ -204,6 +206,13 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
   // server, before the client runs. Refresh so they re-render with the new one.
   const handleWeekStartChange = (value: WeekStart) => {
     document.cookie = `${WEEK_START_COOKIE}=${value}; path=/; max-age=31536000; SameSite=Lax`;
+    router.refresh();
+  };
+
+  // A row on the account rather than a cookie: it decides what a task is
+  // saved as, so it should follow the person to every device.
+  const handleNewTasksPublicChange = async (value: 'public' | 'private') => {
+    await setNewTasksPublicAction(value === 'public');
     router.refresh();
   };
 
@@ -1120,6 +1129,26 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
         </div>
 
         {linkError && <p className="text-xs text-red-400">{linkError}</p>}
+
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
+          <label className="text-sm font-semibold text-foreground lg:whitespace-nowrap" htmlFor="new-tasks-visibility">
+            New tasks from the web app are
+          </label>
+          <Select<'public' | 'private'>
+            id="new-tasks-visibility"
+            value={newTasksPublic ? 'public' : 'private'}
+            onChange={handleNewTasksPublicChange}
+            className="lg:w-56 rounded bg-secondary border border-border px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+            options={[
+              { value: 'private', label: 'Private' },
+              { value: 'public', label: 'Public' },
+            ]}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground -mt-4">
+          Public tasks also show in the list the bot pins in the channel you last ran{' '}
+          <code className="bg-secondary px-1 rounded text-primary">/link</code> in.
+        </p>
       </section>
 
       <McpTokens tokens={mcpTokens} />

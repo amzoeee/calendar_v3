@@ -23,6 +23,8 @@ export function chatSystemPrompt(username: string): string {
 
 Your reply is posted to Discord as it is. Keep it short: plain sentences or a short list with Discord markdown, no headings or tables, under ${ANSWER_LIMIT} characters.
 
+New tasks are private. Make one public only when they ask for it on their public list, the one pinned in their Discord home channel for others to see.
+
 When you change something, say what changed in a few words, with task numbers. If a request is unclear, or would remove or overwrite several things at once, ask before doing it.`;
 }
 

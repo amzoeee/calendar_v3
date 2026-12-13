@@ -1,22 +1,27 @@
-// Pure helpers for the to-do commands: how a task, the list, the /tda reply
-// and the autocomplete choices read.
+// Pure helpers for the to-do commands: how a task, the lists, the /tda reply
+// and the autocomplete choices read, and how a typed command is recognised.
 
 const PRIORITY_MARKS = { 3: '🔴', 2: '🟠', 1: '🔵' };
+
+// After the title of a public task, in the lists that also show private ones.
+const PUBLIC_MARK = '🌐';
 
 // Discord rejects a message over 2000 characters; the rest is room for the footer.
 const LIST_BUDGET = 1800;
 
 /**
  * One line of the list: "`3` 🔴 essay · Fri 5pm 🔁 · ~school". A task ticked
- * off today reads "✓ ~~essay~~" until midnight.
+ * off today reads "✓ ~~essay~~" until midnight. With `markPublic`, a public
+ * task's title is followed by 🌐.
  */
-function taskLine(task) {
-  if (task.done) return `✓ ~~${task.title}~~${task.board ? ` · ~${task.board}` : ''}`;
+function taskLine(task, { markPublic = false } = {}) {
+  const publicMark = markPublic && task.isPublic ? ` ${PUBLIC_MARK}` : '';
+  if (task.done) return `✓ ~~${task.title}~~${publicMark}${task.board ? ` · ~${task.board}` : ''}`;
   const mark = PRIORITY_MARKS[task.priority];
   const due = task.due ? (task.overdue ? `**${task.due}, overdue**` : task.due) : null;
   const when = [due, task.repeat ? '🔁' : null].filter(Boolean).join(' ');
   return [
-    `\`${task.number}\` ${mark ? `${mark} ` : ''}${task.title}`,
+    `\`${task.number}\` ${mark ? `${mark} ` : ''}${task.title}${publicMark}`,
     when || null,
     task.board ? `~${task.board}` : null,
   ]
@@ -25,15 +30,25 @@ function taskLine(task) {
 }
 
 /**
- * The whole list, for /tdl and the pinned message. Cut short with a count
- * when it would pass Discord's limit.
+ * A list, cut short with a count when it would pass Discord's limit.
+ *
+ * `channel` is the one pinned in the home channel: public tasks only, headed
+ * with whose list it is, since a channel can be home to several people.
+ * Anything else is the full list, for the DM pin and /tdl, with public tasks
+ * marked and a key saying where else they show.
  */
-function listText(tasks, publicUrl) {
-  if (tasks.length === 0) return '**to-do**\nnothing on your list :>';
-  const lines = ['**to-do**'];
+function listText(tasks, publicUrl, { channel = false, owner = null, homeChannelId = null } = {}) {
+  if (channel) tasks = tasks.filter((t) => t.isPublic);
+  const markPublic = !channel;
+  let header = channel && owner ? `**${owner}'s to-do**` : '**to-do**';
+  if (markPublic && tasks.some((t) => t.isPublic)) {
+    header += ` · ${PUBLIC_MARK} ${homeChannelId ? `also in <#${homeChannelId}>` : 'public'}`;
+  }
+  if (tasks.length === 0) return `${header}\n${channel ? 'nothing here yet :>' : 'nothing on your list :>'}`;
+  const lines = [header];
   let size = lines[0].length;
   for (let i = 0; i < tasks.length; i++) {
-    const line = taskLine(tasks[i]);
+    const line = taskLine(tasks[i], { markPublic });
     if (size + line.length + 1 > LIST_BUDGET) {
       lines.push(`...and ${tasks.length - i} more at ${publicUrl}/tasks`);
       break;
@@ -80,12 +95,21 @@ function addedText(added) {
   return `added \`${added.number}\` **${added.title}**\n${read.join(' · ')}${fallbackLine(added)}`;
 }
 
-/** Why /tda added nothing. */
-function addFailureText(result) {
-  return addFailureReason(result) + fallbackLine(result);
+/**
+ * The reply to a typed tda that read a date (shown with the "not a date"
+ * button) or that Claude was meant to read and didn't.
+ */
+function typedAddedText(added) {
+  const read = [added.due && `due ${added.due}`, added.repeat && `repeats ${added.repeat}`].filter(Boolean);
+  return `added \`${added.number}\` **${added.title}**${read.length ? `, ${read.join(', ')}` : ''}${fallbackLine(added)}`;
 }
 
-function addFailureReason(result) {
+/** Why /tda (or a typed `tda`, with `command` set to that) added nothing. */
+function addFailureText(result, command = '/tda') {
+  return addFailureReason(result, command) + fallbackLine(result);
+}
+
+function addFailureReason(result, command) {
   const names = (list, sigil) => (list.length ? list.map((n) => `${sigil}${n}`).join(', ') : 'none yet');
   switch (result.error) {
     case 'unknown_board':
@@ -96,16 +120,66 @@ function addFailureReason(result) {
         `${result.names.map((n) => `\`#${n}\``).join(', ')}, your task tags are: ${names(result.tags, '#')}\nnothing was added`
       );
     case 'no_title':
-      return 'that was all dates and tags, say what the task is too, like `/tda essay fri`';
+      return `that was all dates and tags, say what the task is too, like \`${command} essay fri\``;
     default:
       return `couldn't add that :( ${result.error || result.status}`;
   }
 }
 
-/** /profile's line for the pinned list. */
-function pinText(pin) {
-  if (!pin) return 'off';
-  return pin.private ? 'in a DM with me' : `in <#${pin.channelId}>`;
+/** /profile's lines for the home channel and the two lists. */
+function homeText(status) {
+  const home = status.homeChannelId;
+  const pins = status.todoPins;
+  if (!home) return ['home channel: none, run `/link` in a server channel to set it', dmListText(pins)];
+  return [
+    `home channel: <#${home}>`,
+    `to-do list there: ${pins?.channelError ? `not pinned, ${pins.channelError}` : 'public tasks'}`,
+    dmListText(pins),
+  ];
 }
 
-module.exports = { addFailureText, addedText, choiceName, listText, matchChoices, pinText, taskLine };
+function dmListText(pins) {
+  return `to-do list in our DM: ${pins?.dmMessageId ? 'every task' : 'not posted yet'}`;
+}
+
+const TYPED_COMMANDS = ['tda', 'tdc', 'tdr', 'tdl', 'tdpublic', 'tdprivate'];
+const TYPED = new RegExp(`^(${TYPED_COMMANDS.join('|')})(?:\\s+([\\s\\S]*))?$`, 'i');
+
+/**
+ * A typed to-do command, or null when the message isn't one. The command word
+ * comes first, in any case, followed by a space or nothing: `tda essay fri`,
+ * `tdc 3`, `tdl`. A `tdl` with anything after it is ordinary chat. A number
+ * that isn't one comes back as null, for the handler to say so.
+ */
+function parseTypedCommand(content) {
+  const match = TYPED.exec(String(content ?? '').trim());
+  if (!match) return null;
+  const command = match[1].toLowerCase();
+  const rest = (match[2] ?? '').replace(/\s+/g, ' ').trim();
+  if (command === 'tdl') return rest ? null : { command };
+  if (command === 'tda') return { command, text: rest };
+  const number = /^\d+$/.test(rest) ? Number(rest) : NaN;
+  return { command, number: Number.isSafeInteger(number) && number >= 1 ? number : null };
+}
+
+/**
+ * Typed commands work only in the author's own home channel. `status` is
+ * their link, as GET /api/discord/link returns it.
+ */
+function isHomeChannel(status, channelId) {
+  return Boolean(status?.ok && status.linked && status.homeChannelId && status.homeChannelId === channelId);
+}
+
+module.exports = {
+  PUBLIC_MARK,
+  addFailureText,
+  addedText,
+  choiceName,
+  homeText,
+  isHomeChannel,
+  listText,
+  matchChoices,
+  parseTypedCommand,
+  taskLine,
+  typedAddedText,
+};

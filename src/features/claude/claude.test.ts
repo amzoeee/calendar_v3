@@ -337,6 +337,40 @@ describe('/tda with Claude', () => {
   });
 });
 
+describe('/api/discord/todos with Claude', () => {
+  async function post(text: string, isPublic: boolean) {
+    process.env.DISCORD_BOT_SECRET = 'bot-secret';
+    const { POST } = await import('@/app/api/discord/todos/route');
+    const { NextRequest } = await import('next/server');
+    const res = await POST(
+      new NextRequest('http://app.test/api/discord/todos', {
+        method: 'POST',
+        headers: { authorization: 'Bearer bot-secret' },
+        body: JSON.stringify({ discordUserId: 'd1', text, public: isPublic }),
+      }),
+    );
+    return res.json();
+  }
+  const isPublicOf = async (id: number) => (await db.select().from(tasks).where(eq(tasks.id, id)))[0].isPublic;
+
+  it('keeps a typed tda public and /tda private, read by Claude or by the fixed rules', async () => {
+    await settings.saveClaudeToken(userId, TOKEN);
+    sdk.script = answers(reading({ title: 'climb', due_date: '2026-03-06', date_text: 'fri' }));
+    const typed = await post('climb fri', true);
+    expect(typed).toMatchObject({ title: 'climb', readBy: 'claude', fallback: null, isPublic: true, dateText: 'fri' });
+    const slash = await post('climb fri', false);
+    expect(slash).toMatchObject({ readBy: 'claude', isPublic: false });
+
+    sdk.script = badToken;
+    const typedFallback = await post('swim fri', true);
+    expect(typedFallback).toMatchObject({ readBy: 'rules', isPublic: true, fallback: { kind: 'auth' }, dateText: 'fri' });
+    const slashFallback = await post('swim fri', false);
+    expect(slashFallback).toMatchObject({ readBy: 'rules', isPublic: false, fallback: { kind: 'auth' } });
+
+    expect(await Promise.all([typed, slash, typedFallback, slashFallback].map((t) => isPublicOf(t.id)))).toEqual([1, 0, 1, 0]);
+  });
+});
+
 describe('/claude', () => {
   const caller = { tokenId: null, userId: 0, username: 'alice', timeZone: TZ };
 
@@ -362,7 +396,8 @@ describe('/claude', () => {
     expect(run.options).toMatchObject({ model: 'claude-opus-5-5', tools: [], allowedTools: ['mcp__trackurtime__*'], strictMcpConfig: true });
     expect(run.options.systemPrompt).toMatch(/^You are Claude, answering alice through the trackurtime bot/);
     const [task] = await db.select().from(tasks).where(eq(tasks.title, 'gym'));
-    expect(task).toMatchObject({ title: 'gym', rrule: 'FREQ=WEEKLY;INTERVAL=1', sourceText: 'gym every mon 7am' });
+    // Private, like every task that doesn't ask to be public.
+    expect(task).toMatchObject({ title: 'gym', rrule: 'FREQ=WEEKLY;INTERVAL=1', sourceText: 'gym every mon 7am', isPublic: 0 });
   });
 
   it('reports the usage limit as a failure', async () => {

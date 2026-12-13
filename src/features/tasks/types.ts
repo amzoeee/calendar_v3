@@ -53,6 +53,8 @@ export interface ColumnHandlers {
   run: (fn: () => Promise<unknown>) => void;
   setVirtualSort: (list: VirtualList, mode: SortMode) => void;
   remindersOnly: boolean;
+  /** The Settings default a new task's visibility starts at. */
+  newTasksPublic: boolean;
   setRemindersOnly: (on: boolean) => void;
   tagsFor: (taskId: number) => TaskTag[];
   editingId: number | null;

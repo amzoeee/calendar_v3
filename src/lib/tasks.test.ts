@@ -32,6 +32,7 @@ const row = (id: number, over: Partial<TaskRow> = {}): TaskRow => ({
   counterValue: null,
   counterEnd: null,
   priority: 0,
+  isPublic: 0,
   createdAt: null,
   ...over,
 });

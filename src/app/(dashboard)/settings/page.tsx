@@ -10,6 +10,7 @@ import { getGoogleCalendarConnection, googleCalendarConfig } from '@/features/go
 import { getTags } from '@/features/tags/server/queries';
 import { getClaudeSettings } from '@/features/claude/server/settings';
 import { hasEncryptionKey } from '@/lib/secret-box';
+import { getNewTasksPublic } from '@/features/tasks/server/queries';
 
 export default async function SettingsPage() {
   const session = await getSession();
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
       // Null hides the section: the server has no Google credentials.
       googleCalendar={googleCalendarConfig() ? { connection: await getGoogleCalendarConnection(session.userId) } : null}
       claude={{ available: hasEncryptionKey(), settings: await getClaudeSettings(session.userId) }}
+      newTasksPublic={await getNewTasksPublic(session.userId)}
     />
   );
 }

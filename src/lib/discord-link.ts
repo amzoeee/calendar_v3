@@ -94,10 +94,12 @@ export function isAuthorizedBotRequest(authorizationHeader: string | null): bool
 /**
  * Issues a fresh link code for a Discord user, replacing any code they were
  * already holding so the most recent `/link` is always the one that works.
+ * `homeChannelId` is the server channel /link was run in, null from a DM.
  */
 export async function createLinkCode(
   discordUserId: string,
   discordUsername: string | null,
+  homeChannelId: string | null = null,
 ): Promise<{ code: string; expiresAt: string }> {
   await deleteExpiredCodes();
   await db.delete(discordLinkCodes).where(eq(discordLinkCodes.discordUserId, discordUserId));
@@ -105,7 +107,7 @@ export async function createLinkCode(
   const code = generateCode();
   const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
 
-  await db.insert(discordLinkCodes).values({ code, discordUserId, discordUsername, expiresAt });
+  await db.insert(discordLinkCodes).values({ code, discordUserId, discordUsername, homeChannelId, expiresAt });
 
   return { code, expiresAt };
 }
@@ -132,14 +134,20 @@ export async function redeemLinkCode(
   if (!row) return { error: 'That code is not valid, or it has expired. Run /link again in Discord.' };
 
   await db.delete(discordLinkCodes).where(eq(discordLinkCodes.code, normalized));
-  // Reminders and the pinned list belong to the Discord account, so a relink
-  // keeps them. The list shows the new account's tasks from the next poll.
+  // Reminders, the marker setting and the pinned lists belong to the Discord
+  // account, so a relink keeps them. The home channel becomes the one this
+  // code came from; a code from a DM keeps the old one. The lists show the
+  // new account's tasks from the next poll, and the channel list moves to a
+  // new home channel then too.
   const [previous] = await db
     .select({
       ...reminderFields,
+      postMarker: discordLinks.postMarker,
+      homeChannelId: discordLinks.homeChannelId,
       todoPinChannelId: discordLinks.todoPinChannelId,
       todoPinMessageId: discordLinks.todoPinMessageId,
-      todoPinPrivate: discordLinks.todoPinPrivate,
+      todoPinError: discordLinks.todoPinError,
+      todoDmPinMessageId: discordLinks.todoDmPinMessageId,
     })
     .from(discordLinks)
     .where(eq(discordLinks.discordUserId, row.discordUserId))
@@ -151,6 +159,7 @@ export async function redeemLinkCode(
     userId,
     timeZone,
     ...previous,
+    homeChannelId: row.homeChannelId ?? previous?.homeChannelId ?? null,
   });
 
   return { discordUsername: row.discordUsername };
@@ -240,6 +249,7 @@ export async function resolveLinkedUser(
   username: string;
   timeZone: string | null;
   postMarker: number;
+  homeChannelId: string | null;
   reminders: Record<ReminderKind, Reminder | null>;
 } | null> {
   const rows = await db
@@ -248,6 +258,7 @@ export async function resolveLinkedUser(
       username: users.username,
       timeZone: discordLinks.timeZone,
       postMarker: discordLinks.postMarker,
+      homeChannelId: discordLinks.homeChannelId,
       ...reminderFields,
     })
     .from(discordLinks)
@@ -262,6 +273,7 @@ export async function resolveLinkedUser(
     username: row.username,
     timeZone: row.timeZone,
     postMarker: row.postMarker,
+    homeChannelId: row.homeChannelId,
     reminders: {
       log: reminderOf(row, 'log'),
       fetch: reminderOf(row, 'fetch'),

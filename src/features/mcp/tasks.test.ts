@@ -152,6 +152,21 @@ describe('task tools', () => {
     expect((await c.call('list_tasks')).tasks).toHaveLength(2);
   });
 
+  it('adds private unless asked, shows which is which, and switches either way', async () => {
+    const c = await mcpClient();
+    expect((await c.call('add_task', { text: 'essay fri' })).created.public).toBe(false);
+    expect((await c.call('add_task', { title: 'gym', public: true })).created.public).toBe(true);
+    expect((await c.call('add_task', { text: 'run tom', public: true })).created.public).toBe(true);
+    const listed = (await c.call('list_tasks')).tasks.map((t: { title: string; public: boolean }) => [t.title, t.public]);
+    expect(listed).toEqual([['run', true], ['essay', false], ['gym', true]]);
+
+    const res = await c.call('update_task', { number: 1, public: true });
+    expect([res.previous.public, res.updated.public]).toEqual([false, true]);
+    expect((await c.call('update_task', { number: 1, public: false })).updated.public).toBe(false);
+    const rows = await db.select({ title: tasks.title, isPublic: tasks.isPublic }).from(tasks);
+    expect(Object.fromEntries(rows.map((r) => [r.title, r.isPublic]))).toEqual({ essay: 0, gym: 1, run: 1 });
+  });
+
   it('removes a task and returns it whole', async () => {
     const c = await mcpClient();
     await c.call('add_task', { text: 'essay fri #reading' });

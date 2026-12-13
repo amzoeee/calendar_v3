@@ -56,7 +56,8 @@ describe('profileText', () => {
         'remind-log: every 1h 30m in <#42>',
         'remind-fetch: off',
         '`---` after approving: on',
-        'pinned to-do list: off',
+        'home channel: none, run `/link` in a server channel to set it',
+        'to-do list in our DM: not posted yet',
       ].join('\n'),
     );
   });
@@ -66,9 +67,17 @@ describe('profileText', () => {
     expect(profileText(once, 'tester')).toContain('remind-fetch: once after 10h in <#7>');
   });
 
-  it('says where the to-do list is pinned', () => {
-    expect(profileText({ ...status, todoPin: { channelId: '9', private: false } }, 'tester')).toContain(
-      'pinned to-do list: in <#9>',
+  it('shows the home channel and both lists', () => {
+    const pins = { channel: { channelId: '9', messageId: '1' }, channelError: null, dmMessageId: '2' };
+    expect(profileText({ ...status, homeChannelId: '9', todoPins: pins }, 'tester')).toContain(
+      ['home channel: <#9>', 'to-do list there: public tasks', 'to-do list in our DM: every task'].join('\n'),
+    );
+  });
+
+  it('says why the channel list is missing', () => {
+    const pins = { channel: null, channelError: "i'm missing Pin Messages", dmMessageId: '2' };
+    expect(profileText({ ...status, homeChannelId: '9', todoPins: pins }, 'tester')).toContain(
+      "to-do list there: not pinned, i'm missing Pin Messages",
     );
   });
 

@@ -77,6 +77,11 @@ export interface NewTaskDetails {
   priority?: Priority;
   /** A repeat read out of the title; needs a dueDate. */
   rrule?: string | null;
+  /**
+   * Shown in the Discord home channel's pinned list. Left out, the web app
+   * uses the person's Settings default and every other caller makes it private.
+   */
+  isPublic?: boolean;
 }
 
 /**
@@ -138,6 +143,8 @@ export interface TaskRow {
   counterValue: number | null;
   counterEnd: number | null;
   priority: number;
+  /** 1 shows it in the Discord home channel's pinned list. */
+  isPublic: number;
   createdAt: string | null;
 }
 

@@ -36,8 +36,9 @@ async function call(path, { method = 'GET', body, timeoutMs = TIMEOUT_MS } = {})
   return { ok: response.ok, status: response.status, ...payload };
 }
 
-const createLinkCode = (discordUserId, discordUsername) =>
-  call('/api/discord/link', { method: 'POST', body: { discordUserId, discordUsername } });
+// homeChannelId is the server channel /link was run in, null from a DM.
+const createLinkCode = (discordUserId, discordUsername, homeChannelId) =>
+  call('/api/discord/link', { method: 'POST', body: { discordUserId, discordUsername, homeChannelId } });
 
 const getLinkStatus = (discordUserId) =>
   call(`/api/discord/link?discordUserId=${encodeURIComponent(discordUserId)}`);
@@ -62,8 +63,9 @@ const acknowledgeMarkers = (ids) => call('/api/discord/markers', { method: 'POST
 
 const listTodos = (discordUserId) => call(`/api/discord/todos?discordUserId=${encodeURIComponent(discordUserId)}`);
 
-const addTodo = (discordUserId, text) =>
-  call('/api/discord/todos', { method: 'POST', body: { discordUserId, text }, timeoutMs: TDA_TIMEOUT_MS });
+// Public for a typed tda in the home channel, private for /tda.
+const addTodo = (discordUserId, text, isPublic) =>
+  call('/api/discord/todos', { method: 'POST', body: { discordUserId, text, public: isPublic }, timeoutMs: TDA_TIMEOUT_MS });
 
 const askClaude = (discordUserId, text) =>
   call('/api/discord/claude', { method: 'POST', body: { discordUserId, text }, timeoutMs: CLAUDE_TIMEOUT_MS });
@@ -77,14 +79,14 @@ const removeTodo = (discordUserId, number) =>
 const notADate = (discordUserId, taskId) =>
   call('/api/discord/todos/not-a-date', { method: 'POST', body: { discordUserId, taskId } });
 
-// channelId null turns the pinned list off.
-const setTodoPin = (discordUserId, channelId, messageId, isPrivate) =>
-  call('/api/discord/todos/pin', { method: 'POST', body: { discordUserId, channelId, messageId, private: isPrivate } });
+const setTodoPublic = (discordUserId, number, isPublic) =>
+  call('/api/discord/todos/visibility', { method: 'POST', body: { discordUserId, number, public: isPublic } });
 
 const listStalePins = () => call('/api/discord/todos/pins');
 
-const acknowledgePin = (discordUserId, version, day, messageId = null) =>
-  call('/api/discord/todos/pins', { method: 'POST', body: { discordUserId, version, day, messageId } });
+// `synced` is where both lists are now: { channel, channelError, dmMessageId }.
+const acknowledgePins = (discordUserId, version, day, synced) =>
+  call('/api/discord/todos/pins', { method: 'POST', body: { discordUserId, version, day, ...synced } });
 
 const listQueuedMessages = () => call('/api/discord/messages');
 
@@ -115,7 +117,7 @@ function reportError(location, error, discordUserId = null) {
 
 module.exports = {
   acknowledgeMarkers,
-  acknowledgePin,
+  acknowledgePins,
   addTodo,
   acknowledgeMessages,
   askClaude,
@@ -130,7 +132,7 @@ module.exports = {
   listTodos,
   notADate,
   removeTodo,
-  setTodoPin,
+  setTodoPublic,
   reportError,
   reportUsage,
   setMarkerPreference,

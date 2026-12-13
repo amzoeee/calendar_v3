@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/db';
-import { taskBoards, tasks } from '@/db/schema';
+import { taskBoards, tasks, users } from '@/db/schema';
 import { eq, and, sql, isNull, isNotNull, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { dateToServerDbString, browserDatetimeToServerDbString } from '@/lib/timezone';
@@ -10,6 +10,8 @@ import { computeRemindAt, END_OF_DAY, displayTitle } from '@/lib/taskSchedule';
 import { expandRrule } from '@/lib/recurring';
 import { MAX_TASK_DEPTH, type NewTaskDetails, type Priority, type SortMode } from '@/lib/tasks';
 import { track } from '@/lib/usage';
+import { revalidatePath } from 'next/cache';
+import { getNewTasksPublic } from './queries';
 import {
   applyCompletion,
   createTask,
@@ -22,6 +24,7 @@ import {
   resolveReminder,
   rollForward,
   setTaskCompleted,
+  setTaskPublic,
   snapshotTaskRows,
   subtreeIds,
   tasksChanged,
@@ -260,7 +263,8 @@ export async function createTaskAction(
 ): Promise<number> {
   const session = await requireAuth();
   track(session.userId, 'task.create');
-  return createTask(session.userId, await getViewerTimeZone(), boardId, title, parentId, details);
+  const isPublic = details.isPublic ?? (await getNewTasksPublic(session.userId));
+  return createTask(session.userId, await getViewerTimeZone(), boardId, title, parentId, { ...details, isPublic });
 }
 
 /** Move a rolling task on without recording it as done. */
@@ -401,6 +405,7 @@ export async function createTasksBulkAction(
   if (clean.length === 0) return 0;
 
   const tz = await getViewerTimeZone();
+  const isPublic = (await getNewTasksPublic(session.userId)) ? 1 : 0;
 
   const [{ minOrder }] = await db
     .select({ minOrder: sql<number>`coalesce(min(${tasks.orderIndex}), 0)` })
@@ -435,6 +440,7 @@ export async function createTasksBulkAction(
         title: item.title,
         dueDatetime,
         dueHasTime: 0,
+        isPublic,
       })
       .returning({ id: tasks.id });
 
@@ -692,6 +698,23 @@ export async function setTaskPriorityAction(id: number, priority: Priority): Pro
     .set({ priority })
     .where(and(eq(tasks.id, id), eq(tasks.userId, session.userId)));
   await refresh(session.userId);
+}
+
+export async function setTaskPublicAction(id: number, isPublic: boolean): Promise<void> {
+  const session = await requireAuth();
+  track(session.userId, 'task.visibility');
+  if (!(await setTaskPublic(session.userId, id, isPublic))) throw new Error('Task not found');
+}
+
+/** The Settings toggle: whether tasks added in the web app start public. */
+export async function setNewTasksPublicAction(isPublic: boolean): Promise<void> {
+  const session = await requireAuth();
+  track(session.userId, 'task.default_visibility');
+  await db
+    .update(users)
+    .set({ newTasksPublic: isPublic ? 1 : 0 })
+    .where(eq(users.id, session.userId));
+  revalidatePath('/tasks', 'layout');
 }
 
 export async function setTaskTagsAction(taskId: number, tagIds: number[]): Promise<void> {

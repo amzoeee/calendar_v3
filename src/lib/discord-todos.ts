@@ -1,4 +1,5 @@
-// Tasks from Discord: /tda, /tdc, /tdr, /tdl and the pinned list. The writes
+// Tasks from Discord: /tda, /tdc, /tdr, /tdl, /tdpublic, /tdprivate, their
+// typed forms in the home channel, and the two pinned lists. The writes
 // go through the same task core as the web app (features/tasks/server/core),
 // so completing from Discord records history and rolls a repeat forward
 // exactly as ticking it in the browser does.
@@ -11,6 +12,7 @@ import {
   createTask,
   deleteTask,
   setTaskCompleted,
+  setTaskPublic,
   tasksChanged,
 } from '@/features/tasks/server/core';
 import { ensureDefaultBoard, getBoards, getTaskTagOptions } from '@/features/tasks/server/queries';
@@ -34,6 +36,8 @@ export interface TodoItem {
   repeat: string | null;
   /** Set when the task isn't on the default board. */
   board: string | null;
+  /** Shown in the home channel's list as well as the DM one. */
+  isPublic: boolean;
   /** Ticked off today, in the person's timezone. Shown struck through until midnight. */
   done?: true;
 }
@@ -71,6 +75,7 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
       rrule: tasks.rrule,
       boardId: tasks.boardId,
       boardName: taskBoards.name,
+      isPublic: tasks.isPublic,
     })
     .from(tasks)
     .innerJoin(taskBoards, eq(taskBoards.id, tasks.boardId))
@@ -92,6 +97,7 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
       overdue: due?.overdue ?? false,
       repeat: r.rrule ? describeRrule(r.rrule, r.dueDatetime ? convertDbString(r.dueDatetime, SERVER_TIMEZONE, timeZone).slice(0, 10) : null) : null,
       board: r.boardId === defaultBoard ? null : r.boardName,
+      isPublic: r.isPublic === 1,
     };
     return { sort: { priority: r.priority, dueAsap: r.dueAsap, dueDatetime: r.dueDatetime, number: r.number }, item };
   });
@@ -108,6 +114,7 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
       overdue: false,
       repeat: null,
       board: c.boardId === defaultBoard ? null : c.boardName,
+      isPublic: c.isPublic === 1,
       done: true,
     };
     return { sort: { priority: c.priority, dueAsap: c.asapSnapshot, dueDatetime: c.dueSnapshot, number: null }, item };
@@ -135,6 +142,7 @@ async function completedToday(userId: number, timeZone: string, today: string) {
       priority: tasks.priority,
       boardId: tasks.boardId,
       boardName: taskBoards.name,
+      isPublic: tasks.isPublic,
     })
     .from(taskCompletions)
     .innerJoin(tasks, eq(tasks.id, taskCompletions.taskId))
@@ -161,18 +169,22 @@ export interface AddedTask {
   repeat: string | null;
   /** The words read as the date, shown with the "Not a date" button. */
   dateText: string | null;
+  isPublic: boolean;
 }
 
 /**
- * /tda: adds the task `text` was read as, in the link's zone. `parsed` is
- * the fixed rules' reading or Claude's (src/features/claude/server/read-task).
- * The MCP tool add_task passes no text when it was given the fields.
+ * /tda and a typed tda: adds the task `text` was read as, in the link's zone.
+ * `parsed` is the fixed rules' reading or Claude's
+ * (src/features/claude/server/read-task). The MCP tool add_task passes no
+ * text when it was given the fields. The slash command and MCP add it
+ * private unless asked, a typed one in the home channel public.
  */
 export async function addTodo(
   userId: number,
   timeZone: string,
   text: string | null,
   parsed: ParsedTaskText,
+  isPublic = false,
 ): Promise<AddResult> {
   if (!parsed.title) return { ok: false, error: 'no_title' };
 
@@ -196,6 +208,7 @@ export async function addTodo(
     rrule: parsed.rrule,
     sourceText: text,
     sourceTitle: text ? parsed.title : null,
+    isPublic,
   });
 
   const [row] = await db
@@ -216,6 +229,7 @@ export async function addTodo(
       due: dueView(row, timeZone, nowIn(timeZone))?.label ?? null,
       repeat: parsed.repeatLabel,
       dateText: parsed.dateText,
+      isPublic,
     },
   };
 }
@@ -257,6 +271,18 @@ export async function removeTodo(userId: number, number: number): Promise<{ titl
   const task = await findByNumber(userId, number);
   if (!task) return null;
   await deleteTask(userId, task.id);
+  return { title: displayTitle(task.title, task.counterValue) };
+}
+
+/** /tdpublic and /tdprivate. */
+export async function setTodoPublic(
+  userId: number,
+  number: number,
+  isPublic: boolean,
+): Promise<{ title: string } | null> {
+  const task = await findByNumber(userId, number);
+  if (!task) return null;
+  await setTaskPublic(userId, task.id, isPublic);
   return { title: displayTitle(task.title, task.counterValue) };
 }
 
@@ -305,82 +331,75 @@ export async function notADate(userId: number, timeZone: string, taskId: number)
   return { ok: true, title };
 }
 
-// ------------------------------------------------------------ pinned list
+// ------------------------------------------------------------ pinned lists
 
-export interface TodoPin {
-  channelId: string;
-  messageId: string | null;
-  private: boolean;
+// Every link has two: one in the home channel with the public tasks, and one
+// in a DM with the bot with everything. The bot posts, edits and re-posts
+// them; the app only remembers where they are and whether they're current.
+
+export interface TodoPins {
+  /** Where the channel list belongs: the channel /link was run in. */
+  homeChannelId: string | null;
+  /** Where the channel list is now, which lags the home channel until it moves. */
+  channel: { channelId: string; messageId: string } | null;
+  /** Why the bot couldn't pin in the home channel, if it couldn't. */
+  channelError: string | null;
+  dmMessageId: string | null;
 }
 
-/** Where /todo-pin put the list; null when it's off. */
-export async function getTodoPin(discordUserId: string): Promise<TodoPin | null> {
+const pinFields = {
+  homeChannelId: discordLinks.homeChannelId,
+  channelId: discordLinks.todoPinChannelId,
+  messageId: discordLinks.todoPinMessageId,
+  channelError: discordLinks.todoPinError,
+  dmMessageId: discordLinks.todoDmPinMessageId,
+};
+
+function pinsOf(row: { [K in keyof typeof pinFields]: string | null }): TodoPins {
+  return {
+    homeChannelId: row.homeChannelId,
+    channel: row.channelId && row.messageId ? { channelId: row.channelId, messageId: row.messageId } : null,
+    channelError: row.channelError,
+    dmMessageId: row.dmMessageId,
+  };
+}
+
+/** Where someone's lists are, for /profile and a typed tdl. */
+export async function getTodoPins(discordUserId: string): Promise<TodoPins | null> {
   const [row] = await db
-    .select({
-      channelId: discordLinks.todoPinChannelId,
-      messageId: discordLinks.todoPinMessageId,
-      private: discordLinks.todoPinPrivate,
-    })
+    .select(pinFields)
     .from(discordLinks)
     .where(eq(discordLinks.discordUserId, discordUserId))
     .limit(1);
-  return row?.channelId ? { channelId: row.channelId, messageId: row.messageId, private: row.private === 1 } : null;
+  return row ? pinsOf(row) : null;
 }
 
-/**
- * Records where the bot posted the list (or, with a null channel, that it's
- * off). The list it posted is current, so it counts as synced.
- */
-export async function setTodoPin(
-  discordUserId: string,
-  pin: TodoPin | null,
-  timeZone: string,
-): Promise<boolean> {
-  const [link] = await db
-    .select({ version: discordLinks.todoPinVersion })
-    .from(discordLinks)
-    .where(eq(discordLinks.discordUserId, discordUserId))
-    .limit(1);
-  if (!link) return false;
-  await db
-    .update(discordLinks)
-    .set({
-      todoPinChannelId: pin?.channelId ?? null,
-      todoPinMessageId: pin?.messageId ?? null,
-      todoPinPrivate: pin?.private ? 1 : 0,
-      todoPinSyncedVersion: link.version,
-      todoPinSyncedDay: pin ? todayIn(timeZone) : null,
-    })
-    .where(eq(discordLinks.discordUserId, discordUserId));
-  return true;
-}
-
-export interface StalePin extends TodoPin {
+export interface StalePin extends TodoPins {
   discordUserId: string;
+  discordUsername: string | null;
   version: number;
   day: string;
   tasks: TodoItem[];
 }
 
 /**
- * Pinned lists that no longer match: a task changed since the bot last
- * edited them, or the day rolled over and "Tomorrow" became "Today".
+ * Links whose lists no longer match: a task changed since the bot last
+ * edited them, or the day rolled over and "Tomorrow" became "Today". A new
+ * link has never been synced, so its lists get posted on the first poll.
  */
 export async function listStalePins(): Promise<StalePin[]> {
   const links = await db
     .select({
       discordUserId: discordLinks.discordUserId,
+      discordUsername: discordLinks.discordUsername,
       userId: discordLinks.userId,
       timeZone: discordLinks.timeZone,
-      channelId: discordLinks.todoPinChannelId,
-      messageId: discordLinks.todoPinMessageId,
-      private: discordLinks.todoPinPrivate,
       version: discordLinks.todoPinVersion,
       syncedVersion: discordLinks.todoPinSyncedVersion,
       syncedDay: discordLinks.todoPinSyncedDay,
+      ...pinFields,
     })
-    .from(discordLinks)
-    .where(isNotNull(discordLinks.todoPinChannelId));
+    .from(discordLinks);
 
   const stale: StalePin[] = [];
   for (const link of links) {
@@ -389,9 +408,8 @@ export async function listStalePins(): Promise<StalePin[]> {
     if (link.version <= link.syncedVersion && link.syncedDay === day) continue;
     stale.push({
       discordUserId: link.discordUserId,
-      channelId: link.channelId!,
-      messageId: link.messageId,
-      private: link.private === 1,
+      discordUsername: link.discordUsername,
+      ...pinsOf(link),
       version: link.version,
       day,
       tasks: await listTodos(link.userId, timeZone),
@@ -400,23 +418,32 @@ export async function listStalePins(): Promise<StalePin[]> {
   return stale;
 }
 
+/** What the bot reports after syncing someone's lists. */
+export interface PinsSynced {
+  channel: { channelId: string; messageId: string } | null;
+  channelError: string | null;
+  dmMessageId: string | null;
+}
+
 /**
- * The bot edited (or re-posted) a pinned list as of `version`. A change that
- * landed meanwhile has bumped the version past it, so it stays stale.
+ * The bot brought both lists up to `version`. A change that landed meanwhile
+ * has bumped the version past it, so they stay stale.
  */
-export async function acknowledgePin(
+export async function acknowledgePins(
   discordUserId: string,
   version: number,
   day: string,
-  messageId: string | null,
+  synced: PinsSynced,
 ): Promise<void> {
   await db
     .update(discordLinks)
     .set({
       todoPinSyncedVersion: version,
       todoPinSyncedDay: day,
-      ...(messageId ? { todoPinMessageId: messageId } : {}),
+      todoPinChannelId: synced.channel?.channelId ?? null,
+      todoPinMessageId: synced.channel?.messageId ?? null,
+      todoPinError: synced.channelError,
+      todoDmPinMessageId: synced.dmMessageId,
     })
     .where(eq(discordLinks.discordUserId, discordUserId));
 }
-

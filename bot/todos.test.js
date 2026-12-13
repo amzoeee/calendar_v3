@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { addFailureText, addedText, choiceName, listText, matchChoices, pinText, taskLine } =
-  createRequire(import.meta.url)('./todos.js');
+const {
+  addFailureText,
+  addedText,
+  choiceName,
+  isHomeChannel,
+  listText,
+  matchChoices,
+  parseTypedCommand,
+  taskLine,
+  typedAddedText,
+} = createRequire(import.meta.url)('./todos.js');
 
 const task = (over = {}) => ({
   id: 1,
@@ -13,6 +22,7 @@ const task = (over = {}) => ({
   overdue: false,
   repeat: null,
   board: null,
+  isPublic: false,
   ...over,
 });
 
@@ -31,6 +41,13 @@ describe('taskLine', () => {
     expect(taskLine(task({ number: null, done: true, priority: 3, board: 'school' }))).toBe('✓ ~~essay~~ · ~school');
   });
 
+  it('marks a public task only when asked to', () => {
+    expect(taskLine(task({ isPublic: true, due: 'Fri' }), { markPublic: true })).toBe('`3` essay 🌐 · Fri');
+    expect(taskLine(task({ isPublic: true, due: 'Fri' }))).toBe('`3` essay · Fri');
+    expect(taskLine(task({ isPublic: false }), { markPublic: true })).toBe('`3` essay');
+    expect(taskLine(task({ number: null, done: true, isPublic: true }), { markPublic: true })).toBe('✓ ~~essay~~ 🌐');
+  });
+
   it('marks an overdue deadline', () => {
     expect(taskLine(task({ due: 'Dec 3', overdue: true }))).toBe('`3` essay · **Dec 3, overdue**');
   });
@@ -46,6 +63,98 @@ describe('listText', () => {
     const text = listText(tasks, 'https://cal');
     expect(text.length).toBeLessThan(2000);
     expect(text).toMatch(/\.\.\.and \d+ more at https:\/\/cal\/tasks$/);
+  });
+});
+
+describe('the two pinned lists', () => {
+  const tasks = [
+    task({ number: 1, title: 'essay', isPublic: true }),
+    task({ number: 2, title: 'therapy' }),
+    task({ number: 3, title: 'gym', isPublic: true, due: 'Fri' }),
+    task({ number: null, title: 'laundry', done: true, isPublic: true }),
+    task({ number: null, title: 'doctor', done: true }),
+  ];
+
+  it('shows only public tasks in the channel, unmarked, under whose list it is', () => {
+    expect(listText(tasks, 'https://x', { channel: true, owner: 'kabir' })).toBe(
+      ["**kabir's to-do**", '`1` essay', '`3` gym · Fri', '✓ ~~laundry~~'].join('\n'),
+    );
+  });
+
+  it('shows everything in the DM and /tdl, public ones marked, with a key', () => {
+    expect(listText(tasks, 'https://x', { homeChannelId: '42' })).toBe(
+      [
+        '**to-do** · 🌐 also in <#42>',
+        '`1` essay 🌐',
+        '`2` therapy',
+        '`3` gym 🌐 · Fri',
+        '✓ ~~laundry~~ 🌐',
+        '✓ ~~doctor~~',
+      ].join('\n'),
+    );
+  });
+
+  it('leaves the key out when nothing is public, and says "public" with no home channel', () => {
+    expect(listText([task()], 'https://x', { homeChannelId: '42' })).toBe('**to-do**\n`3` essay');
+    expect(listText([task({ isPublic: true })], 'https://x')).toBe('**to-do** · 🌐 public\n`3` essay 🌐');
+  });
+
+  it('says when the channel has nothing public', () => {
+    expect(listText([task()], 'https://x', { channel: true, owner: 'kabir' })).toBe(
+      "**kabir's to-do**\nnothing here yet :>",
+    );
+  });
+});
+
+describe('typed commands', () => {
+  it('reads the command word in any case, then the rest', () => {
+    expect(parseTypedCommand('tda essay fri 5pm !h #reading ~school')).toEqual({
+      command: 'tda',
+      text: 'essay fri 5pm !h #reading ~school',
+    });
+    expect(parseTypedCommand('Tda   essay\nfri')).toEqual({ command: 'tda', text: 'essay fri' });
+    expect(parseTypedCommand('tdc 3')).toEqual({ command: 'tdc', number: 3 });
+    expect(parseTypedCommand('  TDR 12 ')).toEqual({ command: 'tdr', number: 12 });
+    expect(parseTypedCommand('tdpublic 4')).toEqual({ command: 'tdpublic', number: 4 });
+    expect(parseTypedCommand('tdprivate 4')).toEqual({ command: 'tdprivate', number: 4 });
+    expect(parseTypedCommand('tdl')).toEqual({ command: 'tdl' });
+  });
+
+  it('ignores ordinary chat', () => {
+    for (const text of ['tdaessay', 'tdcs 3', 'hey tda essay', 'tdl is short for to-do list', '/tda essay', '', 'td 3']) {
+      expect(parseTypedCommand(text)).toBeNull();
+    }
+  });
+
+  it('hands back a missing or bad number, or an empty task, for the handler to explain', () => {
+    expect(parseTypedCommand('tdc')).toEqual({ command: 'tdc', number: null });
+    expect(parseTypedCommand('tdc three')).toEqual({ command: 'tdc', number: null });
+    expect(parseTypedCommand('tdc 0')).toEqual({ command: 'tdc', number: null });
+    expect(parseTypedCommand('tdc 3 4')).toEqual({ command: 'tdc', number: null });
+    expect(parseTypedCommand('tdc 99999999999999999999')).toEqual({ command: 'tdc', number: null });
+    expect(parseTypedCommand('tda')).toEqual({ command: 'tda', text: '' });
+  });
+
+  it("works only in the author's own home channel", () => {
+    const linked = { ok: true, linked: true, homeChannelId: '42' };
+    expect(isHomeChannel(linked, '42')).toBe(true);
+    expect(isHomeChannel(linked, '43')).toBe(false);
+    expect(isHomeChannel({ ...linked, homeChannelId: null }, '42')).toBe(false);
+    expect(isHomeChannel({ ok: true, linked: false }, '42')).toBe(false);
+    expect(isHomeChannel({ ok: false, status: 0 }, '42')).toBe(false);
+  });
+
+  it('says what date a typed tda read', () => {
+    expect(typedAddedText({ number: 4, title: 'essay', due: 'Fri 5pm', repeat: null })).toBe(
+      'added `4` **essay**, due Fri 5pm',
+    );
+    expect(typedAddedText({ number: 5, title: 'gym', due: 'Mon', repeat: 'every mon' })).toBe(
+      'added `5` **gym**, due Mon, repeats every mon',
+    );
+  });
+
+  it('points a typed tda without a title at the typed form', () => {
+    expect(addFailureText({ error: 'no_title' }, 'tda')).toContain('like `tda essay fri`');
   });
 });
 
@@ -101,12 +210,15 @@ describe('/tda replies', () => {
     expect(addFailureText({ error: 'no_title', fallback })).toMatch(/like `\/tda essay fri`\n-# read with the fixed rules: /);
     expect(addedText({ number: 1, title: 'essay', board: 'Inbox', tags: [], fallback: null })).toBe('added `1` **essay**\n~Inbox');
   });
-});
 
-describe('pinText', () => {
-  it('says where the list is pinned', () => {
-    expect(pinText(null)).toBe('off');
-    expect(pinText({ channelId: '42', private: false })).toBe('in <#42>');
-    expect(pinText({ channelId: '7', private: true })).toBe('in a DM with me');
+  it('gives a typed tda the same line, with or without a date read', () => {
+    const fallback = { kind: 'auth', reason: 'your Claude token stopped working' };
+    expect(typedAddedText({ number: 2, title: 'swim', due: 'Fri', repeat: null, fallback })).toBe(
+      'added `2` **swim**, due Fri\n-# read with the fixed rules: your Claude token stopped working',
+    );
+    expect(typedAddedText({ number: 3, title: 'swim', due: null, repeat: null, fallback })).toBe(
+      'added `3` **swim**\n-# read with the fixed rules: your Claude token stopped working',
+    );
+    expect(addFailureText({ error: 'no_title', fallback }, 'tda')).toMatch(/like `tda essay fri`\n-# read with the fixed rules: /);
   });
 });

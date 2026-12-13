@@ -2,7 +2,7 @@
 
 const { markerTime } = require('./log-lines');
 const { formatLength } = require('./remind');
-const { pinText } = require('./todos');
+const { homeText } = require('./todos');
 
 /** Where a scan's lines start from, for the reply. */
 function boundaryText(marker, messagesScanned) {
@@ -80,7 +80,7 @@ function profileText(status, discordUsername) {
     `remind-log: ${reminderText(status.reminders?.log)}`,
     `remind-fetch: ${reminderText(status.reminders?.fetch)}`,
     `\`---\` after approving: ${status.postMarker ? 'on' : 'off'}`,
-    `pinned to-do list: ${pinText(status.todoPin)}`,
+    ...homeText(status),
   ].join('\n');
 }
 

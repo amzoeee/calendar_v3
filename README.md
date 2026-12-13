@@ -211,11 +211,14 @@ headed with the date so the block pastes straight into the import form.
 
 It also manages your trackurtime tasks: `/tda essay fri 5pm !h #reading`
 adds one, reading the date, repeat, priority, tags and list out of the text,
-`/tdc 3` completes task 3, `/tdr 3` removes it, `/tdl` lists them, and
-`/todo-pin` keeps a pinned copy of the list that updates itself. The web app's
-add-task box reads the same text and shows what it found before you press
-Enter. `bot/README.md` has the full syntax. `/claude` asks Claude to answer or
-make changes for you, see [Claude in Discord](#claude-in-discord).
+`/tdc 3` completes task 3, `/tdr 3` removes it and `/tdl` lists them. Tasks are
+public or private. The channel you run `/link` in becomes your home channel,
+where the bot keeps your public tasks pinned and where typing `tda essay fri`
+(no slash) adds a public one. A second pinned list in your DM with the bot has
+every task. The web app's add-task box reads the same text and shows what it
+found before you press Enter. `bot/README.md` has the full syntax. `/claude`
+asks Claude to answer or make changes for you, see
+[Claude in Discord](#claude-in-discord).
 
 Each link records the timezone of the browser that set it up, so several people
 in different zones can share one bot and each have their times read correctly.
@@ -230,8 +233,9 @@ version:
    and the bot both read it; with it unset the app's bot endpoints stay off.
 3. Uncomment the `discord-bot` service in `docker-compose.yml` and run
    `docker compose up -d discord-bot`.
-4. In Discord, run `/link`, then paste the code it gives you into the
-   **Discord Bot** section of the calendar's Settings page.
+4. In Discord, run `/link` in the channel you want as your home channel, then
+   paste the code it gives you into the **Discord Bot** section of the
+   calendar's Settings page.
 
 One bot can serve several servers and several people: commands are registered
 globally, and every log is routed by the Discord user who ran `/fetch`.
@@ -242,7 +246,10 @@ The bot adds three tables (`discord_links`, `discord_link_codes`,
 `discord_stages`) and one column (`discord_links.time_zone`), in migrations
 0004 through 0006. Migration 0015 adds what the task commands need:
 `tasks.priority`, `tasks.number`, `tasks.source_text` and the pinned-list
-settings on `discord_links`. Whether a database picks these
+settings on `discord_links`. Migration 0019 adds public and private tasks
+(`tasks.is_public`, `users.new_tasks_public`), the home channel
+(`discord_links.home_channel_id`, `discord_link_codes.home_channel_id`) and the
+second pinned list. Whether a database picks these
 up by itself depends on whether it has Drizzle's migration history, which
 differs per database — check the one in front of you rather than assuming:
 
@@ -413,7 +420,9 @@ sqlite3 <path-to-calendar.db> < drizzle/0015_google_calendar.sql
 
 With Claude on, the bot's `/claude` command answers questions and makes changes
 using the MCP server's tools (tasks, tracked time and Google Calendar), and
-`/tda` has Claude read the line instead of the fixed rules. Each person's
+`/tda` (and a typed `tda` in your home channel) has Claude read the line
+instead of the fixed rules. Tasks Claude adds are private unless you ask for
+your public list, and a typed `tda` still comes out public. Each person's
 Claude runs on their own Claude Pro or Max plan, through a token from
 `claude setup-token`. There's no API key and nothing for the server to set up.
 
@@ -448,7 +457,8 @@ about 600 MB to the app's memory.
 When Claude can't read a `/tda` line (the plan's usage limit is reached, the
 token stopped working, it took over 30 seconds, or its answer didn't check out
 against your boards and tags), the task is still added with the fixed rules and
-the reply says why in one small line.
+the reply says why in one small line. A typed `tda` gets the same line in a
+short reply under the ✅.
 
 ### Database
 
@@ -476,7 +486,7 @@ sqlite3 <path-to-calendar.db> < drizzle/0018_claude.sql
 | Discord log import | Paste a Discord message export to bulk-create events |
 | MCP server | Let Claude read, search, log and edit events, review pending imports and report time spent, with per-token timezones |
 | Google Calendar | Connect your Google Calendar so Claude can add plans to it and read upcoming ones (see above) |
-| Discord bot | `/fetch` in Discord pulls your log lines out of a channel and stages them for approval; `/tda`, `/tdc`, `/tdr` and `/tdl` manage tasks, with a pinned list (see below) |
+| Discord bot | `/fetch` in Discord pulls your log lines out of a channel and stages them for approval; `/tda`, `/tdc`, `/tdr` and `/tdl` manage tasks, with pinned lists in your home channel and DMs (see below) |
 | ICS import/export | Standard calendar format for sharing with other apps (Google Calendar, Apple Calendar, etc.) |
 | Mini month calendar | Jump to any day from a small month view, available on the main calendar and Settings page |
 

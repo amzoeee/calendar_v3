@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLinkCode, isAuthorizedBotRequest, resolveLinkedUser } from '@/lib/discord-link';
-import { getTodoPin } from '@/lib/discord-todos';
+import { getTodoPins } from '@/lib/discord-todos';
 
 // Called by the bot when someone runs /link. The code it returns is shown to
 // that Discord user privately; redeeming it happens in the calendar's settings
@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let body: { discordUserId?: unknown; discordUsername?: unknown };
+  let body: { discordUserId?: unknown; discordUsername?: unknown; homeChannelId?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -19,12 +19,14 @@ export async function POST(request: NextRequest) {
 
   const discordUserId = typeof body.discordUserId === 'string' ? body.discordUserId : '';
   const discordUsername = typeof body.discordUsername === 'string' ? body.discordUsername : null;
+  // The channel /link was run in, saved as the home channel once the code is redeemed.
+  const homeChannelId = typeof body.homeChannelId === 'string' && body.homeChannelId ? body.homeChannelId : null;
   if (!discordUserId) {
     return NextResponse.json({ error: 'discordUserId is required' }, { status: 400 });
   }
 
   const existing = await resolveLinkedUser(discordUserId);
-  const { code, expiresAt } = await createLinkCode(discordUserId, discordUsername);
+  const { code, expiresAt } = await createLinkCode(discordUserId, discordUsername, homeChannelId);
 
   return NextResponse.json({
     code,
@@ -57,7 +59,9 @@ export async function GET(request: NextRequest) {
     // Checked by the bot before each ping, so an unlink or a change made
     // elsewhere stops a stale timer.
     reminders: link?.reminders ?? null,
-    // Where /todo-pin keeps the list, for /profile.
-    todoPin: link ? await getTodoPin(discordUserId) : null,
+    // Where typed to-do commands work and the public list is pinned.
+    homeChannelId: link?.homeChannelId ?? null,
+    // The two pinned lists, for /profile and a typed tdl.
+    todoPins: link ? await getTodoPins(discordUserId) : null,
   });
 }

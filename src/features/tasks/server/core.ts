@@ -8,7 +8,7 @@
 
 import { db } from '@/db';
 import { discordLinks, taskBoards, tasks, taskCompletions, taskTags, tags } from '@/db/schema';
-import { eq, and, sql, isNull, isNotNull, inArray, asc } from 'drizzle-orm';
+import { eq, and, sql, isNull, inArray, asc } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { dateToServerDbString, browserDatetimeToServerDbString, dateStrInTimeZone } from '@/lib/timezone';
 import { computeRemindAt, END_OF_DAY, displayTitle } from '@/lib/taskSchedule';
@@ -23,7 +23,7 @@ function now(): string {
 
 /**
  * After any change to a user's tasks: refresh the pages, keep the Discord
- * numbers in step, and tell the bot their pinned list is out of date.
+ * numbers in step, and tell the bot their pinned lists are out of date.
  */
 export async function tasksChanged(userId: number): Promise<void> {
   revalidatePath('/tasks', 'layout');
@@ -31,7 +31,7 @@ export async function tasksChanged(userId: number): Promise<void> {
   await db
     .update(discordLinks)
     .set({ todoPinVersion: sql`${discordLinks.todoPinVersion} + 1` })
-    .where(and(eq(discordLinks.userId, userId), isNotNull(discordLinks.todoPinChannelId)));
+    .where(eq(discordLinks.userId, userId));
 }
 
 /**
@@ -482,6 +482,7 @@ export async function createTask(
       rrule: dueDatetime ? (details.rrule ?? null) : null,
       sourceText: details.sourceText ?? null,
       sourceTitle: details.sourceText ? (details.sourceTitle ?? trimmed) : null,
+      isPublic: details.isPublic ? 1 : 0,
       ...reminder,
     })
     .returning({ id: tasks.id });
@@ -637,6 +638,20 @@ export async function setTaskDue(
       remindAt: computeRemindAt(dueDatetime, task.remindOffsetMinutes, task.remindOffsetDays, task.remindTimeOfDay, tz),
     })
     .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+}
+
+/**
+ * Public tasks show in the Discord home channel's pinned list; private ones
+ * only in the DM list and the web app. Returns false when there is no such task.
+ */
+export async function setTaskPublic(userId: number, id: number, isPublic: boolean): Promise<boolean> {
+  const result = await db
+    .update(tasks)
+    .set({ isPublic: isPublic ? 1 : 0 })
+    .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+  if (result.changes === 0) return false;
+  await tasksChanged(userId);
+  return true;
 }
 
 /** Deletes a task and its subtasks; the snapshot is what Undo puts back. */

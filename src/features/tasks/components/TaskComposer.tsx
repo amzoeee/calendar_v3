@@ -13,6 +13,7 @@ import { type BoardSummary, type VisibleBoard, type TaskTag, type ColumnHandlers
 import ReminderPicker from './ReminderPicker';
 import TagPicker from './TagPicker';
 import PriorityPicker from './PriorityPicker';
+import VisibilityPicker from './VisibilityPicker';
 import ComposerPreview from './ComposerPreview';
 
 /** A column's new-task input, with its expandable deadline/reminder/tags half. */
@@ -21,12 +22,14 @@ export default function TaskComposer({
   boards,
   availableTags,
   addTask,
+  newTasksPublic,
   registerComposer,
 }: {
   board: VisibleBoard;
   boards: BoardSummary[];
   availableTags: TaskTag[];
   addTask: ColumnHandlers['addTask'];
+  newTasksPublic: boolean;
   registerComposer: (boardId: number, el: HTMLInputElement | null) => void;
 }) {
   const [composerValue, setComposerValue] = useState('');
@@ -41,6 +44,7 @@ export default function TaskComposer({
   const [draftRemindDays, setDraftRemindDays] = useState<number | null>(null);
   const [draftRemindTime, setDraftRemindTime] = useState(DEFAULT_REMIND_TIME);
   const [draftPriority, setDraftPriority] = useState<Priority>(0);
+  const [draftPublic, setDraftPublic] = useState(newTasksPublic);
   // "Not a date" for what's being typed: the date words stay in the title.
   const [datesOff, setDatesOff] = useState(false);
   // When the text was last typed, so "tom" and "in 2 hours" count from then.
@@ -74,6 +78,7 @@ export default function TaskComposer({
     remindOffsetMinutes: draftRemindMinutes,
     remindOffsetDays: draftRemindDays,
     remindTimeOfDay: draftRemindDays != null ? draftRemindTime : null,
+    isPublic: draftPublic,
   };
 
   // Spent on the task it was set for. The panel stays open, empty and ready,
@@ -87,6 +92,7 @@ export default function TaskComposer({
     setDraftRemindDays(null);
     setDraftRemindTime(DEFAULT_REMIND_TIME);
     setDraftPriority(0);
+    setDraftPublic(newTasksPublic);
     setDatesOff(false);
   };
 
@@ -220,6 +226,7 @@ export default function TaskComposer({
             />
           )}
           <PriorityPicker value={draftPriority} onChange={setDraftPriority} />
+          <VisibilityPicker value={draftPublic} onChange={setDraftPublic} />
           <TagPicker all={availableTags} selected={draftTagIds} onChange={setDraftTagIds} />
         </div>
       )}

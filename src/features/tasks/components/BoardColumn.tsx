@@ -385,6 +385,7 @@ export default function BoardColumn({
           boards={boards}
           availableTags={availableTags}
           addTask={handlers.addTask}
+          newTasksPublic={handlers.newTasksPublic}
           registerComposer={registerComposer}
         />
 

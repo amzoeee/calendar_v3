@@ -1,5 +1,5 @@
 import { db } from '@/db';
-import { taskBoards, tasks as tasksTable, taskTags, tags as tagsTable } from '@/db/schema';
+import { taskBoards, tasks as tasksTable, taskTags, tags as tagsTable, users } from '@/db/schema';
 import { eq, and, asc, desc, inArray, or, gte, lt, isNull, sql } from 'drizzle-orm';
 import { dateStrInTimeZone, shiftDateStr } from '@/lib/timezone';
 import { getViewerTimeZone } from '@/lib/server-timezone';
@@ -28,6 +28,16 @@ export async function ensureDefaultBoard(userId: number): Promise<number> {
     .returning({ id: taskBoards.id });
 
   return created.id;
+}
+
+/** Whether a task added in the web app starts public (the Settings toggle). */
+export async function getNewTasksPublic(userId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ newTasksPublic: users.newTasksPublic })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.newTasksPublic === 1;
 }
 
 export async function getBoards(userId: number) {
@@ -64,6 +74,7 @@ export async function getTaskRows(userId: number, boardIds: number[]) {
       counterValue: tasksTable.counterValue,
       counterEnd: tasksTable.counterEnd,
       priority: tasksTable.priority,
+      isPublic: tasksTable.isPublic,
       createdAt: tasksTable.createdAt,
     })
     .from(tasksTable)

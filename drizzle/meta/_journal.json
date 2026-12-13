@@ -134,6 +134,13 @@
       "when": 1797118127963,
       "tag": "0018_claude",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797120258222,
+      "tag": "0019_discord_todo_visibility",
+      "breakpoints": true
     }
   ]
 }

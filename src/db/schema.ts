@@ -5,6 +5,9 @@ export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   username: text('username').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  // Whether a task added in the web app shows in the person's Discord home
+  // channel. Off by default: a task is private until someone says otherwise.
+  newTasksPublic: integer('new_tasks_public').notNull().default(0),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -114,6 +117,9 @@ export const tasks = sqliteTable('tasks', {
   // now, to leave a task alone once it has been renamed. Null on tasks from
   // before Claude could read /tda, whose title re-reading the text gives.
   sourceTitle: text('source_title'),
+  // 1 shows the task in the pinned list in the person's Discord home channel.
+  // Private tasks are only in their DM list and the web app.
+  isPublic: integer('is_public').notNull().default(0),
 
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 }, (t) => ({
@@ -179,14 +185,16 @@ export const discordLinks = sqliteTable('discord_links', {
   // 0 pings once and waits for the next log or /fetch; 1 repeats every interval.
   remindLogPersistent: integer('remind_log_persistent').notNull().default(1),
   remindFetchPersistent: integer('remind_fetch_persistent').notNull().default(1),
-  // The to-do list the bot keeps pinned, set with /todo-pin. Null channel
-  // means off. `private` marks a DM with the bot rather than a server channel.
+  // Where typed tda/tdc/tdr/tdl work and the public to-do list is pinned:
+  // the channel /link was last run in.
+  homeChannelId: text('home_channel_id'),
+  // The two pinned lists. The channel one records which channel it was
+  // posted in, so a new home channel can tell it to move. Its error is why
+  // the bot couldn't pin there, kept so it's said once rather than every time.
   todoPinChannelId: text('todo_pin_channel_id'),
   todoPinMessageId: text('todo_pin_message_id'),
-  todoPinPrivate: integer('todo_pin_private').notNull().default(0),
-  // Bumped on every task change; the bot edits the pin while it is ahead of
-  // the synced one. The day is the link's own date when it last rendered,
-  // since "Tomorrow" stops being true at midnight.
+  todoPinError: text('todo_pin_error'),
+  todoDmPinMessageId: text('todo_dm_pin_message_id'),
   todoPinVersion: integer('todo_pin_version').notNull().default(0),
   todoPinSyncedVersion: integer('todo_pin_synced_version').notNull().default(0),
   todoPinSyncedDay: text('todo_pin_synced_day'),
@@ -201,6 +209,9 @@ export const discordLinkCodes = sqliteTable('discord_link_codes', {
   code: text('code').primaryKey(),
   discordUserId: text('discord_user_id').notNull(),
   discordUsername: text('discord_username'),
+  // The server channel /link was run in, which becomes the home channel.
+  // Null from a DM, where the link keeps the home channel it had.
+  homeChannelId: text('home_channel_id'),
   expiresAt: text('expires_at').notNull(),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
