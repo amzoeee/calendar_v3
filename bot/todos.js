@@ -142,7 +142,9 @@ function dmListText(pins) {
   return `to-do list in our DM: ${pins?.dmMessageId ? 'every task' : 'not posted yet'}`;
 }
 
-const TYPED_COMMANDS = ['tda', 'tdc', 'tdr', 'tdl', 'tdpublic', 'tdprivate', 'cl'];
+const TYPED_COMMANDS = ['tda', 'tdc', 'tdr', 'tdl', 'tdpublic', 'tdprivate', 'cl', 'ls'];
+// Other words typed for the same command.
+const TYPED_ALIASES = { ls: 'tdl' };
 const TYPED = new RegExp(`^(${TYPED_COMMANDS.join('|')})(?:\\s+([\\s\\S]*))?$`, 'i');
 
 /**
@@ -154,7 +156,8 @@ const TYPED = new RegExp(`^(${TYPED_COMMANDS.join('|')})(?:\\s+([\\s\\S]*))?$`, 
 function parseTypedCommand(content) {
   const match = TYPED.exec(String(content ?? '').trim());
   if (!match) return null;
-  const command = match[1].toLowerCase();
+  const typedWord = match[1].toLowerCase();
+  const command = TYPED_ALIASES[typedWord] ?? typedWord;
   // `cl` hands Claude the message as written, line breaks included.
   if (command === 'cl') return { command, text: (match[2] ?? '').trim() };
   const rest = (match[2] ?? '').replace(/\s+/g, ' ').trim();
