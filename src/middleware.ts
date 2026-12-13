@@ -36,7 +36,9 @@ export function middleware(request: NextRequest) {
 
   // If no session cookie exists and user is on a protected page, redirect to login
   if (isProtectedPath && !sessionCookie) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    const login = new URL('/login', request.url);
+    login.searchParams.set('next', path + request.nextUrl.search);
+    return NextResponse.redirect(login);
   }
 
   return NextResponse.next();

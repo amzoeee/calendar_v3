@@ -1,10 +1,12 @@
 'use client';
 
-import { useActionState } from 'react';
+import { use, useActionState } from 'react';
 import { loginAction } from '@/features/auth/server/actions';
 import Link from 'next/link';
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = use(searchParams);
+  const nextQuery = next ? `?next=${encodeURIComponent(next)}` : '';
   const [state, formAction, isPending] = useActionState(loginAction, null);
 
   return (
@@ -17,6 +19,7 @@ export default function LoginPage() {
 
       <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
         <form action={formAction} className="space-y-6">
+          {next && <input type="hidden" name="next" value={next} />}
           {state?.error && (
             <div className="rounded-md bg-red-900/30 p-4 border border-red-500/50">
               <p className="text-sm text-red-200">{state.error}</p>
@@ -66,7 +69,7 @@ export default function LoginPage() {
 
         <p className="mt-10 text-center text-sm text-muted-foreground">
           Don't have an account?{' '}
-          <Link href="/register" className="font-semibold text-primary hover:text-foreground">
+          <Link href={`/register${nextQuery}`} className="font-semibold text-primary hover:text-foreground">
             Register here
           </Link>
         </p>

@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword, createSession, destroySession, requireAut
 import { redirect } from 'next/navigation';
 import { todayForViewer } from '@/lib/server-timezone';
 import { track } from '@/lib/usage';
+import { safeNextPath } from '@/lib/next-path';
 
 export async function registerAction(prevState: any, formData: FormData) {
   const username = formData.get('username') as string;
@@ -54,8 +55,7 @@ export async function registerAction(prevState: any, formData: FormData) {
     return { error: e.message || 'Registration failed' };
   }
 
-  const today = await todayForViewer();
-  redirect(`/calendar/${today}`);
+  redirect(safeNextPath(formData.get('next')) ?? `/calendar/${await todayForViewer()}`);
 }
 
 export async function loginAction(prevState: any, formData: FormData) {
@@ -83,8 +83,7 @@ export async function loginAction(prevState: any, formData: FormData) {
     return { error: e.message || 'Login failed' };
   }
 
-  const today = await todayForViewer();
-  redirect(`/calendar/${today}`);
+  redirect(safeNextPath(formData.get('next')) ?? `/calendar/${await todayForViewer()}`);
 }
 
 export async function logoutAction() {
