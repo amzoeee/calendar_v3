@@ -3,6 +3,12 @@
 // the errors: invalid_grant for a revoked or expired refresh token, 401 for a
 // dead access token, 404 and 410 for missing and deleted events.
 //
+// Repeating events are stored once and listed as their occurrences, each with
+// an id of the series' id and its UTC start, as Google does. The rules it can
+// expand are the common ones: DAILY and WEEKLY (with BYDAY), INTERVAL, COUNT,
+// UNTIL and EXDATE, in the event's own timezone. A change or delete through
+// an occurrence's id applies to that occurrence only.
+//
 // `fetch` is a drop-in for the global one. No imports, and only syntax Node can
 // strip, so a local script can also serve it over HTTP with
 // `node fake-google.ts`-style type stripping for a manual end-to-end run.
@@ -20,6 +26,98 @@ interface FakeEvent {
   // Only set through addEvent: what invitations and Meet give an event.
   attendees?: { email?: string; self?: boolean; responseStatus?: string }[];
   hangoutLink?: string;
+  recurrence?: string[];
+  // Changed or deleted occurrences of a repeating event, by their UTC start stamp.
+  overrides?: Record<string, Partial<Pick<FakeEvent, 'status' | 'summary' | 'description' | 'location' | 'start' | 'end'>>>;
+}
+
+type Time = FakeEvent['start'];
+
+const PATCHABLE = ['summary', 'description', 'location', 'start', 'end'] as const;
+
+/** "20260310T150000Z" for an instant. */
+const utcStamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+/** Wall-clock parts of an instant in `timeZone`. */
+function localParts(ms: number, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
+  return { y: get('year'), mo: get('month'), d: get('day'), h: get('hour'), mi: get('minute'), s: get('second') };
+}
+
+/** The instant a wall-clock time in `timeZone` refers to. */
+function zonedToUtc(y: number, mo: number, d: number, h: number, mi: number, s: number, timeZone: string): number {
+  const guess = Date.UTC(y, mo - 1, d, h, mi, s);
+  const offset = (ms: number) => {
+    const p = localParts(ms, timeZone);
+    return Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s) - ms;
+  };
+  const first = guess - offset(guess);
+  return guess - offset(first);
+}
+
+const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+/** UTC starts of a timed repeating event's occurrences, up to `limit`. */
+function occurrenceStarts(event: FakeEvent, limit = 1000): number[] {
+  const rule = new Map<string, string>();
+  const skipLocal = new Set<string>();
+  const skipUtc = new Set<string>();
+  for (const line of event.recurrence ?? []) {
+    if (line.startsWith('RRULE:')) {
+      for (const part of line.slice(6).split(';')) {
+        const [k, v] = part.split('=');
+        rule.set(k, v);
+      }
+    } else if (line.startsWith('EXDATE')) {
+      const [head, list] = line.split(':');
+      for (const stamp of list.split(',')) (head.includes('TZID=') ? skipLocal : skipUtc).add(stamp);
+    }
+  }
+  const freq = rule.get('FREQ');
+  if (freq !== 'DAILY' && freq !== 'WEEKLY') throw new Error(`fake-google can't expand FREQ=${freq}`);
+  const timeZone = event.start.timeZone ?? 'UTC';
+  const first = Date.parse(event.start.dateTime!);
+  const t = localParts(first, timeZone);
+  const interval = Number(rule.get('INTERVAL') ?? 1);
+  const count = rule.has('COUNT') ? Number(rule.get('COUNT')) : Infinity;
+  const until = rule.get('UNTIL');
+  const untilMs = !until
+    ? Infinity
+    : until.endsWith('Z')
+      ? Date.parse(until.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/, '$1-$2-$3T$4:$5:$6Z'))
+      : zonedToUtc(Number(until.slice(0, 4)), Number(until.slice(4, 6)), Number(until.slice(6, 8)), 23, 59, 59, timeZone);
+  const startDay = Date.UTC(t.y, t.mo - 1, t.d);
+  const days = freq === 'WEEKLY' ? (rule.get('BYDAY')?.split(',') ?? [WEEKDAYS[new Date(startDay).getUTCDay()]]) : null;
+  // Weeks start on Monday, as RFC 5545's default WKST.
+  const weekStart = startDay - ((new Date(startDay).getUTCDay() + 6) % 7) * 86_400_000;
+
+  const starts: number[] = [];
+  let seen = 0;
+  for (let i = 0; seen < count && starts.length < limit && i < 20_000; i++) {
+    const day = startDay + i * 86_400_000;
+    if (freq === 'DAILY' && i % interval !== 0) continue;
+    if (days) {
+      const week = Math.floor((day - weekStart) / (7 * 86_400_000));
+      if (week % interval !== 0 || !days.includes(WEEKDAYS[new Date(day).getUTCDay()])) continue;
+    }
+    const date = new Date(day);
+    const at = zonedToUtc(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), t.h, t.mi, t.s, timeZone);
+    if (at > untilMs) break;
+    seen++;
+    const local = utcStamp(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), t.h, t.mi, t.s)).slice(0, 15);
+    if (!skipLocal.has(local) && !skipUtc.has(utcStamp(at))) starts.push(at);
+  }
+  return starts;
 }
 
 interface Grant {
@@ -50,6 +148,13 @@ const random = (n: number) => {
 };
 
 const instant = (t: { dateTime?: string; date?: string }) => Date.parse(t.dateTime ?? `${t.date}T00:00:00Z`);
+
+/** The fields a PATCH can change. */
+function pick(body: Partial<FakeEvent>): Partial<FakeEvent> {
+  const out: Partial<FakeEvent> = {};
+  for (const key of PATCHABLE) if (body[key] !== undefined) Object.assign(out, { [key]: body[key] });
+  return out;
+}
 
 export class FakeGoogle {
   readonly options: FakeGoogleOptions;
@@ -198,9 +303,19 @@ export class FakeGoogle {
 
     if (!id && request.method === 'GET') return this.list(url.searchParams);
     if (!id && request.method === 'POST') return this.insert(await request.json());
+    const occurrence = id ? this.occurrence(id) : null;
+    if (occurrence) return this.changeOccurrence(request, occurrence.series, occurrence.stamp);
     const event = id ? this.events.get(id) : undefined;
     if (!event) return apiError(404, 'Not Found', 'notFound');
     if (request.method === 'GET') return json(200, this.resource(event));
+    if (request.method === 'PATCH') {
+      if (event.status === 'cancelled') return apiError(410, 'Resource has been deleted', 'deleted');
+      const body = (await request.json()) as Partial<FakeEvent>;
+      const next = { ...event, ...pick(body), ...(body.recurrence ? { recurrence: body.recurrence } : {}) };
+      if (instant(next.end) <= instant(next.start)) return apiError(400, 'The specified time range is empty.', 'timeRangeEmpty');
+      Object.assign(event, next, { updated: new Date().toISOString() });
+      return json(200, this.resource(event));
+    }
     if (request.method === 'DELETE') {
       if (event.status === 'cancelled') return apiError(410, 'Resource has been deleted', 'deleted');
       event.status = 'cancelled';
@@ -209,13 +324,72 @@ export class FakeGoogle {
     return apiError(405, 'Method Not Allowed', 'httpMethodNotAllowed');
   }
 
+  /** The series and start stamp behind an occurrence's id ("<series id>_<UTC start>"), if it is one. */
+  private occurrence(id: string): { series: FakeEvent; stamp: string } | null {
+    const m = /^(.+)_(\d{8}T\d{6}Z)$/.exec(id);
+    const series = m ? this.events.get(m[1]) : undefined;
+    if (!m || !series?.recurrence || series.status === 'cancelled') return null;
+    return occurrenceStarts(series).some((at) => utcStamp(at) === m[2]) ? { series, stamp: m[2] } : null;
+  }
+
+  private async changeOccurrence(request: Request, series: FakeEvent, stamp: string): Promise<Response> {
+    series.overrides ??= {};
+    const current = series.overrides[stamp] ?? {};
+    if (current.status === 'cancelled') {
+      return request.method === 'GET' ? json(200, this.instance(series, stamp)) : apiError(410, 'Resource has been deleted', 'deleted');
+    }
+    if (request.method === 'GET') return json(200, this.instance(series, stamp));
+    if (request.method === 'DELETE') {
+      series.overrides[stamp] = { ...current, status: 'cancelled' };
+      return new Response(null, { status: 204 });
+    }
+    if (request.method === 'PATCH') {
+      const next = { ...current, ...pick((await request.json()) as Partial<FakeEvent>) };
+      const shown = { ...this.instance(series, stamp), ...next };
+      if (instant(shown.end) <= instant(shown.start)) return apiError(400, 'The specified time range is empty.', 'timeRangeEmpty');
+      series.overrides[stamp] = next;
+      return json(200, this.instance(series, stamp));
+    }
+    return apiError(405, 'Method Not Allowed', 'httpMethodNotAllowed');
+  }
+
+  /** One occurrence of a repeating event, with any change made to it. */
+  private instance(series: FakeEvent, stamp: string) {
+    const at = Date.parse(stamp.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/, '$1-$2-$3T$4:$5:$6Z'));
+    const length = instant(series.end) - instant(series.start);
+    const zone = series.start.timeZone;
+    const time = (ms: number): Time => ({ dateTime: new Date(ms).toISOString().replace('.000Z', 'Z'), ...(zone ? { timeZone: zone } : {}) });
+    // An occurrence carries the series' fields but not its repeat.
+    const fields: Record<string, unknown> = { ...this.resource(series) };
+    delete fields.recurrence;
+    const change = series.overrides?.[stamp] ?? {};
+    return {
+      ...(fields as ReturnType<FakeGoogle['resource']>),
+      id: `${series.id}_${stamp}`,
+      recurringEventId: series.id,
+      originalStartTime: time(at),
+      start: time(at),
+      end: time(at + length),
+      ...change,
+      status: change.status ?? 'confirmed',
+    };
+  }
+
   private list(params: URLSearchParams): Response {
     const timeMin = params.get('timeMin') ? Date.parse(params.get('timeMin')!) : -Infinity;
     const timeMax = params.get('timeMax') ? Date.parse(params.get('timeMax')!) : Infinity;
     const maxResults = Number(params.get('maxResults') ?? 250);
     const offset = Number(params.get('pageToken') ?? 0);
-    const all = [...this.events.values()]
-      .filter((e) => e.status === 'confirmed' && instant(e.end) > timeMin && instant(e.start) < timeMax)
+    const single = params.get('singleEvents') === 'true';
+    const shown = [...this.events.values()]
+      .filter((e) => e.status === 'confirmed')
+      .flatMap((e): { start: Time; end: Time; status: string }[] =>
+        single && e.recurrence
+          ? occurrenceStarts(e).map((at) => this.instance(e, utcStamp(at))).filter((i) => i.status === 'confirmed')
+          : [this.resource(e)],
+      );
+    const all = shown
+      .filter((e) => instant(e.end) > timeMin && instant(e.start) < timeMax)
       .sort((a, b) => instant(a.start) - instant(b.start));
     const page = all.slice(offset, offset + maxResults);
     return json(200, {
@@ -228,7 +402,7 @@ export class FakeGoogle {
       accessRole: 'owner',
       defaultReminders: [{ method: 'popup', minutes: 30 }],
       ...(offset + maxResults < all.length ? { nextPageToken: String(offset + maxResults) } : { nextSyncToken: 'CPDAlvWDx70CEPDAlvWDx70CGAU=' }),
-      items: page.map((e) => this.resource(e)),
+      items: page,
     });
   }
 
@@ -247,7 +421,15 @@ export class FakeGoogle {
       end: body.end,
       created: now,
       updated: now,
+      ...(body.recurrence ? { recurrence: body.recurrence } : {}),
     };
+    if (event.recurrence) {
+      try {
+        occurrenceStarts(event, 1);
+      } catch {
+        return apiError(400, 'Invalid recurrence rule.', 'invalid');
+      }
+    }
     this.events.set(event.id, event);
     return json(200, this.resource(event));
   }
@@ -267,6 +449,7 @@ export class FakeGoogle {
       ...(e.location !== undefined ? { location: e.location } : {}),
       ...(e.attendees !== undefined ? { attendees: e.attendees } : {}),
       ...(e.hangoutLink !== undefined ? { hangoutLink: e.hangoutLink } : {}),
+      ...(e.recurrence !== undefined ? { recurrence: e.recurrence } : {}),
       creator: { email, self: true },
       organizer: { email, self: true },
       start: e.start,

@@ -137,7 +137,24 @@ function splitAnswer(text, limit = MESSAGE_LIMIT) {
   return parts;
 }
 
+// Why a follow-up started a new conversation, as `fresh` from the app says.
+const FRESH_NOTES = {
+  expired: 'started a new conversation, the last one was over 30 minutes ago',
+  private: 'started a new conversation, the last one was private',
+  gone: "started a new conversation, the last one couldn't be picked back up",
+};
+
+/**
+ * Claude's answer as Discord messages, with a small first line when a
+ * follow-up couldn't continue its conversation.
+ */
+function claudeAnswerParts(result) {
+  const note = FRESH_NOTES[result.fresh];
+  return splitAnswer(note ? `-# ${note}\n${result.answer}` : result.answer);
+}
+
 module.exports = {
+  claudeAnswerParts,
   boundaryText,
   capWarning,
   chunkLines,

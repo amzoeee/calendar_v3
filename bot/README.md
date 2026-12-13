@@ -26,7 +26,7 @@ completes and lists trackurtime tasks, see [To-dos](#to-dos).
 | `/tdl` | Lists all your open tasks, public and private. |
 | `/tdpublic number` | Makes task `number` public, so it shows in your home channel's list. Autocompletes too. |
 | `/tdprivate number` | Makes task `number` private again. Autocompletes too. |
-| `/claude ask` | Asks Claude to answer a question or make changes, e.g. `/claude move my essay to friday and add gym every mon 7am`. See [Claude](#claude). |
+| `/claude ask [file]…` | Asks Claude to answer a question or make changes, e.g. `/claude move my essay to friday and add gym every mon 7am`, with up to four images or PDFs. See [Claude](#claude). |
 
 All replies are ephemeral — only you see them — except `/log`'s line.
 In your home channel you can also type the to-do commands without the slash,
@@ -134,7 +134,10 @@ at messages that start with one of those words, so nothing else costs a call.
   tasks it adds are public unless you ask for private, and it refers to private
   tasks by number only. `cl` messages aren't deleted, so the answer keeps its
   question. With Claude off or failing, the reply says why and deletes itself
-  after 30 seconds.
+  after 30 seconds. Attach images or PDFs to a `cl` and Claude reads them too;
+  a `cl` with only files and no words works.
+- Replying to one of Claude's answers, with or without `cl`, carries on that
+  conversation (see [Claude](#claude)). Anyone else's reply to it is ignored.
 
 If the bot has **Manage Messages** in the channel, it deletes your command a
 few seconds after the ✅, so the channel stays just the list. Without it your
@@ -272,6 +275,26 @@ connected it, and answer questions about any of that. The reply shows
 "thinking…" while it works, which can take a minute when it uses several tools,
 and then Claude's answer. An answer over Discord's 2000 characters arrives in
 several messages.
+
+Attach images or PDFs (a timetable, a syllabus, a screenshot) and Claude reads
+them with your message and decides what to do: answer, add tasks, add calendar
+events. It takes PNG, JPEG, GIF and WebP images and PDFs, up to 4 files, images
+up to 5 MB and PDFs up to 10 MB, 15 MB together; anything else gets a reply
+saying so. Before adding, changing or removing several things at once, such as
+a term's worth of classes from a timetable, Claude lists what it will do and
+waits for you to say yes or correct it. A single clear change just happens.
+
+Claude remembers the conversation for 30 minutes after its last answer, what
+it read and did included:
+
+- Reply to a `cl` answer (any part of it) to carry on. In the channel the
+  reply is public, in the DM private, the same as `cl` there.
+- `/claude`'s answer is only shown to you, so Discord can't reply to it. It
+  has a **Reply** button instead, which opens a box for your next message and
+  any files, and the answer comes back only to you again.
+- A new `cl` or `/claude` starts a new conversation. So does a reply after 30
+  minutes, with a small first line saying so. A private conversation (the DM,
+  or `/claude`) never carries on in public.
 
 With Claude on, `/tda` and a typed `tda` also have Claude read the line, so phrasing the fixed
 rules don't know can still get a date. Claude fills in the same things the rules do and only uses boards and tags you

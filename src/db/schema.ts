@@ -377,6 +377,31 @@ export const claudeSettings = sqliteTable('claude_settings', {
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
+// A /claude or typed `cl` conversation, so a reply to one of Claude's answers
+// continues it. Claude Code keeps the conversation itself (session_id) in the
+// person's Claude folder for a little over 30 minutes; the row stays a week,
+// so a later reply can still be told that it started a new one.
+export const claudeConversations = sqliteTable('claude_conversations', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sessionId: text('session_id').notNull(),
+  // 1 while every turn was in the home channel; one private turn makes it 0
+  // for good, so it never continues in public.
+  isPublic: integer('is_public').notNull(),
+  // When Claude last answered in it. ISO 8601.
+  answeredAt: text('answered_at').notNull(),
+}, (t) => ({
+  answeredAtIdx: index('claude_conversations_answered_at_idx').on(t.answeredAt),
+}));
+
+// The Discord messages that carry each answer of a typed `cl`, which a reply
+// points at. /claude's answers are only shown to the person, so they carry a
+// Reply button with the conversation's id instead.
+export const claudeConversationMessages = sqliteTable('claude_conversation_messages', {
+  discordMessageId: text('discord_message_id').primaryKey(),
+  conversationId: integer('conversation_id').notNull().references(() => claudeConversations.id, { onDelete: 'cascade' }),
+});
+
 // ==========================================
 // Discord DM reminders
 // ==========================================

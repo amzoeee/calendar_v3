@@ -15,17 +15,8 @@ const {
 const config = require('./config');
 const api = require('./api');
 const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, markerTime, mergeRepeats, repeatRuns, sameTime } = require('./log-lines');
-const {
-  boundaryText,
-  capWarning,
-  chunkLines,
-  eventSources,
-  claudeFailureText,
-  claudeOffText,
-  profileText,
-  splitAnswer,
-  stageText,
-} = require('./reply');
+const { boundaryText, capWarning, chunkLines, eventSources, profileText, stageText } = require('./reply');
+const { addClaudeOptions, createClaudeInteractions } = require('./claude-interactions');
 const { createReminders, formatLength, parseLength } = require('./remind');
 const { addFailureText, addedText, doneChoices, listText, matchChoices, splitTasks, uncompleteFailureText } = require('./todos');
 const { createPinSync } = require('./todo-pins');
@@ -191,16 +182,11 @@ const commands = [
     .setName('tdprivate')
     .setDescription("keep a task out of your home channel's pinned list")
     .addIntegerOption(taskNumberOption('the task to make private')),
-  new SlashCommandBuilder()
-    .setName('claude')
-    .setDescription('ask Claude about your tasks, time and calendar, or have it change them')
-    .addStringOption((option) =>
-      option
-        .setName('ask')
-        .setDescription('like: move my essay to friday and add gym every mon 7am')
-        .setRequired(true)
-        .setMaxLength(2000),
-    ),
+  addClaudeOptions(
+    new SlashCommandBuilder()
+      .setName('claude')
+      .setDescription('ask Claude about your tasks, time and calendar, or have it change them, with images or PDFs too'),
+  ),
 ].map((command) => command.toJSON());
 
 const CLEAR_BUTTON_ID = 'clear-staged';
@@ -1028,31 +1014,9 @@ async function handleTdu(interaction) {
   requestPinSync();
 }
 
-// ---------------------------------------------------------------- claude
-
-// The deferred reply shows "thinking…" while Claude works, which can take a
-// minute when it calls several tools.
-async function handleClaude(interaction) {
-  const result = await api.askClaude(interaction.user.id, interaction.options.getString('ask'));
-  if (!result.ok) {
-    await interaction.editReply(
-      result.error === 'claude_off'
-        ? claudeOffText(result.reason, config.publicUrl)
-        : result.error === 'claude_failed'
-          ? claudeFailureText(result)
-          : appFailure(result),
-    );
-    // A failure part-way can still have changed tasks.
-    if (result.error === 'claude_failed') requestPinSync();
-    return;
-  }
-  const [first, ...more] = splitAnswer(result.answer);
-  await interaction.editReply(first);
-  for (const part of more) await interaction.followUp({ content: part, flags: MessageFlags.Ephemeral });
-  requestPinSync();
-}
-
 const { requestPinSync } = createPinSync({ client, api, config, logError });
+
+const claude = createClaudeInteractions({ api, config, appFailure, requestPinSync });
 
 const typedTodos = createTypedTodos({ client, api, config, appFailure, notADateRow, requestPinSync, logError });
 
@@ -1077,7 +1041,7 @@ const handlers = {
   tdl: handleTdl,
   tdpublic: handleTdVisibility(true),
   tdprivate: handleTdVisibility(false),
-  claude: handleClaude,
+  claude: claude.handleClaude,
 };
 
 // Commands whose reply is meant for the channel rather than just the caller.
@@ -1131,6 +1095,18 @@ client.on('interactionCreate', async (interaction) => {
   if (interaction.isButton() && interaction.customId.startsWith(DELETE_LOG_PREFIX)) {
     api.reportUsage(interaction.user.id, 'delete-log-button');
     await handleDeleteLogButton(interaction);
+    return;
+  }
+  if (claude.isReplyButton(interaction)) {
+    api.reportUsage(interaction.user.id, 'claude-reply-button');
+    await claude.handleReplyButton(interaction).catch((error) => logError('claude reply button', error, interaction.user.id));
+    return;
+  }
+  if (claude.isReplyForm(interaction)) {
+    await claude.handleReplyForm(interaction).catch(async (error) => {
+      logError('claude reply form', error, interaction.user.id);
+      await interaction.editReply('something broke :( check the bot logs').catch(() => {});
+    });
     return;
   }
   if (!interaction.isChatInputCommand()) return;

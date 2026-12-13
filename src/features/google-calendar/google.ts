@@ -5,8 +5,8 @@
 // Docs: https://developers.google.com/identity/protocols/oauth2/web-server
 //       https://developers.google.com/workspace/calendar/api/v3/reference/events
 
-// The narrowest scope that can create, list and delete events on the user's
-// own calendars (the primary one included). It can't see calendars shared
+// The narrowest scope that can create, list, change and delete events on the
+// user's own calendars (the primary one included), repeating ones too. It can't see calendars shared
 // with them, change calendar settings or sharing.
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned';
 
@@ -148,7 +148,12 @@ export interface GoogleEvent {
   location?: string;
   start: GoogleEventTime;
   end: GoogleEventTime;
+  /** On one occurrence of a repeating event: the series' id. */
   recurringEventId?: string;
+  /** On one occurrence: when it was due to start before any change. */
+  originalStartTime?: GoogleEventTime;
+  /** On a repeating event: RRULE and EXDATE lines. */
+  recurrence?: string[];
   /** "default", "workingLocation", "outOfOffice", "focusTime", ... */
   eventType?: string;
   /** `self` marks the calendar owner's own entry, with their RSVP. */
@@ -170,6 +175,7 @@ export interface NewGoogleEvent {
   location?: string;
   start: GoogleEventTime;
   end: GoogleEventTime;
+  recurrence?: string[];
 }
 
 export class CalendarApi {
@@ -228,6 +234,14 @@ export class CalendarApi {
 
   insertEvent(event: NewGoogleEvent): Promise<GoogleEvent> {
     return this.call('POST', '/events', { body: event });
+  }
+
+  /**
+   * Changes only the fields given. An occurrence's id changes just that
+   * occurrence; the series' id changes every one.
+   */
+  patchEvent(id: string, patch: Partial<NewGoogleEvent>): Promise<GoogleEvent> {
+    return this.call('PATCH', `/events/${encodeURIComponent(id)}`, { body: patch });
   }
 
   deleteEvent(id: string): Promise<void> {

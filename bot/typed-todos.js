@@ -1,11 +1,14 @@
 // Typed to-do commands, no slash: `tda essay fri`, `tdc 3`, `tdr 3`, `tdl`,
-// `tdpublic 3`, `tdprivate 3`, and `cl <anything>` for Claude. They work in
-// the author's own home channel, where they're public, and in their DM with
-// the bot, where they're private. Anywhere else they're ignored. Success is a ✅ reaction and the
-// pinned lists updating; problems get a short reply that deletes itself.
+// `tdpublic 3`, `tdprivate 3`, and `cl <anything>` for Claude, with any
+// images or PDFs attached; a reply to one of Claude's answers continues that
+// conversation, `cl` or not. They work in the author's own home channel,
+// where they're public, and in their DM with the bot, where they're private.
+// Anywhere else they're ignored. Success is a ✅ reaction and the pinned
+// lists updating; problems get a short reply that deletes itself.
 
 const { PermissionFlagsBits } = require('discord.js');
-const { claudeFailureText, claudeOffText, splitAnswer } = require('./reply');
+const { checkFiles, downloadFiles } = require('./claude-files');
+const { claudeAnswerParts, claudeFailureText, claudeOffText } = require('./reply');
 const { addFailureText, isHomeChannel, listText, parseTypedCommand, splitTasks, typedAddedText, uncompleteFailureText } = require('./todos');
 
 const ERROR_SECONDS = 8;
@@ -137,18 +140,34 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
    * `cl`: /claude, answered in the channel. The app tells Claude the reply
    * is public, so it keeps private tasks out of it and adds public ones.
    * The answer stays; the command isn't cleaned up, so the reply keeps its context.
+   *
+   * `replyTo` is the bot message this replies to, if any: one of Claude's
+   * answers continues that conversation. `plainReply` is a reply without
+   * `cl`, which the app ignores unless it continues one of theirs.
    */
-  async function ask(message, { text }, { inDm }) {
-    if (!text) return fail(message, "say what to ask, like `cl what's due this week?`");
+  async function ask(message, { text, plainReply = false }, { inDm, replyTo }) {
+    const attachments = [...message.attachments.values()];
+    if (!text && attachments.length === 0) {
+      return plainReply ? undefined : fail(message, "say what to ask, like `cl what's due this week?`");
+    }
+    const checked = checkFiles(attachments);
+    if (!checked.ok) return shortReply(message, checked.why, CLAUDE_ERROR_SECONDS);
+
     const typing = () => message.channel.sendTyping().catch(() => {});
     typing();
     const timer = setInterval(typing, TYPING_EVERY_MS);
     let result;
     try {
-      result = await api.askClaude(message.author.id, text, !inDm);
+      const files = await downloadFiles(checked.files);
+      result = await api.askClaude(message.author.id, { text, isPublic: !inDm, files, replyTo, plainReply });
+    } catch (error) {
+      return shortReply(message, `${error.message} :(`, CLAUDE_ERROR_SECONDS);
     } finally {
       clearInterval(timer);
     }
+    // Not a follow-up to one of their conversations.
+    if (result.status === 204) return;
+    if (plainReply) api.reportUsage(message.author.id, 'typed-cl-reply');
     if (!result.ok) {
       // A failure part-way can still have changed tasks.
       if (result.error === 'claude_failed') requestPinSync();
@@ -160,10 +179,15 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
             : appFailure(result);
       return shortReply(message, content, CLAUDE_ERROR_SECONDS);
     }
-    const [first, ...more] = splitAnswer(result.answer);
-    await message.reply({ content: first, allowedMentions: NO_PINGS });
-    for (const part of more) await message.channel.send({ content: part, allowedMentions: NO_PINGS });
+    const [first, ...more] = claudeAnswerParts(result);
+    const sent = [await message.reply({ content: first, allowedMentions: NO_PINGS })];
+    for (const part of more) sent.push(await message.channel.send({ content: part, allowedMentions: NO_PINGS }));
     requestPinSync();
+    // So a reply to any part of the answer continues the conversation.
+    if (result.conversationId) {
+      const noted = await api.noteClaudeMessages(message.author.id, result.conversationId, sent.map((m) => m.id));
+      if (!noted.ok) logError('noting a Claude answer', new Error(noted.error || `status ${noted.status}`), message.author.id);
+    }
   }
 
   const run = {
@@ -177,18 +201,24 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
     cl: ask,
   };
 
+  /** The id of the bot's message that `message` replies to, if it replies to one. */
+  const repliedToBot = (message) =>
+    message.reference?.messageId && message.mentions?.repliedUser?.id === client.user.id ? message.reference.messageId : null;
+
   /** From the messageCreate listener, for every message a person posts. */
   async function handleMessage(message) {
     // Cheap enough for every message: one regex, and a call only on a match.
-    const typed = parseTypedCommand(message.content);
+    const replyTo = repliedToBot(message);
+    // A reply to the bot with no command in front may be a follow-up to Claude.
+    const typed = parseTypedCommand(message.content) ?? (replyTo ? { command: 'cl', text: message.content.trim(), plainReply: true } : null);
     if (!typed) return;
     const inDm = !message.inGuild();
     const status = await api.getLinkStatus(message.author.id);
     if (inDm ? !(status?.ok && status.linked) : !isHomeChannel(status, message.channelId)) return;
 
-    api.reportUsage(message.author.id, `typed-${typed.command}`);
+    if (!typed.plainReply) api.reportUsage(message.author.id, `typed-${typed.command}`);
     try {
-      await run[typed.command](message, typed, { inDm, status });
+      await run[typed.command](message, typed, { inDm, status, replyTo });
     } catch (error) {
       logError(`typed ${typed.command}`, error, message.author.id);
       await fail(message, 'something broke :( check the bot logs').catch(() => {});

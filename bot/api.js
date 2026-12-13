@@ -68,12 +68,20 @@ const addTodo = (discordUserId, text, isPublic) =>
   call('/api/discord/todos', { method: 'POST', body: { discordUserId, text, public: isPublic }, timeoutMs: TDA_TIMEOUT_MS });
 
 // isPublic: a typed `cl`, answered in the home channel for everyone there.
-const askClaude = (discordUserId, text, isPublic = false) =>
+// files: [{ name, mediaType, data }], data in base64. A follow-up names what
+// it answers: replyTo (the Discord message of a typed answer) or
+// conversationId (from /claude's Reply button); plainReply is a reply without
+// `cl`, which the app ignores (204) unless it continues their conversation.
+const askClaude = (discordUserId, { text, isPublic = false, files = [], replyTo = null, conversationId = null, plainReply = false }) =>
   call('/api/discord/claude', {
     method: 'POST',
-    body: { discordUserId, text, public: isPublic },
+    body: { discordUserId, text, public: isPublic, files, replyTo, conversationId, plainReply },
     timeoutMs: CLAUDE_TIMEOUT_MS,
   });
+
+// The messages a typed `cl` answer was posted in, so a reply to one continues it.
+const noteClaudeMessages = (discordUserId, conversationId, messageIds) =>
+  call('/api/discord/claude/messages', { method: 'POST', body: { discordUserId, conversationId, messageIds } });
 
 const completeTodo = (discordUserId, number) =>
   call('/api/discord/todos/complete', { method: 'POST', body: { discordUserId, number } });
@@ -152,6 +160,7 @@ module.exports = {
   listStalePins,
   listTodos,
   notADate,
+  noteClaudeMessages,
   releaseDmReminders,
   removeTodo,
   uncompleteTodo,

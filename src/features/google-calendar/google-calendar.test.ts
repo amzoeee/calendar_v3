@@ -157,7 +157,9 @@ describe('connection', () => {
 describe('MCP tools', () => {
   it('are listed, and tell the model when the user has not connected', async () => {
     const mcp = await mcpClient();
-    expect(await mcp.tools()).toEqual(expect.arrayContaining(['get_calendar_events', 'create_calendar_event', 'delete_calendar_event']));
+    expect(await mcp.tools()).toEqual(
+      expect.arrayContaining(['get_calendar_events', 'create_calendar_event', 'update_calendar_event', 'delete_calendar_event']),
+    );
     const res = await mcp.call('get_calendar_events', { start: '2026-12-14', end: '2026-12-15' });
     expect(res.error).toMatch(/hasn't connected Google Calendar.*Settings → Google Calendar/);
   });
@@ -229,6 +231,117 @@ describe('MCP tools', () => {
     const res = await mcp.call('create_calendar_event', { title: 'x', start: '2026-12-14T11:00', end: '2026-12-14T10:00' });
     expect(res.error).toMatch(/`end` must be after `start`/);
     expect(fake.requests.length).toBe(before);
+  });
+
+  it('makes one repeating event for a schedule, listed as its occurrences, with dates skipped', async () => {
+    await connect();
+    const mcp = await mcpClient('America/New_York');
+    const { created } = await mcp.call('create_calendar_event', {
+      title: 'Math 101',
+      start: '2026-01-12T10:00',
+      end: '2026-01-12T11:15',
+      repeat: { rule: 'FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20260130', except: ['2026-01-19'] },
+    });
+    expect(created.repeat).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20260131T045959Z', 'EXDATE;TZID=America/New_York:20260119T100000']);
+    // One event at Google, not one per class.
+    expect(fake.events.size).toBe(1);
+
+    const { events } = await mcp.call('get_calendar_events', { start: '2026-01-01', end: '2026-03-01' });
+    expect(events.map((e: { start: string }) => e.start)).toEqual([
+      '2026-01-12T10:00-05:00',
+      '2026-01-14T10:00-05:00',
+      '2026-01-21T10:00-05:00',
+      '2026-01-26T10:00-05:00',
+      '2026-01-28T10:00-05:00',
+    ]);
+    expect(events.every((e: { recurring?: boolean; title: string }) => e.recurring && e.title === 'Math 101')).toBe(true);
+
+    const bad = await mcp.call('create_calendar_event', { title: 'x', start: '2026-01-12T10:00', end: '2026-01-12T11:00', repeat: { rule: 'FREQ=HOURLY' } });
+    expect(bad.error).toMatch(/DAILY, WEEKLY, MONTHLY or YEARLY/);
+  });
+
+  describe('update_calendar_event', () => {
+    async function weekly() {
+      await connect();
+      const mcp = await mcpClient('America/New_York');
+      const { created } = await mcp.call('create_calendar_event', {
+        title: 'Standup',
+        start: '2026-01-12T09:00',
+        end: '2026-01-12T09:15',
+        repeat: { rule: 'FREQ=WEEKLY;BYDAY=MO;COUNT=4' },
+      });
+      const list = async () => (await mcp.call('get_calendar_events', { start: '2026-01-01', end: '2026-03-01' })).events;
+      return { mcp, created, list };
+    }
+
+    it('changes a one-off event, keeping its length when only the start moves', async () => {
+      await connect();
+      const mcp = await mcpClient('America/New_York');
+      const { created } = await mcp.call('create_calendar_event', { title: 'Dentist', start: '2026-12-14T10:00', end: '2026-12-14T11:30' });
+      const out = await mcp.call('update_calendar_event', { id: created.id, start: '2026-12-15T14:00', location: '12 Main St' });
+      expect(out.before).toMatchObject({ title: 'Dentist', start: '2026-12-14T10:00-05:00', end: '2026-12-14T11:30-05:00' });
+      expect(out.updated).toMatchObject({ id: created.id, start: '2026-12-15T14:00-05:00', end: '2026-12-15T15:30-05:00', location: '12 Main St' });
+      expect(fake.requests.filter((r) => r.startsWith('PATCH'))).toHaveLength(1);
+    });
+
+    it('changes only one occurrence by default', async () => {
+      const { mcp, list } = await weekly();
+      const [, second] = await list();
+      const out = await mcp.call('update_calendar_event', { id: second.id, title: 'Standup (moved)', start: '2026-01-20T10:00' });
+      expect(out.updated).toMatchObject({ id: second.id, title: 'Standup (moved)', start: '2026-01-20T10:00-05:00', end: '2026-01-20T10:15-05:00', recurring: true });
+      expect((await list()).map((e: { title: string; start: string }) => `${e.title} ${e.start}`)).toEqual([
+        'Standup 2026-01-12T09:00-05:00',
+        'Standup (moved) 2026-01-20T10:00-05:00',
+        'Standup 2026-01-26T09:00-05:00',
+        'Standup 2026-02-02T09:00-05:00',
+      ]);
+    });
+
+    it('moves the whole series by as much as the occurrence moves', async () => {
+      const { mcp, created, list } = await weekly();
+      const [, , third] = await list();
+      // "Make standup 9:30 from now on" said about the third one: every occurrence moves 30 minutes.
+      const out = await mcp.call('update_calendar_event', { id: third.id, whole_series: true, start: '2026-01-26T09:30' });
+      expect(out.before).toMatchObject({ id: created.id, start: '2026-01-12T09:00-05:00' });
+      expect(out.updated).toMatchObject({ id: created.id, start: '2026-01-12T09:30-05:00', end: '2026-01-12T09:45-05:00' });
+      expect((await list()).map((e: { start: string }) => e.start)).toEqual([
+        '2026-01-12T09:30-05:00',
+        '2026-01-19T09:30-05:00',
+        '2026-01-26T09:30-05:00',
+        '2026-02-02T09:30-05:00',
+      ]);
+    });
+
+    it('moves the series from an occurrence\'s own slot, even if that one was moved on its own', async () => {
+      const { mcp, list } = await weekly();
+      const [, second] = await list();
+      await mcp.call('update_calendar_event', { id: second.id, start: '2026-01-19T11:00' });
+      // Said about the moved one ("standup is at 9:30 now"): the series moves from 9:00 to 9:30,
+      // not by the 90 minutes between 11:00 and 9:30.
+      const out = await mcp.call('update_calendar_event', { id: second.id, whole_series: true, start: '2026-01-19T09:30' });
+      expect(out.updated).toMatchObject({ start: '2026-01-12T09:30-05:00', end: '2026-01-12T09:45-05:00' });
+    });
+
+    it("changes the series' repeat, but not one occurrence's", async () => {
+      const { mcp, created, list } = await weekly();
+      const [first] = await list();
+      const refused = await mcp.call('update_calendar_event', { id: first.id, repeat: { rule: 'FREQ=WEEKLY;BYDAY=MO,TU;COUNT=4' } });
+      expect(refused.error).toMatch(/whole_series: true/);
+      const out = await mcp.call('update_calendar_event', { id: created.id, repeat: { rule: 'FREQ=WEEKLY;BYDAY=MO,TU;COUNT=4' } });
+      expect(out.updated.repeat).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=MO,TU;COUNT=4']);
+      expect((await list()).map((e: { start: string }) => e.start.slice(0, 10))).toEqual(['2026-01-12', '2026-01-13', '2026-01-19', '2026-01-20']);
+    });
+
+    it('says what is wrong without changing anything', async () => {
+      const { mcp, created } = await weekly();
+      const patches = () => fake.requests.filter((r) => r.startsWith('PATCH')).length;
+      expect((await mcp.call('update_calendar_event', { id: 'nope', title: 'x' })).error).toMatch(/No Google Calendar event/);
+      expect((await mcp.call('update_calendar_event', { id: created.id })).error).toMatch(/Nothing to change/);
+      expect((await mcp.call('update_calendar_event', { id: created.id, end: '2026-01-12T08:00' })).error).toMatch(/`end` must be after `start`/);
+      expect(patches()).toBe(0);
+      await mcp.call('delete_calendar_event', { id: created.id });
+      expect((await mcp.call('update_calendar_event', { id: created.id, title: 'x' })).error).toMatch(/already deleted/);
+    });
   });
 
   it('reports a revoked connection to the model and drops it', async () => {

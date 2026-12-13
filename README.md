@@ -384,8 +384,9 @@ copied between the two.
 | Tool | What it does |
 |---|---|
 | `get_calendar_events` | Google Calendar events in a time range, recurring ones expanded |
-| `create_calendar_event` | Adds an event (title, start, end, optional description and location) and returns its id and link |
-| `delete_calendar_event` | Deletes one event by id and returns it in full, so it can be put back |
+| `create_calendar_event` | Adds an event (title, start, end, optional description, location and repeat) and returns its id and link. A repeat is a standard RRULE, e.g. `FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261218`, with optional dates to skip |
+| `update_calendar_event` | Changes an event's title, times, description, location or repeat. For one occurrence of a repeating event it changes that occurrence, or the whole series when asked. Returns the event before and after |
+| `delete_calendar_event` | Deletes one event by id (one occurrence, or a whole series by the series' id) and returns it in full, so it can be put back |
 
 The tools take and return times the same way as the others, in the token's
 timezone. They only show up once the server has the Google settings below, and
@@ -451,7 +452,8 @@ sqlite3 <path-to-calendar.db> < drizzle/0015_google_calendar.sql
 ## Claude in Discord
 
 With Claude on, the bot's `/claude` command answers questions and makes changes
-using the MCP server's tools (tasks, tracked time and Google Calendar), and
+using the MCP server's tools (tasks, tracked time and Google Calendar), reading
+any images or PDFs you attach, and
 `/tda` (and a typed `tda` in your home channel) has Claude read the line
 instead of the fixed rules. Tasks Claude adds are private unless you ask for
 your public list, and a typed `tda` still comes out public. Each person's
@@ -492,6 +494,21 @@ against your boards and tags), the task is still added with the fixed rules and
 the reply says why in one small line. A typed `tda` gets the same line in a
 short reply under the ✅.
 
+`/claude` and a typed `cl` take images and PDFs too (up to 4 files, images up
+to 5 MB, PDFs up to 10 MB, 15 MB together), such as a timetable or a syllabus,
+and Claude decides what to do with them. Before it adds, changes or removes
+several things at once, it lists what it's about to do and waits for a yes.
+The bot downloads the files from Discord and hands them to the app; their
+contents are never logged.
+
+Replying to one of Claude's answers continues the conversation for 30 minutes
+after that answer. Claude Code keeps each conversation, files and tool results
+included, in the person's own folder under the server's temp directory
+(`trackurtime-claude/user-<id>`), and the app deletes it once nobody can
+continue it. A follow-up resumes its conversation in a process started for it,
+since the waiting process can't take an earlier conversation; on a Mac that
+costs about 60 ms over taking the waiting one.
+
 ### Database
 
 Settings live in the `claude_settings` table, added by migration 0018, which
@@ -501,6 +518,14 @@ run once by hand:
 
 ```bash
 sqlite3 <path-to-calendar.db> < drizzle/0018_claude.sql
+```
+
+Which conversation each answer belongs to is in `claude_conversations` and
+`claude_conversation_messages`, added by migration 0022. Rows stay a week, so a
+late reply can be told that it started a new conversation. By hand:
+
+```bash
+sqlite3 <path-to-calendar.db> < drizzle/0022_claude_conversations.sql
 ```
 
 ---

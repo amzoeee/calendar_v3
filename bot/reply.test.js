@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { boundaryText, capWarning, claudeFailureText, claudeOffText, eventSources, profileText, splitAnswer, stageText } = createRequire(
+const { boundaryText, capWarning, claudeAnswerParts, claudeFailureText, claudeOffText, eventSources, profileText, splitAnswer, stageText } = createRequire(
   import.meta.url,
 )('./reply.js');
 
@@ -125,5 +125,16 @@ describe('/claude replies', () => {
     expect(splitAnswer('short')).toEqual(['short']);
     // One long line still gets cut.
     expect(splitAnswer('y'.repeat(2500)).map((p) => p.length)).toEqual([2000, 500]);
+  });
+});
+
+describe('claudeAnswerParts', () => {
+  it('is the answer, with a small first line when a follow-up started a new conversation', () => {
+    expect(claudeAnswerParts({ answer: 'done', fresh: null })).toEqual(['done']);
+    expect(claudeAnswerParts({ answer: 'done', fresh: 'expired' })).toEqual([
+      '-# started a new conversation, the last one was over 30 minutes ago\ndone',
+    ]);
+    expect(claudeAnswerParts({ answer: 'done', fresh: 'private' })[0]).toMatch(/^-# started a new conversation, the last one was private\n/);
+    expect(claudeAnswerParts({ answer: 'done', fresh: 'gone' })[0]).toMatch(/^-# started a new conversation, the last one couldn't be picked back up\n/);
   });
 });

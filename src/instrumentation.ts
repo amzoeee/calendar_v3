@@ -18,6 +18,10 @@ export async function register(): Promise<void> {
   // /tda or /claude doesn't wait for one to start.
   const { warmEveryone } = await import('@/features/claude/server/warm');
   warmEveryone().catch((error) => console.error('[claude] warm-up at startup failed:', error));
+
+  // Conversations a reply can no longer continue, and their files.
+  const { startConversationSweeper } = await import('@/features/claude/server/conversations');
+  startConversationSweeper();
 }
 
 // Uncaught errors from pages, route handlers and server actions, for the

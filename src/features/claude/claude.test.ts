@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
+import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk/core';
 import { eq } from 'drizzle-orm';
 
 // Claude in Discord with the Agent SDK stubbed at its import: the stub plays
@@ -24,24 +24,38 @@ const scratch = vi.hoisted(() => {
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 
 type Script = (prompt: string, options: Options) => AsyncGenerator<SDKMessage, void>;
+type Prompt = string | AsyncIterable<SDKUserMessage>;
+/** A run as the SDK saw it: `blocks` is the message's content when it came as blocks (images, PDFs). */
+type Run = { prompt: string; blocks: Exclude<Extract<SDKUserMessage['message'], { role: 'user' }>['content'], string> | null; options: Options; warm: boolean };
 const sdk = vi.hoisted(() => ({
   script: null as unknown as Script,
-  runs: [] as { prompt: string; options: Options; warm: boolean }[],
+  runs: [] as Run[],
   started: [] as Options[],
 }));
 
 vi.mock('@anthropic-ai/claude-agent-sdk/core', async (importOriginal) => {
   const real = await importOriginal<typeof import('@anthropic-ai/claude-agent-sdk/core')>();
-  const run = (prompt: string, options: Options, warm: boolean) => {
-    sdk.runs.push({ prompt, options, warm });
-    return Object.assign(sdk.script(prompt, options), { close: () => {} });
+  const run = (prompt: Prompt, options: Options, warm: boolean) => {
+    const entry: Run = { prompt: typeof prompt === 'string' ? prompt : '', blocks: null, options, warm };
+    sdk.runs.push(entry);
+    // A message in blocks arrives as a stream of one user message, read as the real SDK would.
+    const messages = async function* () {
+      if (typeof prompt !== 'string') {
+        for await (const m of prompt) {
+          entry.blocks = m.message.content as Run['blocks'];
+          entry.prompt = entry.blocks!.map((b) => (b.type === 'text' ? b.text : '')).join('');
+        }
+      }
+      yield* sdk.script(entry.prompt, options);
+    };
+    return Object.assign(messages(), { close: () => {} });
   };
   return {
     ...real,
-    query: ({ prompt, options }: { prompt: string; options: Options }) => run(prompt, options, false),
+    query: ({ prompt, options }: { prompt: Prompt; options: Options }) => run(prompt, options, false),
     startup: async ({ options }: { options: Options }) => {
       sdk.started.push(options);
-      return { query: (prompt: string) => run(prompt, options, true), close: () => {} };
+      return { query: (prompt: Prompt) => run(prompt, options, true), close: () => {} };
     },
   };
 });
@@ -389,7 +403,7 @@ describe('/claude', () => {
       yield assistant('Added gym (#1), every Monday at 7am.');
       yield result('Added gym (#1), every Monday at 7am.');
     };
-    const out = await askClaude(access, { ...caller, userId }, 'add gym every monday 7am');
+    const out = await askClaude(access, { ...caller, userId }, { text: 'add gym every monday 7am' });
     expect(out).toMatchObject({ ok: true, answer: 'Added gym (#1), every Monday at 7am.' });
 
     const [run] = sdk.runs;
@@ -407,8 +421,8 @@ describe('/claude', () => {
       yield init;
       yield result('ok');
     };
-    await askClaude(access, { ...caller, userId }, 'what is due?');
-    await askClaude(access, { ...caller, userId }, 'what is due?', true);
+    await askClaude(access, { ...caller, userId }, { text: 'what is due?' });
+    await askClaude(access, { ...caller, userId }, { text: 'what is due?', isPublic: true });
     const [privateRun, publicRun] = sdk.runs;
     expect(privateRun.prompt).not.toContain('public there');
     expect(publicRun.prompt).toContain('Typed in my home channel: your reply is public there.');
@@ -420,7 +434,7 @@ describe('/claude', () => {
   it('reports the usage limit as a failure', async () => {
     await settings.saveClaudeToken(userId, TOKEN);
     sdk.script = usageLimit(Date.parse('2026-03-04T20:00:00Z') / 1000);
-    const out = await askClaude((await settings.getClaudeAccess(userId))!, { ...caller, userId }, 'hi');
+    const out = await askClaude((await settings.getClaudeAccess(userId))!, { ...caller, userId }, { text: 'hi' });
     expect(out).toMatchObject({ ok: false, failure: { kind: 'usage_limit' } });
   });
 
@@ -431,5 +445,212 @@ describe('/claude', () => {
     // Same settings: nothing new starts.
     await warmClaude(userId);
     expect(sdk.started).toHaveLength(2);
+  });
+});
+
+describe('images and PDFs', () => {
+  const caller = { tokenId: null, userId: 0, username: 'alice', timeZone: TZ };
+  const png = { name: 'timetable.png', mediaType: 'image/png', data: Buffer.from('fake png bytes').toString('base64') };
+  const pdf = { name: 'syllabus.pdf', mediaType: 'application/pdf', data: Buffer.from('%PDF-1.4 fake').toString('base64') };
+
+  it('reach Claude as image and document blocks after the text, on the waiting process too', async () => {
+    await settings.saveClaudeToken(userId, TOKEN);
+    const access = (await settings.getClaudeAccess(userId))!;
+    sdk.script = answers('Added 3 events.');
+    await askClaude(access, { ...caller, userId }, { text: 'add these', files: [png] });
+    // The second run takes the process started behind the first.
+    await askClaude(access, { ...caller, userId }, { text: 'and this', files: [png, pdf] });
+    const [cold, warm] = sdk.runs;
+    expect([cold.warm, warm.warm]).toEqual([false, true]);
+    expect(warm.blocks).toEqual([
+      { type: 'text', text: expect.stringMatching(/^Now: wed 2026-03-04 10:00, timezone America\/New_York\.\n\nand this$/) },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: png.data } },
+      { type: 'document', title: 'syllabus.pdf', source: { type: 'base64', media_type: 'application/pdf', data: pdf.data } },
+    ]);
+    // A plain question still goes as a plain string.
+    await askClaude(access, { ...caller, userId }, { text: 'hi' });
+    expect(sdk.runs[2].blocks).toBeNull();
+  });
+
+  it('are checked at the app: kind, size, count and total', async () => {
+    const { readAttachments } = await import('./server/attachments');
+    const big = (mb: number) => 'A'.repeat(Math.ceil((mb * 1024 * 1024 * 4) / 3));
+    expect(readAttachments(undefined)).toEqual({ ok: true, files: [] });
+    expect(readAttachments([png, pdf])).toEqual({ ok: true, files: [png, pdf] });
+    expect(readAttachments([png, png, png, png, png])).toMatchObject({ ok: false, error: 'at most 4 files' });
+    expect(readAttachments([{ ...png, mediaType: 'image/heic' }])).toMatchObject({ ok: false, error: "timetable.png: Claude can't read image/heic" });
+    expect(readAttachments([{ ...png, data: big(5.1) }])).toMatchObject({ ok: false, error: 'timetable.png is too big' });
+    expect(readAttachments([{ ...pdf, data: big(9) }]).ok).toBe(true);
+    expect(readAttachments([{ ...pdf, data: big(9) }, { ...png, data: big(4.9) }, { ...png, data: big(4.9) }])).toMatchObject({
+      ok: false,
+      error: 'the files are too big together',
+    });
+    expect(readAttachments([{ ...png, data: 'not base64!' }]).ok).toBe(false);
+  });
+});
+
+describe('follow-ups through /api/discord/claude', () => {
+  let otherId: number;
+  let sessions = 0;
+  // Each new conversation gets its own session id; a resumed one keeps its own. Like Claude
+  // Code, the run writes the conversation to the person's folder.
+  const transcript = (options: Options, sessionId: string) => `${options.env!.CLAUDE_CONFIG_DIR}/projects/-work/${sessionId}.jsonl`;
+  const remembers: Script = async function* (_prompt, options) {
+    const session_id = options.resume ?? `00000000-0000-4000-8000-${String(++sessions).padStart(12, '0')}`;
+    fs.mkdirSync(`${options.env!.CLAUDE_CONFIG_DIR}/projects/-work`, { recursive: true });
+    fs.appendFileSync(transcript(options, session_id), '{}\n');
+    yield { ...init, session_id } as SDKMessage;
+    yield { ...assistant('ok'), session_id } as SDKMessage;
+    yield { ...result('ok'), session_id } as SDKMessage;
+  };
+
+  async function post(route: 'claude' | 'claude/messages', body: Record<string, unknown>, discordUserId = 'd1') {
+    process.env.DISCORD_BOT_SECRET = 'bot-secret';
+    const { POST } = route === 'claude' ? await import('@/app/api/discord/claude/route') : await import('@/app/api/discord/claude/messages/route');
+    const { NextRequest } = await import('next/server');
+    const res = await POST(
+      new NextRequest(`http://app.test/api/discord/${route}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer bot-secret' },
+        body: JSON.stringify({ discordUserId, ...body }),
+      }),
+    );
+    return { status: res.status, body: res.status === 204 ? null : await res.json() };
+  }
+
+  /** A typed `cl` answered in messages `messageIds`. */
+  async function cl(text: string, isPublic: boolean, messageIds: string[], extra: Record<string, unknown> = {}) {
+    const out = await post('claude', { text, public: isPublic, ...extra });
+    expect(out.status).toBe(200);
+    expect((await post('claude/messages', { conversationId: out.body.conversationId, messageIds })).status).toBe(200);
+    return out.body;
+  }
+  const lastResume = () => sdk.runs.at(-1)!.options.resume;
+
+  beforeAll(async () => {
+    otherId = db.insert(users).values({ username: 'bob', passwordHash: 'x' }).returning().get().id;
+    await db.insert(discordLinks).values({ discordUserId: 'd2', discordUsername: 'bob', userId: otherId, timeZone: TZ });
+  });
+
+  beforeEach(async () => {
+    const { claudeConversations, claudeConversationMessages } = await import('@/db/schema');
+    await db.delete(claudeConversationMessages);
+    await db.delete(claudeConversations);
+    await settings.saveClaudeToken(userId, TOKEN);
+    await settings.saveClaudeToken(otherId, TOKEN);
+    sdk.script = remembers;
+  });
+
+  it('continues the conversation on a reply to any part of the answer, in a process that resumes it', async () => {
+    const first = await cl('add my classes', true, ['100', '101']);
+    expect(first).toMatchObject({ answer: 'ok', fresh: null });
+    expect(sdk.runs[0].options.persistSession).toBe(true);
+    const session = `00000000-0000-4000-8000-${String(sessions).padStart(12, '0')}`;
+
+    const reply = await post('claude', { text: 'yes', public: true, replyTo: '101', plainReply: true });
+    expect(reply.body).toMatchObject({ conversationId: first.conversationId, fresh: null });
+    expect(sdk.runs.at(-1)).toMatchObject({ warm: false, options: { resume: session, persistSession: true } });
+
+    // A reply to the follow-up's answer continues the same conversation.
+    await post('claude/messages', { conversationId: first.conversationId, messageIds: ['102'] });
+    vi.setSystemTime(Date.now() + 25 * 60_000);
+    const again = await post('claude', { text: 'cl and friday too', public: true, replyTo: '102' });
+    expect(again.body).toMatchObject({ conversationId: first.conversationId, fresh: null });
+    expect(lastResume()).toBe(session);
+  });
+
+  it('starts fresh for a new cl, and the next new one still gets the waiting process', async () => {
+    await cl('what is due?', true, ['200']);
+    const fresh = await post('claude', { text: 'what about tomorrow?', public: true });
+    expect(fresh.body.fresh).toBeNull();
+    expect(lastResume()).toBeUndefined();
+    expect(sdk.runs.at(-1)!.warm).toBe(true);
+  });
+
+  it('starts fresh, with a note, on a reply more than 30 minutes later', async () => {
+    const first = await cl('what is due?', true, ['300']);
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    const late = await post('claude', { text: 'and next week?', public: true, replyTo: '300', plainReply: true });
+    expect(late.body).toMatchObject({ fresh: 'expired' });
+    expect(late.body.conversationId).not.toBe(first.conversationId);
+    expect(lastResume()).toBeUndefined();
+  });
+
+  it('starts fresh, with a note, when the kept conversation is gone (the server was rebuilt)', async () => {
+    await cl('what is due?', true, ['350']);
+    fs.rmSync(transcript(sdk.runs[0].options, `00000000-0000-4000-8000-${String(sessions).padStart(12, '0')}`));
+    const reply = await post('claude', { text: 'and tomorrow?', public: true, replyTo: '350', plainReply: true });
+    expect(reply.body).toMatchObject({ fresh: 'gone' });
+    expect(lastResume()).toBeUndefined();
+  });
+
+  it("ignores someone else's reply, and starts their own conversation for a cl", async () => {
+    await cl('what is due?', true, ['400']);
+    const runs = sdk.runs.length;
+    const plain = await post('claude', { text: 'me too', public: true, replyTo: '400', plainReply: true }, 'd2');
+    expect(plain.status).toBe(204);
+    expect(sdk.runs).toHaveLength(runs);
+
+    const typed = await post('claude', { text: 'what is due for me?', public: true, replyTo: '400' }, 'd2');
+    expect(typed.body).toMatchObject({ fresh: null });
+    expect(lastResume()).toBeUndefined();
+    // A reply to a bot message that isn't an answer is ignored too.
+    expect((await post('claude', { text: 'thanks', public: true, replyTo: '999', plainReply: true })).status).toBe(204);
+  });
+
+  it('never continues a private conversation in public', async () => {
+    // A DM conversation, replied to in public (no real reply can do this, but the app holds the line).
+    await cl('what are my private tasks?', false, ['500']);
+    const leaked = await post('claude', { text: 'and the rest?', public: true, replyTo: '500', plainReply: true });
+    expect(leaked.body).toMatchObject({ fresh: 'private' });
+    expect(lastResume()).toBeUndefined();
+
+    // /claude's Reply button: a private conversation continues privately.
+    const slash = await post('claude', { text: 'what is due?' });
+    const button = await post('claude', { text: 'and tomorrow?', conversationId: slash.body.conversationId });
+    expect(button.body).toMatchObject({ conversationId: slash.body.conversationId, fresh: null });
+    expect(lastResume()).toBeDefined();
+
+    // A public conversation with one private turn is private from then on.
+    const pub = await cl('what is due?', true, ['501']);
+    await post('claude', { text: 'more', public: false, conversationId: pub.conversationId });
+    const after = await post('claude', { text: 'again', public: true, replyTo: '501', plainReply: true });
+    expect(after.body).toMatchObject({ fresh: 'private' });
+  });
+
+  it("won't note answer messages on someone else's conversation", async () => {
+    const mine = await cl('hi', true, ['600']);
+    expect((await post('claude/messages', { conversationId: mine.conversationId, messageIds: ['601'] }, 'd2')).status).toBe(404);
+  });
+});
+
+describe('clearing old conversations', () => {
+  it('deletes kept conversations and their images once nobody can continue them', async () => {
+    const { sweepSessionFiles } = await import('./server/conversations');
+    const root = fs.mkdtempSync(`${scratch}/sweep-`);
+    const old = (Date.now() - 60 * 60_000) / 1000;
+    const recent = Date.now() / 1000;
+    const make = (file: string, mtime: number, dir = false) => {
+      const full = `${root}/${file}`;
+      fs.mkdirSync(dir ? full : full.slice(0, full.lastIndexOf('/')), { recursive: true });
+      if (!dir) fs.writeFileSync(full, 'x');
+      fs.utimesSync(full, mtime, mtime);
+    };
+    const a = 'aaaaaaaa-0000-4000-8000-000000000001';
+    const b = 'bbbbbbbb-0000-4000-8000-000000000002';
+    make(`user-1/projects/-work/${a}.jsonl`, old);
+    make(`user-1/tmp/claude-501/-work/${a}`, old, true);
+    make(`user-1/projects/-work/${b}.jsonl`, recent);
+    // b's image folder is older than its last turn, but b is still live.
+    make(`user-1/tmp/claude-501/-work/${b}`, old, true);
+    make('user-1/tmp/claude-501/fswatch-probe/probe', old);
+
+    expect(sweepSessionFiles(Date.now(), root)).toBe(2);
+    expect(fs.existsSync(`${root}/user-1/projects/-work/${a}.jsonl`)).toBe(false);
+    expect(fs.existsSync(`${root}/user-1/tmp/claude-501/-work/${a}`)).toBe(false);
+    expect(fs.existsSync(`${root}/user-1/projects/-work/${b}.jsonl`)).toBe(true);
+    expect(fs.existsSync(`${root}/user-1/tmp/claude-501/-work/${b}`)).toBe(true);
+    // Claude Code's own files are left alone.
+    expect(fs.existsSync(`${root}/user-1/tmp/claude-501/fswatch-probe/probe`)).toBe(true);
   });
 });

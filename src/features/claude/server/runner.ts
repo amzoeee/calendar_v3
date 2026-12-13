@@ -6,6 +6,11 @@
 // Starting the process takes seconds, so each person keeps one started
 // process per job, made with the SDK's startup(). A request takes it and a
 // new one starts behind it, so the next request finds one ready too.
+//
+// A job can keep its conversations (`resumable`): the process then writes
+// each one to the person's folder, and a later request resumes it by its
+// session id. Resuming is a start-up option, so a resumed request starts its
+// own process instead of taking the waiting one.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,10 +18,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { AsyncResource } from 'node:async_hooks';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { query, startup, type Options, type Query, type WarmQuery } from '@anthropic-ai/claude-agent-sdk/core';
+import { query, startup, type Options, type Query, type SDKUserMessage, type WarmQuery } from '@anthropic-ai/claude-agent-sdk/core';
 import { classifyFailure, type ClaudeFailure, type RunSignals } from './failure';
 
 export type ClaudeJob = 'tda' | 'chat';
+
+/** A message's content blocks: text, images, PDFs (Messages API shapes). */
+export type PromptBlocks = Exclude<Extract<SDKUserMessage['message'], { role: 'user' }>['content'], string>;
+/** Plain text, or text with attachments as content blocks. */
+export type ClaudePrompt = string | PromptBlocks;
 
 /**
  * Where tool calls run. The SDK calls in-process tools from its own event
@@ -40,6 +50,8 @@ export interface JobSetup {
   tools?: { name: string; build: (context: ToolContext) => McpServer };
   /** Anything else the tools were built with, such as the timezone, so a change starts a new process. */
   variant?: string;
+  /** Keep each conversation on disk, so a later request can resume it. */
+  resumable?: boolean;
 }
 
 export interface RunResult {
@@ -47,6 +59,8 @@ export interface RunResult {
   text: string | null;
   failure: ClaudeFailure | null;
   timing: { warm: boolean; firstMessageMs: number | null; totalMs: number };
+  /** The conversation's id, for resuming it; null when the run never started one. */
+  sessionId: string | null;
 }
 
 // Variables the Claude Code process may need from ours. Everything else,
@@ -54,14 +68,28 @@ export interface RunResult {
 // only credential it can see.
 const PASSED_ENV = ['PATH', 'TMPDIR', 'LANG', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
 
-/** A config folder per person, so the two never share Claude Code state. */
+/** Where every person's config folder lives. */
+export function claudeRoot(): string {
+  return path.join(os.tmpdir(), 'trackurtime-claude');
+}
+
+/**
+ * A config folder per person, so the two never share Claude Code state. Kept
+ * conversations go in its projects/ folder, and the images in them in its
+ * tmp/ folder (Claude Code's own temp folder, which must be private).
+ */
+export function claudeHome(userId: number): string {
+  return path.join(claudeRoot(), `user-${userId}`);
+}
+
 function homeFor(userId: number): string {
-  const dir = path.join(os.tmpdir(), 'trackurtime-claude', `user-${userId}`);
+  const dir = claudeHome(userId);
   fs.mkdirSync(path.join(dir, 'work'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'tmp'), { recursive: true, mode: 0o700 });
   return dir;
 }
 
-function optionsFor(setup: JobSetup, abortController: AbortController, context: ToolContext): Options {
+function optionsFor(setup: JobSetup, abortController: AbortController, context: ToolContext, resume?: string): Options {
   const home = homeFor(setup.userId);
   const passed = Object.fromEntries(PASSED_ENV.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
   return {
@@ -72,6 +100,7 @@ function optionsFor(setup: JobSetup, abortController: AbortController, context: 
       ...passed,
       HOME: home,
       CLAUDE_CONFIG_DIR: home,
+      CLAUDE_CODE_TMPDIR: path.join(home, 'tmp'),
       CLAUDE_CODE_OAUTH_TOKEN: setup.token,
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1',
@@ -93,7 +122,8 @@ function optionsFor(setup: JobSetup, abortController: AbortController, context: 
     permissionMode: 'dontAsk',
     settingSources: [],
     strictMcpConfig: true,
-    persistSession: false,
+    persistSession: Boolean(setup.resumable),
+    ...(resume ? { resume } : {}),
     maxTurns: setup.maxTurns,
     ...(setup.effort ? { effort: setup.effort } : {}),
   };
@@ -115,8 +145,11 @@ const pool = (globalPool.claudeWarm ??= new Map<string, Warm>());
 const poolKey = (setup: Pick<JobSetup, 'userId' | 'job'>) => `${setup.userId}:${setup.job}`;
 
 function fingerprint(setup: JobSetup): string {
-  const { token, model, systemPrompt, maxTurns, effort, variant } = setup;
-  return crypto.createHash('sha256').update(JSON.stringify([token, model, systemPrompt, maxTurns, effort, variant])).digest('hex');
+  const { token, model, systemPrompt, maxTurns, effort, variant, resumable } = setup;
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify([token, model, systemPrompt, maxTurns, effort, variant, resumable]))
+    .digest('hex');
 }
 
 const runDirectly: ToolContext['run'] = (fn) => fn();
@@ -172,14 +205,34 @@ interface Attempt {
   firstMessageMs: number | null;
   /** False when the process gave nothing back at all, e.g. it had exited. */
   answered: boolean;
+  sessionId: string | null;
 }
 
-async function attempt(setup: JobSetup, prompt: string, deadline: number, warm: Warm | null): Promise<Attempt> {
+/**
+ * What the SDK takes as a prompt. Content blocks go as one user message in a
+ * stream, which a waiting process takes the same as a string. Made fresh for
+ * each attempt, since a stream can be read only once.
+ */
+function sdkPrompt(prompt: ClaudePrompt): string | AsyncIterable<SDKUserMessage> {
+  if (typeof prompt === 'string') return prompt;
+  return (async function* () {
+    yield { type: 'user' as const, message: { role: 'user' as const, content: prompt }, parent_tool_use_id: null };
+  })();
+}
+
+async function attempt(
+  setup: JobSetup,
+  prompt: ClaudePrompt,
+  deadline: number,
+  warm: Warm | null,
+  resume?: string,
+): Promise<Attempt> {
   const started = Date.now();
   const signals: RunSignals = {};
   let text: string | null = null;
   let firstMessageMs: number | null = null;
   let answered = false;
+  let sessionId: string | null = null;
 
   // Tool calls run in this request's context (see ToolContext).
   const inThisRequest = AsyncResource.bind(<T>(fn: () => Promise<T>) => fn());
@@ -188,12 +241,12 @@ async function attempt(setup: JobSetup, prompt: string, deadline: number, warm: 
   try {
     if (warm) {
       warm.context.run = inThisRequest;
-      q = (await warm.ready).query(prompt);
+      q = (await warm.ready).query(sdkPrompt(prompt));
     } else {
-      q = query({ prompt, options: optionsFor(setup, abort, { run: inThisRequest }) });
+      q = query({ prompt: sdkPrompt(prompt), options: optionsFor(setup, abort, { run: inThisRequest }, resume) });
     }
   } catch (error) {
-    return { signals: { thrown: error }, text, firstMessageMs, answered };
+    return { signals: { thrown: error }, text, firstMessageMs, answered, sessionId };
   }
 
   const timer = setTimeout(() => {
@@ -205,6 +258,7 @@ async function attempt(setup: JobSetup, prompt: string, deadline: number, warm: 
     for await (const message of q) {
       answered = true;
       firstMessageMs ??= Date.now() - started;
+      if ('session_id' in message && message.session_id) sessionId = message.session_id;
       if (message.type === 'assistant' && message.error) {
         const said = message.message.content.map((b) => (b.type === 'text' ? b.text : '')).join(' ').trim();
         signals.assistantError = { error: message.error, text: said };
@@ -229,24 +283,25 @@ async function attempt(setup: JobSetup, prompt: string, deadline: number, warm: 
     clearTimeout(timer);
     q.close();
   }
-  return { signals, text, firstMessageMs, answered };
+  return { signals, text, firstMessageMs, answered, sessionId };
 }
 
 /**
  * One prompt, one answer. Never throws: a failure comes back classified, so
  * the caller can say which kind it was. `timeZone` is for the reset time in
- * a usage-limit message.
+ * a usage-limit message. `resume`, for a resumable job, continues that
+ * conversation, in a process started for it.
  */
 export async function runClaude(
   setup: JobSetup,
-  prompt: string,
-  { timeoutMs, timeZone }: { timeoutMs: number; timeZone: string },
+  prompt: ClaudePrompt,
+  { timeoutMs, timeZone, resume }: { timeoutMs: number; timeZone: string; resume?: string },
 ): Promise<RunResult> {
   const started = Date.now();
   const deadline = started + timeoutMs;
-  const warm = takeWarm(setup);
+  const warm = resume ? null : takeWarm(setup);
 
-  let result = await attempt(setup, prompt, deadline, warm);
+  let result = await attempt(setup, prompt, deadline, warm, resume);
   // A waiting process can have died meanwhile; then start one the slow way.
   if (warm && !result.answered && !result.signals.timedOut) result = await attempt(setup, prompt, deadline, null);
 
@@ -256,9 +311,9 @@ export async function runClaude(
   const failure = classifyFailure(result.signals, timeZone) ?? (result.text == null ? { kind: 'error' as const, reason: 'Claude gave no answer' } : null);
   const timing = { warm: Boolean(warm) && result.answered, firstMessageMs: result.firstMessageMs, totalMs: Date.now() - started };
   console.log(
-    `[claude] ${setup.job} for user ${setup.userId} on ${setup.model}: ${timing.warm ? 'warm' : 'cold'}, ` +
+    `[claude] ${setup.job} for user ${setup.userId} on ${setup.model}: ${timing.warm ? 'warm' : 'cold'}${resume ? ', resumed' : ''}, ` +
       `first message ${timing.firstMessageMs ?? '-'} ms, done in ${timing.totalMs} ms` +
       (failure ? `, failed (${failure.kind}): ${failure.detail ?? failure.reason}` : ''),
   );
-  return { text: failure ? null : result.text, failure, timing };
+  return { text: failure ? null : result.text, failure, timing, sessionId: result.sessionId };
 }
