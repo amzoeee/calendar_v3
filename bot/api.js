@@ -46,8 +46,8 @@ const setMarkerPreference = (discordUserId, enabled) =>
   call('/api/discord/marker-pref', { method: 'POST', body: { discordUserId, enabled } });
 
 // minutes null turns the reminder off.
-const setReminder = (discordUserId, kind, minutes, channelId) =>
-  call('/api/discord/reminders', { method: 'POST', body: { discordUserId, kind, minutes, channelId } });
+const setReminder = (discordUserId, kind, minutes, channelId, persistent) =>
+  call('/api/discord/reminders', { method: 'POST', body: { discordUserId, kind, minutes, channelId, persistent } });
 
 const listReminders = () => call('/api/discord/reminders');
 

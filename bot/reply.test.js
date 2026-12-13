@@ -58,6 +58,11 @@ describe('profileText', () => {
     );
   });
 
+  it('says when a reminder only pings once', () => {
+    const once = { ...status, reminders: { log: null, fetch: { minutes: 600, channelId: '7', persistent: false } } };
+    expect(profileText(once, 'tester')).toContain('remind-fetch: once after 10h in <#7>');
+  });
+
   it('says when the link has no timezone', () => {
     expect(profileText({ ...status, timeZone: null }, 'tester')).toContain('timezone: none on this link');
   });

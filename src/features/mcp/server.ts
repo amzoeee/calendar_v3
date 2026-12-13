@@ -11,6 +11,7 @@ import { findMergeNeighbour, parseLogText } from '@/lib/discord-log';
 import { planPendingMerge } from '@/lib/merge-pending';
 import { isValidTimeZone, setMcpTokenTimeZone, type McpCaller } from '@/lib/mcp-tokens';
 import { approvePendingImport, discardPendingImport } from '@/lib/pending-import';
+import { dropStagesIfNothingPending } from '@/lib/discord-markers';
 import { dateStrInTimeZone } from '@/lib/timezone';
 import { track } from '@/lib/usage';
 import type { UsageName } from '@/lib/usage-catalog';
@@ -340,6 +341,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
       const ids = rows.map((r) => r.id);
       if (ids.length > 0) {
         await db.delete(events).where(and(eq(events.userId, userId), inArray(events.id, ids)));
+        if (rows.some((r) => r.isPending)) await dropStagesIfNothingPending(userId);
         changed();
       }
       return {

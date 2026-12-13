@@ -10,7 +10,7 @@ import {
   updateEventAction,
   updateRecurringSeriesAction,
 } from '@/features/events/server/actions';
-import type { EventRow } from '@/features/events/server/mutations';
+import type { DeletedEvents } from '@/features/events/server/actions';
 import { isInsideModal, useConfirm } from '@/app/components/ConfirmDialog';
 import { selectStateOf } from '@/app/components/Select';
 import { useUndo } from '@/app/components/UndoToast';
@@ -77,9 +77,9 @@ export function useEventEditor({ beforeMutate }: { beforeMutate?: () => void } =
   const setField = <K extends keyof EditFields>(key: K, value: EditFields[K]) =>
     setFields((f) => ({ ...f, [key]: value }));
 
-  const restore = async (rows: EventRow[]) => {
+  const restore = async (deleted: DeletedEvents) => {
     beforeMutate?.();
-    await reinsertEventsAction(rows);
+    await reinsertEventsAction(deleted);
   };
 
   const save = async () => {
@@ -146,7 +146,7 @@ export function useEventEditor({ beforeMutate }: { beforeMutate?: () => void } =
         ? await deleteRecurringSeriesAction(event.recurrenceId)
         : await deleteEventAction(event.id);
     close();
-    raiseUndo({ message: deletedEventsMessage(deleted), undo: () => restore(deleted) });
+    raiseUndo({ message: deletedEventsMessage(deleted.rows), undo: () => restore(deleted) });
   };
 
   const copy = async () => {

@@ -160,6 +160,9 @@ export const discordLinks = sqliteTable('discord_links', {
   remindLogChannelId: text('remind_log_channel_id'),
   remindFetchMinutes: integer('remind_fetch_minutes'),
   remindFetchChannelId: text('remind_fetch_channel_id'),
+  // 0 pings once and waits for the next log or /fetch; 1 repeats every interval.
+  remindLogPersistent: integer('remind_log_persistent').notNull().default(1),
+  remindFetchPersistent: integer('remind_fetch_persistent').notNull().default(1),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
