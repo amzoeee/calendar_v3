@@ -116,8 +116,8 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
     return { sort: { priority: r.priority, dueAsap: r.dueAsap, dueDatetime: r.dueDatetime, number: r.number }, item };
   });
 
-  // A ticked-off task keeps its place, judged by the deadline it had when it
-  // was ticked, so the line reads as crossed out rather than moved.
+  // Ticked-off tasks go below the open ones, in the order they were ticked,
+  // so their letters run down the list.
   const struck = done.map((c, i) => {
     const item: TodoItem = {
       id: c.taskId,
@@ -132,10 +132,11 @@ export async function listTodos(userId: number, timeZone: string): Promise<TodoI
       done: true,
       letter: letterFor(i),
     };
-    return { sort: { priority: c.priority, dueAsap: c.asapSnapshot, dueDatetime: c.dueSnapshot, number: null }, item };
+    return item;
   });
 
-  return [...open, ...struck].sort((a, b) => compareTodoRows(a.sort, b.sort)).map((x) => x.item);
+  open.sort((a, b) => compareTodoRows(a.sort, b.sort));
+  return [...open.map((x) => x.item), ...struck];
 }
 
 /**
@@ -152,8 +153,6 @@ async function completedToday(userId: number, timeZone: string, today: string) {
       taskId: taskCompletions.taskId,
       completedAt: taskCompletions.completedAt,
       titleSnapshot: taskCompletions.titleSnapshot,
-      dueSnapshot: taskCompletions.dueSnapshot,
-      asapSnapshot: taskCompletions.asapSnapshot,
       priority: tasks.priority,
       boardId: tasks.boardId,
       boardName: taskBoards.name,

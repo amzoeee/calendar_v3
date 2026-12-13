@@ -124,7 +124,12 @@ describe('tdu', () => {
     for (const title of ['essay', 'laundry', 'call mom']) {
       await completeTodo(env.userId, TZ, open.find((t) => t.title === title)!.number!);
     }
-    const struck = (await listTodos(env.userId, TZ)).filter((t) => t.done);
+    const list = await listTodos(env.userId, TZ);
+    // Ticked-off tasks sit below every open one, in the order they were ticked.
+    const firstDone = list.findIndex((t) => t.done);
+    expect(list.slice(firstDone).every((t) => t.done)).toBe(true);
+    expect(list.slice(firstDone).map((t) => t.letter)).toEqual(['a', 'b', 'c', 'd']);
+    const struck = list.filter((t) => t.done);
     const letterOf = (title: string) => struck.find((t) => t.title === title)?.letter;
     // gym was ticked earlier in this file, so it's a.
     expect([letterOf('gym'), letterOf('essay'), letterOf('laundry'), letterOf('call mom')]).toEqual(['a', 'b', 'c', 'd']);

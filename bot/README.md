@@ -148,7 +148,7 @@ messages stay. Failed commands are never deleted, so you can see what to fix.
 Once you're linked, the bot keeps two lists pinned, with nothing to turn on:
 
 - **In your home channel:** your public tasks, headed with your username.
-- **In your DM with the bot:** every task. Public ones end in *public*. Priority shows as !!!, !! or ! after the title, repeats in words, and tasks finished today in small grey text.
+- **In your DM with the bot:** every task. Public ones end in *public*. Priority shows as !!!, !! or ! after the title, repeats in words, and tasks finished today in small grey text at the bottom, in the order you finished them.
 
 The bot edits both whenever a task changes: at once for changes made from
 Discord, and within `TODO_POLL_SECONDS` for changes made in the web app. It
