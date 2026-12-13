@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { boundaryText, capWarning, profileText, stageText } = createRequire(import.meta.url)('./reply.js');
+const { boundaryText, capWarning, eventSources, profileText, stageText } = createRequire(import.meta.url)('./reply.js');
 
 describe('stageText', () => {
   it('sends a timed marker along with the lines', () => {
@@ -65,5 +65,22 @@ describe('profileText', () => {
 
   it('says when the link has no timezone', () => {
     expect(profileText({ ...status, timeZone: null }, 'tester')).toContain('timezone: none on this link');
+  });
+});
+
+describe('eventSources', () => {
+  const lines = ['1000 a', '1100 b', '1200 a', '1300 c'];
+  const sources = [['m1'], ['m2'], ['m3', 'm4'], ['m5']];
+
+  it('pairs events with their lines, past ones the app skipped', () => {
+    expect(eventSources([{ line: '1100 b' }, { line: '1300 c' }], lines, sources)).toEqual([['m2'], ['m5']]);
+  });
+
+  it('matches repeated lines in order and leaves unknown ones unlinked', () => {
+    expect(eventSources([{ line: '1200 a' }, { line: 'nope' }, { line: '1300 c' }], lines, sources)).toEqual([
+      ['m3', 'm4'],
+      [],
+      ['m5'],
+    ]);
   });
 });

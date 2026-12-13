@@ -373,7 +373,8 @@ export async function parseLogText(
   // when the oldest line was.
   markerFound: boolean = false,
 ): Promise<{
-  events: Array<{ start: string; end: string; title: string; tag: string }>;
+  // `line` is the log line each event came from.
+  events: Array<{ start: string; end: string; title: string; tag: string; line: string }>;
   dateUsed: string;
   // Lines left out because existing events already cover their whole span.
   skipped: string[];
@@ -445,7 +446,7 @@ export async function parseLogText(
   }
 
   // Parse activity lines
-  const activities: Array<{ timeStr: string; ampm?: string; title: string }> = [];
+  const activities: Array<{ timeStr: string; ampm?: string; title: string; line: string }> = [];
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed || parseDiscordDate(trimmed, browserTimeZone)) continue;
@@ -457,7 +458,7 @@ export async function parseLogText(
       const title = match[3];
 
       if (parseShorthandTime(timeStr, ampm, leadingZeroIs24h) !== null) {
-        activities.push({ timeStr, ampm, title });
+        activities.push({ timeStr, ampm, title, line: trimmed });
       }
     }
   }
@@ -490,7 +491,7 @@ export async function parseLogText(
   warnings.push(`Scheduling starts after: ${currentTime.toLocaleDateString()} ${currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
   const scheduleStart = currentTime;
 
-  const eventsResult: Array<{ start: string; end: string; title: string; tag: string }> = [];
+  const eventsResult: Array<{ start: string; end: string; title: string; tag: string; line: string }> = [];
   const skipped: string[] = [];
   const tagIndex = await loadTagIndex(userId);
 
@@ -515,6 +516,7 @@ export async function parseLogText(
         end: dateToServerDbString(endTime),
         title: act.title,
         tag: tag || '',
+        line: act.line,
       });
     } else {
       skipped.push(`${act.timeStr}${act.ampm ?? ''} ${act.title}`);
@@ -559,7 +561,7 @@ export interface StageLogResult {
   count?: number;
   dateUsed?: string;
   warnings?: string[];
-  events?: Array<{ start: string; end: string; title: string; tag: string }>;
+  events?: Array<{ start: string; end: string; title: string; tag: string; line: string }>;
 }
 
 /**
