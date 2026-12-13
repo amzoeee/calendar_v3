@@ -83,7 +83,7 @@ describe('digestText', () => {
 describe('outcomeLine', () => {
   it('says what the button did', () => {
     expect(outcomeLine({ action: 'complete', next: null })).toBe('✓ completed');
-    expect(outcomeLine({ action: 'complete', next: 'Tomorrow 8am' })).toBe('✓ completed, the next one is due Tomorrow 8am 🔁');
+    expect(outcomeLine({ action: 'complete', next: 'Tomorrow 8am' })).toBe('✓ completed, it repeats, next due Tomorrow 8am');
     expect(outcomeLine({ action: 'snooze', until: '4:30pm' })).toBe('💤 snoozed until 4:30pm');
   });
 });

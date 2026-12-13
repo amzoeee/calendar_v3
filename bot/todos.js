@@ -1,33 +1,33 @@
 // Pure helpers for the to-do commands: how a task, the lists, the /tda reply
 // and the autocomplete choices read, and how a typed command is recognised.
 
-const PRIORITY_MARKS = { 3: '🔴', 2: '🟠', 1: '🔵' };
+// After the title, the way Todoist and TickTick write it. High also bolds the title.
+const PRIORITY_MARKS = { 3: '!!!', 2: '!!', 1: '!' };
 
-// After the title of a public task, in the lists that also show private ones.
-const PUBLIC_MARK = '🌐';
+// At the end of a public task's line, in the lists that also show private ones.
+const PUBLIC_MARK = '*public*';
 
 // Discord rejects a message over 2000 characters; the rest is room for the footer.
 const LIST_BUDGET = 1800;
 
 /**
- * One line of the list: "`3` 🔴 essay · Fri 5pm 🔁 · ~school". A task ticked
- * off today reads "✓ ~~essay~~" until midnight. With `markPublic`, a public
- * task's title is followed by 🌐.
+ * One line of the list, in text formatting only:
+ * "`3` **essay** !!! · Fri 5pm · every fri · ~school · *public*".
+ * Overdue and ASAP are bold. A task ticked off today is small grey text,
+ * "-# `a` ✓ ~~essay~~", until midnight. `markPublic` adds "· *public*".
  */
 function taskLine(task, { markPublic = false } = {}) {
-  const publicMark = markPublic && task.isPublic ? ` ${PUBLIC_MARK}` : '';
+  const publicMark = markPublic && task.isPublic ? PUBLIC_MARK : null;
+  const board = task.board ? `~${task.board}` : null;
   if (task.done) {
     const letter = task.letter ? `\`${task.letter}\` ` : '';
-    return `${letter}✓ ~~${task.title}~~${publicMark}${task.board ? ` · ~${task.board}` : ''}`;
+    // Subtext has to start the line.
+    return `-# ${[`${letter}✓ ~~${task.title}~~`, board, publicMark].filter(Boolean).join(' · ')}`;
   }
   const mark = PRIORITY_MARKS[task.priority];
-  const due = task.due ? (task.overdue ? `**${task.due}, overdue**` : task.due) : null;
-  const when = [due, task.repeat ? '🔁' : null].filter(Boolean).join(' ');
-  return [
-    `\`${task.number}\` ${mark ? `${mark} ` : ''}${task.title}${publicMark}`,
-    when || null,
-    task.board ? `~${task.board}` : null,
-  ]
+  const title = task.priority === 3 ? `**${task.title}**` : task.title;
+  const due = !task.due ? null : task.overdue ? `**${task.due}, overdue**` : task.due === 'ASAP' ? '**ASAP**' : task.due;
+  return [`\`${task.number}\` ${title}${mark ? ` ${mark}` : ''}`, due, task.repeat, board, publicMark]
     .filter(Boolean)
     .join(' · ');
 }
@@ -45,7 +45,7 @@ function listText(tasks, publicUrl, { channel = false, owner = null, homeChannel
   const markPublic = !channel;
   let header = channel && owner ? `**${owner}'s to-do**` : '**to-do**';
   if (markPublic && tasks.some((t) => t.isPublic)) {
-    header += ` · ${PUBLIC_MARK} ${homeChannelId ? `also in <#${homeChannelId}>` : 'public'}`;
+    header += ` · ${PUBLIC_MARK} tasks also show in ${homeChannelId ? `<#${homeChannelId}>` : 'your home channel'}`;
   }
   if (tasks.length === 0) return `${header}\n${channel ? 'nothing here yet :>' : 'nothing on your list :>'}`;
   const lines = [header];

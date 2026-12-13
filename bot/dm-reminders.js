@@ -92,7 +92,7 @@ function taskButtons(reminder) {
 /** The small line added under the DM once a button did its thing. */
 function outcomeLine(result) {
   if (result.action === 'complete') {
-    return result.next ? `✓ completed, the next one is due ${result.next} 🔁` : '✓ completed';
+    return result.next ? `✓ completed, it repeats, next due ${result.next}` : '✓ completed';
   }
   return `💤 snoozed until ${result.until}`;
 }

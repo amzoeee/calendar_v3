@@ -968,7 +968,7 @@ async function handleTdc(interaction) {
     return;
   }
   await interaction.editReply(
-    result.next ? `completed **${result.title}**, the next one is due ${result.next} 🔁` : `completed **${result.title}** :>`,
+    result.next ? `completed **${result.title}**, it repeats, next due ${result.next}` : `completed **${result.title}** :>`,
   );
   requestPinSync();
 }

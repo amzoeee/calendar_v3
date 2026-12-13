@@ -102,7 +102,7 @@ app's edit dialog. Subtasks aren't on the Discord lists, so they have no toggle.
 In your home channel and in your DM with the bot, the same commands work typed
 as a normal message. In the channel they're public: `tda` adds a public task,
 `tdl` shows your public list and `cl` answers in public. In the DM they're
-private: `tda` adds a private task, `tdl` shows everything with 🌐 on public
+private: `tda` adds a private task, `tdl` shows everything with *public* on public
 tasks and `cl` answers like `/claude`. The commands:
 `tda essay fri !h`, `tdc 3`, `tdr 3`, `tdl`, `tdpublic 3`, `tdprivate 3`, and
 `cl <anything>` for Claude. The
@@ -145,7 +145,7 @@ messages stay. Failed commands are never deleted, so you can see what to fix.
 Once you're linked, the bot keeps two lists pinned, with nothing to turn on:
 
 - **In your home channel:** your public tasks, headed with your username.
-- **In your DM with the bot:** every task. Public ones have 🌐 after the title.
+- **In your DM with the bot:** every task. Public ones end in *public*. Priority shows as !!!, !! or ! after the title, repeats in words, and tasks finished today in small grey text.
 
 The bot edits both whenever a task changes: at once for changes made from
 Discord, and within `TODO_POLL_SECONDS` for changes made in the web app. It

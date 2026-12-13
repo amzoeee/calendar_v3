@@ -32,8 +32,10 @@ const task = (over = {}) => ({
 describe('taskLine', () => {
   it('shows the number, priority, due, repeat and a non-default board', () => {
     expect(taskLine(task({ priority: 3, due: 'Fri 5pm', repeat: 'every fri', board: 'school' }))).toBe(
-      '`3` 🔴 essay · Fri 5pm 🔁 · ~school',
+      '`3` **essay** !!! · Fri 5pm · every fri · ~school',
     );
+    expect(taskLine(task({ priority: 2 }))).toBe('`3` essay !!');
+    expect(taskLine(task({ priority: 1, due: 'ASAP' }))).toBe('`3` essay ! · **ASAP**');
   });
 
   it('keeps a plain task plain', () => {
@@ -41,14 +43,14 @@ describe('taskLine', () => {
   });
 
   it('strikes through a task ticked off today, keeping its board', () => {
-    expect(taskLine(task({ number: null, done: true, priority: 3, board: 'school' }))).toBe('✓ ~~essay~~ · ~school');
+    expect(taskLine(task({ number: null, done: true, priority: 3, board: 'school' }))).toBe('-# ✓ ~~essay~~ · ~school');
   });
 
   it('marks a public task only when asked to', () => {
-    expect(taskLine(task({ isPublic: true, due: 'Fri' }), { markPublic: true })).toBe('`3` essay 🌐 · Fri');
+    expect(taskLine(task({ isPublic: true, due: 'Fri' }), { markPublic: true })).toBe('`3` essay · Fri · *public*');
     expect(taskLine(task({ isPublic: true, due: 'Fri' }))).toBe('`3` essay · Fri');
     expect(taskLine(task({ isPublic: false }), { markPublic: true })).toBe('`3` essay');
-    expect(taskLine(task({ number: null, done: true, isPublic: true }), { markPublic: true })).toBe('✓ ~~essay~~ 🌐');
+    expect(taskLine(task({ number: null, done: true, isPublic: true }), { markPublic: true })).toBe('-# ✓ ~~essay~~ · *public*');
   });
 
   it('marks an overdue deadline', () => {
@@ -80,26 +82,26 @@ describe('the two pinned lists', () => {
 
   it('shows only public tasks in the channel, unmarked, under whose list it is', () => {
     expect(listText(tasks, 'https://x', { channel: true, owner: 'kabir' })).toBe(
-      ["**kabir's to-do**", '`1` essay', '`3` gym · Fri', '✓ ~~laundry~~'].join('\n'),
+      ["**kabir's to-do**", '`1` essay', '`3` gym · Fri', '-# ✓ ~~laundry~~'].join('\n'),
     );
   });
 
   it('shows everything in the DM and /tdl, public ones marked, with a key', () => {
     expect(listText(tasks, 'https://x', { homeChannelId: '42' })).toBe(
       [
-        '**to-do** · 🌐 also in <#42>',
-        '`1` essay 🌐',
+        '**to-do** · *public* tasks also show in <#42>',
+        '`1` essay · *public*',
         '`2` therapy',
-        '`3` gym 🌐 · Fri',
-        '✓ ~~laundry~~ 🌐',
-        '✓ ~~doctor~~',
+        '`3` gym · Fri · *public*',
+        '-# ✓ ~~laundry~~ · *public*',
+        '-# ✓ ~~doctor~~',
       ].join('\n'),
     );
   });
 
   it('leaves the key out when nothing is public, and says "public" with no home channel', () => {
     expect(listText([task()], 'https://x', { homeChannelId: '42' })).toBe('**to-do**\n`3` essay');
-    expect(listText([task({ isPublic: true })], 'https://x')).toBe('**to-do** · 🌐 public\n`3` essay 🌐');
+    expect(listText([task({ isPublic: true })], 'https://x')).toBe('**to-do** · *public* tasks also show in your home channel\n`3` essay · *public*');
   });
 
   it('says when the channel has nothing public', () => {
@@ -111,7 +113,7 @@ describe('the two pinned lists', () => {
 
 describe('tdu', () => {
   it('shows the letter on a struck-through line', () => {
-    expect(taskLine(task({ number: null, done: true, letter: 'b' }))).toBe('`b` ✓ ~~essay~~');
+    expect(taskLine(task({ number: null, done: true, letter: 'b' }))).toBe('-# `b` ✓ ~~essay~~');
   });
 
   it('reads letters, or none for the latest', () => {
