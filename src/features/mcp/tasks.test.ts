@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { eq } from 'drizzle-orm';
 
 // The task tools called through an MCP client, against a real (in-memory)
 // database built from the migrations.
@@ -165,6 +166,33 @@ describe('task tools', () => {
     expect((await c.call('update_task', { number: 1, public: false })).updated.public).toBe(false);
     const rows = await db.select({ title: tasks.title, isPublic: tasks.isPublic }).from(tasks);
     expect(Object.fromEntries(rows.map((r) => [r.title, r.isPublic]))).toEqual({ essay: 0, gym: 1, run: 1 });
+  });
+
+  it('keeps notes in the web app\'s notes, shows them cut short in the list, and clears them', async () => {
+    const c = await mcpClient();
+    const agenda = 'Standup agenda: https://example.com/doc\n- review PR 12\n- plan the demo';
+    const added = await c.call('add_task', { title: 'standup', notes: agenda });
+    expect(added.created).toMatchObject({ title: 'standup', notes: agenda });
+    expect((await db.select({ description: tasks.description }).from(tasks))[0].description).toBe(agenda);
+    // With the shorthand too.
+    expect((await c.call('add_task', { text: 'essay fri', notes: 'outline first' })).created).toMatchObject({ title: 'essay', notes: 'outline first' });
+
+    const long = 'x'.repeat(2500);
+    const updated = await c.call('update_task', { id: added.created.id, notes: long });
+    expect(updated.previous.notes).toBe(agenda);
+    // One task: up to 2000 characters.
+    expect(updated.updated.notes).toHaveLength(2001);
+    expect(updated.updated.notes_cut).toBe(true);
+    // The list: up to 200.
+    const listed = (await c.call('list_tasks')).tasks.find((t: { title: string }) => t.title === 'standup');
+    expect(listed.notes).toBe(`${'x'.repeat(200)}…`);
+    expect(listed.notes_cut).toBe(true);
+
+    const cleared = await c.call('update_task', { id: added.created.id, notes: null });
+    expect(cleared.updated.notes).toBeUndefined();
+    expect((await db.select({ description: tasks.description }).from(tasks).where(eq(tasks.title, 'standup')))[0].description).toBeNull();
+    await c.call('update_task', { id: added.created.id, notes: 'again' });
+    expect((await c.call('update_task', { id: added.created.id, notes: '' })).updated.notes).toBeUndefined();
   });
 
   it('removes a task and returns it whole', async () => {

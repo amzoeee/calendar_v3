@@ -45,6 +45,13 @@ const FROM_DUET_HELP =
   `true for a task Claude Duet (or another assistant acting on its own) is handing over: it goes on the default board, tagged #${DUET_TAG}, ` +
   'private, and when an open task already has this title it is returned as `existing` instead of adding a second one. ' +
   'Leave out board and public with it.';
+const NOTES_HELP =
+  'Notes on the task, shown under it in the web app: details that don\'t fit the title, such as links, an agenda, ' +
+  'addresses, or context from a message or meeting.';
+// Notes come back cut short: a list stays readable, and one task shows a lot more.
+const LIST_NOTES = 200;
+const TASK_NOTES = 2000;
+const NOTES_MAX = 10_000;
 const TASK_REF = {
   number: z.number().int().min(1).optional().describe('The task\'s number from list_tasks, the same as in Discord.'),
   id: z.number().int().optional().describe('The task\'s id, which also reaches subtasks and completed tasks.'),
@@ -54,7 +61,8 @@ export const TASK_INSTRUCTIONS =
   'Tasks (list_tasks, add_task, update_task, complete_task, remove_task) are the to-do list. Open top-level tasks carry ' +
   'numbers, the same ones the Discord bot shows; a number is freed when its task is done or removed. A public task also shows ' +
   'in the list pinned in the person\'s Discord home channel, where others can see it; a private one only in their DM list ' +
-  'and the web app. New tasks are private unless the person asks for their public list.';
+  'and the web app. New tasks are private unless the person asks for their public list. A task can carry notes for the ' +
+  'details that don\'t fit its title, such as links, an agenda or context.';
 
 interface TaskRow {
   id: number;
@@ -70,6 +78,7 @@ interface TaskRow {
   completedAt: string | null;
   isPublic: number;
   boardName: string;
+  description: string | null;
 }
 
 const taskColumns = {
@@ -86,7 +95,15 @@ const taskColumns = {
   completedAt: tasks.completedAt,
   isPublic: tasks.isPublic,
   boardName: taskBoards.name,
+  description: tasks.description,
 };
+
+/** A task's notes for a tool result, cut to `limit` characters with a mark that there's more. */
+function notesOut(notes: string | null, limit: number) {
+  if (!notes) return {};
+  if (notes.length <= limit) return { notes };
+  return { notes: `${notes.slice(0, limit).trimEnd()}…`, notes_cut: true };
+}
 
 export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run): void {
   const { userId } = caller;
@@ -103,7 +120,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       : convertDbString(row.dueDatetime, SERVER_TIMEZONE, tz()).slice(0, 10);
   }
 
-  async function taskViews(rows: TaskRow[]) {
+  async function taskViews(rows: TaskRow[], notesLimit = LIST_NOTES) {
     const tagIds = await getTagsByTask(rows.map((r) => r.id));
     const names = new Map(
       (await db.select({ id: tagsTable.id, name: tagsTable.name }).from(tagsTable).where(eq(tagsTable.userId, userId))).map(
@@ -129,6 +146,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         ...(r.rrule ? { repeat: { rule: r.rrule, words: describeRrule(r.rrule, local?.slice(0, 10)) } } : {}),
         ...(r.parentId != null ? { parent_id: r.parentId } : {}),
         ...(r.completedAt ? { completed: true } : {}),
+        ...notesOut(r.description, notesLimit),
       };
     });
   }
@@ -140,7 +158,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       .innerJoin(taskBoards, eq(taskBoards.id, tasks.boardId))
       .where(and(eq(tasks.userId, userId), eq(tasks.id, id)));
     if (!row) throw new Error(`No task with id ${id}.`);
-    const [view] = await taskViews([row]);
+    const [view] = await taskViews([row], TASK_NOTES);
     const subtasks = await db
       .select({ id: tasks.id, title: tasks.title, counterValue: tasks.counterValue, completedAt: tasks.completedAt })
       .from(tasks)
@@ -253,7 +271,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       description:
         'Lists open top-level tasks in the order the Discord list shows them: high priority first, then ASAP, then soonest due, then undated. ' +
         'Each has its number, board, tags, priority, public (shown in the Discord home channel too), due (a date, or a time with offset), ' +
-        'repeat, and overdue when it is.',
+        `repeat, overdue when it is, and its notes, cut to ${LIST_NOTES} characters (notes_cut says so; any other tool's result shows a task's notes in full up to ${TASK_NOTES}).`,
       inputSchema: {
         board: z.string().optional().describe('Only this board.'),
         due_before: z.string().optional().describe(`Only tasks due before this (ASAP ones included). ${DUE_HELP}`),
@@ -294,7 +312,8 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       description: [
         'Adds a task. Either `text`, one line in the same shorthand as Discord\'s /tda, e.g. "essay fri 5pm !h #reading ~school"',
         '(a date or repeat in words, !h/!m/!l priority, #tag, ~board, quotes keep words literal), or `title` with the other fields.',
-        'Tags and boards must already exist. Returns the task; remove_task with its id undoes it.',
+        'Tags and boards must already exist. `notes` holds details for the task, such as links, an agenda or context.',
+        'Returns the task; remove_task with its id undoes it.',
       ].join(' '),
       inputSchema: {
         text: z.string().trim().min(1).max(500).optional(),
@@ -306,6 +325,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         asap: z.boolean().optional().describe('Due as soon as possible, instead of a date.'),
         repeat: z.string().optional().describe(REPEAT_HELP),
         public: z.boolean().optional().describe(`${PUBLIC_HELP} Default false: private. Goes with \`text\` or \`title\`.`),
+        notes: z.string().trim().min(1).max(NOTES_MAX).optional().describe(`${NOTES_HELP} Goes with \`text\` or \`title\`.`),
         from_duet: z.boolean().optional().describe(FROM_DUET_HELP),
       },
     },
@@ -319,6 +339,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       asap?: boolean;
       repeat?: string;
       public?: boolean;
+      notes?: string;
       from_duet?: boolean;
     }) => {
       if (!args.text === !args.title) throw new Error('Give exactly one of `text` or `title`.');
@@ -374,6 +395,10 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
             throw new Error(`No task tag named ${result.names.map((n) => `"${n}"`).join(', ')}. Task tags: ${result.tags.join(', ') || 'none'}.`);
         }
       }
+      if (args.notes) {
+        await db.update(tasks).set({ description: args.notes }).where(and(eq(tasks.id, result.added.id), eq(tasks.userId, userId)));
+        await tasksChanged(userId);
+      }
       return { created: (await loadTask(result.added.id)).view };
     }),
   );
@@ -383,8 +408,10 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     {
       title: 'Update task',
       description:
-        'Changes a task\'s title, board, tags, priority, due date, repeat or whether it is public. Fields left out are kept; due null clears the date ' +
-        '(and any repeat), repeat null stops it repeating, tags replaces the whole set. Returns the previous values, so it can be put back.',
+        'Changes a task\'s title, board, tags, priority, due date, repeat, notes or whether it is public. Fields left out are kept; due null clears the date ' +
+        '(and any repeat), repeat null stops it repeating, notes null clears the notes, tags replaces the whole set. Notes hold details such as links, ' +
+        'an agenda or context; notes replaces them whole, so to add to them, send the old notes with the new part. ' +
+        'Returns the previous values, so it can be put back.',
       inputSchema: {
         ...TASK_REF,
         title: z.string().trim().min(1).max(500).optional(),
@@ -395,6 +422,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         asap: z.boolean().optional().describe('true makes it due as soon as possible, clearing the date.'),
         repeat: z.string().nullable().optional().describe(REPEAT_HELP),
         public: z.boolean().optional().describe(PUBLIC_HELP),
+        notes: z.string().trim().max(NOTES_MAX).nullable().optional().describe(`${NOTES_HELP} null or "" clears them.`),
       },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
@@ -409,11 +437,12 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       asap?: boolean;
       repeat?: string | null;
       public?: boolean;
+      notes?: string | null;
     }) => {
       const id = await taskId(args);
       const before = await loadTask(id);
-      const { title, board, tags, priority, due, asap, repeat, public: isPublic } = args;
-      if ([title, board, tags, priority, due, asap, repeat, isPublic].every((v) => v === undefined)) throw new Error('Nothing to change.');
+      const { title, board, tags, priority, due, asap, repeat, public: isPublic, notes } = args;
+      if ([title, board, tags, priority, due, asap, repeat, isPublic, notes].every((v) => v === undefined)) throw new Error('Nothing to change.');
       if (asap && due) throw new Error('A task is either ASAP or due on a date, not both.');
 
       // Everything is read before anything is written, so a bad field changes nothing.
@@ -423,13 +452,14 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       const dueAfter = asap ? null : newDue !== undefined ? newDue : (before.row.dueDatetime ?? newRepeat?.first ?? null);
       if (newRepeat && !dueAfter) throw new Error('A repeat needs a due date, its first occurrence.');
 
-      if (title !== undefined || priority !== undefined || isPublic !== undefined) {
+      if (title !== undefined || priority !== undefined || isPublic !== undefined || notes !== undefined) {
         await db
           .update(tasks)
           .set({
             ...(title !== undefined ? { title } : {}),
             ...(priority !== undefined ? { priority: PRIORITY_NAMES.indexOf(priority) } : {}),
             ...(isPublic !== undefined ? { isPublic: isPublic ? 1 : 0 } : {}),
+            ...(notes !== undefined ? { description: notes || null } : {}),
           })
           .where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
       }
