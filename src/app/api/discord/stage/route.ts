@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { isAuthorizedBotRequest, resolveLinkedUser } from '@/lib/discord-link';
-import { stageLogForUser } from '@/lib/discord-log';
+import { parseLogText, stageLogForUser } from '@/lib/discord-log';
 import { recordStage } from '@/lib/discord-markers';
 import { dayStrOfInstant, dbStringToUtcMillis, SERVER_TIMEZONE } from '@/lib/timezone';
 
 // Called by the bot's /fetch with the log text it scraped out of a channel.
 // Everything lands as pending, exactly like a pasted log — nothing reaches the
-// calendar proper until the user approves it in the web UI.
+// calendar proper until the user approves it in the web UI. With dryRun
+// (/debug-fetch) the log is only parsed and nothing is written.
 export async function POST(request: NextRequest) {
   if (!isAuthorizedBotRequest(request.headers.get('authorization'))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -20,8 +21,8 @@ export async function POST(request: NextRequest) {
     dateOverride?: unknown;
     fallbackAt?: unknown;
     military?: unknown;
-    skipMarker?: unknown;
     markerFound?: unknown;
+    dryRun?: unknown;
   };
   try {
     body = await request.json();
@@ -56,23 +57,34 @@ export async function POST(request: NextRequest) {
   const timeZone = link.timeZone || SERVER_TIMEZONE;
   const fallbackDate = Number.isNaN(fallbackAt) ? null : dayStrOfInstant(fallbackAt, timeZone);
 
-  const result = await stageLogForUser(
-    link.userId,
-    text,
-    dateOverride,
-    timeZone,
-    fallbackDate,
-    military,
-    Number.isNaN(fallbackAt) ? null : fallbackAt,
-    body.markerFound === true,
-  );
+  const markerAt = Number.isNaN(fallbackAt) ? null : fallbackAt;
+  const markerFound = body.markerFound === true;
+
+  if (body.dryRun === true) {
+    try {
+      const parsed = await parseLogText(text, link.userId, dateOverride, timeZone, fallbackDate, military, markerAt, markerFound);
+      return NextResponse.json({
+        username: link.username,
+        timeZone,
+        postMarker: false,
+        count: parsed.events.length,
+        dateUsed: parsed.dateUsed,
+        warnings: parsed.warnings,
+        events: parsed.events.map(toInstants),
+      });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Log parsing failed' }, { status: 422 });
+    }
+  }
+
+  const result = await stageLogForUser(link.userId, text, dateOverride, timeZone, fallbackDate, military, markerAt, markerFound);
   if (result.error) {
     return NextResponse.json({ error: result.code || result.error }, { status: result.code ? 409 : 422 });
   }
 
   // Only once the user approves does this channel get its marker, and only
   // for someone who asked for one.
-  const wantsMarker = link.postMarker === 1 && body.skipMarker !== true;
+  const wantsMarker = link.postMarker === 1;
   if (channelId && wantsMarker) await recordStage(link.userId, channelId);
 
   revalidatePath('/calendar', 'layout');
@@ -83,13 +95,17 @@ export async function POST(request: NextRequest) {
     count: result.count,
     dateUsed: result.dateUsed,
     warnings: result.warnings,
-    // Instants, so the bot can show them in the link's zone.
-    events: (result.events ?? []).map((e) => ({
-      start: new Date(dbStringToUtcMillis(e.start)).toISOString(),
-      end: new Date(dbStringToUtcMillis(e.end)).toISOString(),
-      title: e.title,
-      tag: e.tag,
-      line: e.line,
-    })),
+    events: (result.events ?? []).map(toInstants),
   });
+}
+
+// Instants, so the bot can show them in the link's zone.
+function toInstants(e: { start: string; end: string; title: string; tag: string; line: string }) {
+  return {
+    start: new Date(dbStringToUtcMillis(e.start)).toISOString(),
+    end: new Date(dbStringToUtcMillis(e.end)).toISOString(),
+    title: e.title,
+    tag: e.tag,
+    line: e.line,
+  };
 }
