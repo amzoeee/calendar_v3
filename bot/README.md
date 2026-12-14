@@ -102,9 +102,10 @@ The time means the latest 10am at or before the marker was posted, so
 `/fetch date:...` it's that time on the given day. It's best to `/fetch` your
 old lines first, then post the timed marker: anything above it is skipped.
 
-If a `---` went up too early, `/delete-marker` removes the newest one in the
-channel, whoever it was posted for. Only markers the bot posted can be deleted
-this way; it links you to one someone typed so they can delete it themselves.
+If a `---` went up too early, `/delete-marker` removes the newest one `/fetch`
+would stop at for you, so other people's markers are skipped. Only markers the
+bot posted can be deleted this way; it links you to one you typed so you can
+delete it yourself.
 
 `/fetch` won't stage anything while an earlier batch is still waiting;
 approve it, or `/clear` it and fetch again.
