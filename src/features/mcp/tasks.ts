@@ -468,14 +468,15 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     {
       description:
         'Changes a task. Fields left out are kept; null clears notes, due, repeat, remind, or parent_id (making it top-level). ' +
-        'tag_ids replaces the whole set. board_id alone moves it, with its subtasks, to the top of that board. Returns it as it is now.',
+        'tags or tag_ids replaces the whole set. board_id alone moves it, with its subtasks, to the top of that board. Returns it as it is now.',
       inputSchema: {
         id: z.number().int(),
         title: z.string().trim().min(1).max(500).optional(),
         notes: z.string().nullable().optional(),
         board_id: z.number().int().optional(),
         parent_id: z.number().int().nullable().optional().describe('Makes it the last subtask of this task.'),
-        tag_ids: z.array(z.number().int()).optional(),
+        tag_ids: z.array(z.number().int()).optional().describe('Replaces the whole set; [] removes them all.'),
+        tags: z.array(z.string()).optional().describe('Tag names from list_tags, instead of tag_ids.'),
         due: z.string().nullable().optional().describe(DUE_HELP),
         asap: z.boolean().optional().describe('true makes it due as soon as possible, clearing the date.'),
         repeat: z.string().nullable().optional().describe(REPEAT_HELP),
@@ -491,6 +492,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       board_id?: number;
       parent_id?: number | null;
       tag_ids?: number[];
+      tags?: string[];
       due?: string | null;
       asap?: boolean;
       repeat?: string | null;
@@ -501,7 +503,8 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       if (Object.values(changes).every((v) => v === undefined)) throw new Error('Nothing to change.');
       const row = await findTask(id);
       const patch: TaskPatch = { title: args.title, description: args.notes, starred: args.starred };
-      if (args.tag_ids !== undefined) patch.tagIds = await tagIdsFor(args.tag_ids);
+      if (args.tag_ids !== undefined && args.tags !== undefined) throw new Error('Give `tags` or `tag_ids`, not both.');
+      if (args.tag_ids !== undefined || args.tags !== undefined) patch.tagIds = await tagIdsFor(args.tag_ids, args.tags);
 
       if (args.parent_id !== undefined) {
         const parent = args.parent_id === null ? null : await findTask(args.parent_id);

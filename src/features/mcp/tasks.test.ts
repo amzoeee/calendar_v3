@@ -319,3 +319,18 @@ describe('review fixes', () => {
     }
   });
 });
+
+describe('tagging an existing task', () => {
+  it('list_tags includes each tag\'s id', async () => {
+    expect((await call('list_tags')).tags).toEqual([{ id: tagId, name: 'Reading', color: '#ffffff', scope: 'task' }]);
+  });
+
+  it('update_task takes tag names, by the same rules as add_task, but not with tag_ids', async () => {
+    const { task } = await call('add_task', { title: 'essay' });
+    expect((await call('update_task', { id: task.id, tags: ['#reading'] })).task.tags).toEqual([{ id: tagId, name: 'Reading' }]);
+    expect((await call('update_task', { id: task.id, tags: [] })).task.tags).toEqual([]);
+    await expect(call('update_task', { id: task.id, tags: ['nope'] })).rejects.toThrow('No tag named "nope"');
+    await expect(call('update_task', { id: task.id, tags: ['Reading'], tag_ids: [tagId] })).rejects.toThrow('not both');
+    expect((await call('get_task', { id: task.id })).task.tags).toEqual([]);
+  });
+});

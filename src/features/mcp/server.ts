@@ -286,7 +286,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     run('mcp.list_tags', async () => {
       const tags = await getTags(userId);
       const nameOf = new Map(tags.map((t) => [t.id, t.name]));
-      return { tags: tags.map((t) => tagOut(t, nameOf)) };
+      return { tags: tags.map((t) => ({ id: t.id, ...tagOut(t, nameOf) })) };
     }),
   );
 
