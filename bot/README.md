@@ -68,8 +68,8 @@ that limit, since there may be more log above. From
 everything newer than that marker it keeps only **your own** messages' lines
 that start with a valid shorthand time (`9`, `930`, `0930`, `1430`, optionally
 followed by `am`/`pm`), in chronological order. Any line opening with three or more dashes
-counts as a marker, whoever posted it — including the bot — so a shared log
-channel works fine.
+counts as a marker if you or the bot posted it; someone else's `---` (timed or
+not) is read past, so it can't cut your log short.
 
 A line whose name is `^n`, like `415 ^2`, copies the name of your log line
 `n` lines back, and `.` is short for `^1`, your previous line. Only your own
@@ -102,9 +102,10 @@ The time means the latest 10am at or before the marker was posted, so
 `/fetch date:...` it's that time on the given day. It's best to `/fetch` your
 old lines first, then post the timed marker: anything above it is skipped.
 
-If a `---` went up too early, `/delete-marker` removes the newest one in the
-channel, whoever it was posted for. Only markers the bot posted can be deleted
-this way; it links you to one someone typed so they can delete it themselves.
+If a `---` went up too early, `/delete-marker` removes the newest one `/fetch`
+would stop at for you, so other people's markers are skipped. Only markers the
+bot posted can be deleted this way; it links you to one you typed so you can
+delete it yourself.
 
 `/fetch` won't stage anything while an earlier batch is still waiting;
 approve it, or `/clear` it and fetch again.

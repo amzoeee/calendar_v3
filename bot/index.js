@@ -222,6 +222,17 @@ async function scrapeLogLines(channel, userId, control, maxMessages = config.max
   }
 }
 
+// A /log line is the bot's reply, but it belongs to whoever ran it.
+function authorOf(message) {
+  const byBot = message.author.id === client.user.id;
+  const viaLog = byBot && Boolean(message.interactionMetadata);
+  return {
+    authorId: viaLog ? message.interactionMetadata.user.id : message.author.id,
+    viaLog,
+    fromBot: byBot && !viaLog,
+  };
+}
+
 async function scanLogLines(channel, userId, control, maxMessages) {
   const collected = [];
   let before;
@@ -237,14 +248,11 @@ async function scanLogLines(channel, userId, control, maxMessages) {
     }
 
     for (const message of page.values()) {
-      // A /log line is the bot's reply, but it belongs to whoever ran it.
-      const viaLog = message.author.id === client.user.id && message.interactionMetadata;
       collected.push({
         id: message.id,
         url: message.url,
         content: message.content,
-        authorId: viaLog ? message.interactionMetadata.user.id : message.author.id,
-        viaLog: Boolean(viaLog),
+        ...authorOf(message),
         createdAt: message.createdAt,
       });
       before = message.id;
@@ -403,23 +411,25 @@ async function handleMarker(interaction) {
   );
 }
 
-// Same lookback as /fetch, so it finds the marker /fetch would stop at.
-async function findLatestMarker(channel, control, maxMessages = config.maxMessages) {
+// Same lookback and author filter as /fetch, so it finds the marker /fetch would stop at.
+async function findLatestMarker(channel, userId, control, maxMessages = config.maxMessages) {
   try {
-    return await scanForMarker(channel, control, maxMessages);
+    return await scanForMarker(channel, userId, control, maxMessages);
   } finally {
     await control?.finish();
   }
 }
 
-async function scanForMarker(channel, control, maxMessages) {
+async function scanForMarker(channel, userId, control, maxMessages) {
   let before;
   let scanned = 0;
   while (scanned < maxMessages) {
     const limit = Math.min(100, maxMessages - scanned);
     const page = await channel.messages.fetch({ limit, ...(before ? { before } : {}) });
     for (const message of page.values()) {
-      if (message.content.split(/\r?\n/).some(isMarker)) return { message, scanned };
+      const { authorId, fromBot } = authorOf(message);
+      const counts = authorId === userId || fromBot;
+      if (counts && message.content.split(/\r?\n/).some(isMarker)) return { message, scanned };
       before = message.id;
       scanned += 1;
     }
@@ -433,6 +443,7 @@ async function scanForMarker(channel, control, maxMessages) {
 async function handleDeleteMarker(interaction) {
   const { message, scanned, stopped } = await findLatestMarker(
     interaction.channel,
+    interaction.user.id,
     scanControl(interaction),
     lookbackOf(interaction),
   );
@@ -447,11 +458,7 @@ async function handleDeleteMarker(interaction) {
 
   // The bot can only delete its own messages.
   if (message.author.id !== client.user.id) {
-    await interaction.editReply(
-      message.author.id === interaction.user.id
-        ? `the newest \`---\` is one you posted, so delete it yourself: ${message.url}`
-        : `the newest \`---\` was posted by <@${message.author.id}>, so i can't delete it: ${message.url}`,
-    );
+    await interaction.editReply(`the newest \`---\` is one you posted, so delete it yourself: ${message.url}`);
     return;
   }
 
