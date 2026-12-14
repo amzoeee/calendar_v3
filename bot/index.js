@@ -363,9 +363,10 @@ async function handleLink(interaction) {
     ? `\n\nthis discord account is currently linked to **${result.currentUsername}**, redeeming a new code replaces it!`
     : '';
 
+  const settingsUrl = `${config.publicUrl}/settings`;
   await interaction.editReply(
-    `your code is **${result.code}**, good for 15 minutes\n\n` +
-      `paste it into the Discord Bot section at ${config.publicUrl}/settings${relinkNote}`,
+    `[click here to link your account](${settingsUrl}?code=${result.code}), good for 15 minutes\n\n` +
+      `or paste the code **${result.code}** into the Discord Bot section at ${settingsUrl}${relinkNote}`,
   );
 }
 
