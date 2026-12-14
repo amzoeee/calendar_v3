@@ -75,7 +75,7 @@ export default function PendingReview() {
   const visible = rows.filter(
     (r) => filter === 'all' || (filter === 'untagged' ? !r.tag : selected.has(r.id)),
   );
-  const unselectedMatches = rows.filter((r) => matches(r.title) && !selected.has(r.id));
+  const unselectedMatches = visible.filter((r) => matches(r.title) && !selected.has(r.id));
   const untaggedCount = rows.filter((r) => !r.tag).length;
 
   // Hidden events can't stay selected, or Apply would retag events you can't see.
