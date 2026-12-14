@@ -1,3 +1,6 @@
+// Before discord.js loads: see stray-socket.js.
+require('./stray-socket').guardGatewaySockets();
+
 const {
   ActionRowBuilder,
   ButtonBuilder,
