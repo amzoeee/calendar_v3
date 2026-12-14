@@ -111,11 +111,12 @@ function resolveNameRefs(entries, above) {
  * Walks a channel's messages newest-first and pulls out the log lines written
  * since the last marker.
  *
- * `messages` arrives newest-first, each `{ content, authorId, createdAt }`.
+ * `messages` arrives newest-first, each `{ content, authorId, createdAt, fromBot }`,
+ * `fromBot` meaning the bot posted it itself rather than as a /log reply.
  * Only `authorId === userId` contributes lines — a log channel is usually
- * shared — unless `userId` is null, which takes everyone's. A marker from
- * *anyone* (including the bot's own) ends the scan, which is what makes the
- * bot's own marker work as a watermark.
+ * shared — unless `userId` is null, which takes everyone's. Likewise only that
+ * author's markers and the bot's end the scan, so someone else's `---10am`
+ * can't cut your log short or move its start.
  *
  * A `time ^n` line takes the name of its author's nth line back, and
  * `time .` is `time ^1`, looking past the marker if it has to. `unresolved`
@@ -153,7 +154,7 @@ function collectLogLines(messages, userId) {
         }
         continue;
       }
-      if (isMarker(raw)) {
+      if (isMarker(raw) && (userId === null || message.authorId === userId || message.fromBot)) {
         markerFound = true;
         marker = raw.trim();
         markerMessage = message;

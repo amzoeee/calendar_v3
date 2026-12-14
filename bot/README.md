@@ -68,8 +68,8 @@ that limit, since there may be more log above. From
 everything newer than that marker it keeps only **your own** messages' lines
 that start with a valid shorthand time (`9`, `930`, `0930`, `1430`, optionally
 followed by `am`/`pm`), in chronological order. Any line opening with three or more dashes
-counts as a marker, whoever posted it — including the bot — so a shared log
-channel works fine.
+counts as a marker if you or the bot posted it; someone else's `---` (timed or
+not) is read past, so it can't cut your log short.
 
 A line whose name is `^n`, like `415 ^2`, copies the name of your log line
 `n` lines back, and `.` is short for `^1`, your previous line. Only your own

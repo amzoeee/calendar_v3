@@ -222,6 +222,17 @@ async function scrapeLogLines(channel, userId, control, maxMessages = config.max
   }
 }
 
+// A /log line is the bot's reply, but it belongs to whoever ran it.
+function authorOf(message) {
+  const byBot = message.author.id === client.user.id;
+  const viaLog = byBot && Boolean(message.interactionMetadata);
+  return {
+    authorId: viaLog ? message.interactionMetadata.user.id : message.author.id,
+    viaLog,
+    fromBot: byBot && !viaLog,
+  };
+}
+
 async function scanLogLines(channel, userId, control, maxMessages) {
   const collected = [];
   let before;
@@ -237,14 +248,11 @@ async function scanLogLines(channel, userId, control, maxMessages) {
     }
 
     for (const message of page.values()) {
-      // A /log line is the bot's reply, but it belongs to whoever ran it.
-      const viaLog = message.author.id === client.user.id && message.interactionMetadata;
       collected.push({
         id: message.id,
         url: message.url,
         content: message.content,
-        authorId: viaLog ? message.interactionMetadata.user.id : message.author.id,
-        viaLog: Boolean(viaLog),
+        ...authorOf(message),
         createdAt: message.createdAt,
       });
       before = message.id;

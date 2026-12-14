@@ -7,7 +7,7 @@ const { activityOf, collectLogLines, isLogLine, isMarker, markerDayOffset, marke
   './log-lines.js'
 );
 
-const msg = (content, authorId = 'me', createdAt = 't') => ({ content, authorId, createdAt });
+const msg = (content, authorId = 'me', createdAt = 't') => ({ content, authorId, createdAt, fromBot: authorId === 'bot' });
 
 describe('isMarker', () => {
   it.each(['---', '———', '─── done', '  ----- Yesterday at 9:00 PM -----'])('%s is a marker', (line) => {
@@ -76,9 +76,24 @@ describe('collectLogLines', () => {
     expect(result.sources.map((m) => m.createdAt)).toEqual(['t2', 't3', 't3']);
   });
 
-  it('only takes the given author’s lines, but stops at anyone’s marker', () => {
-    const result = collectLogLines([msg('1000 mine'), msg('1100 theirs', 'them'), msg('---', 'them'), msg('900 old')], 'me');
+  it('only takes the given author’s lines', () => {
+    const result = collectLogLines([msg('1000 mine'), msg('1100 theirs', 'them'), msg('---', 'me'), msg('900 old')], 'me');
     expect(result.lines).toEqual(['1000 mine']);
+  });
+
+  it('reads past someone else’s marker, timed or plain', () => {
+    const result = collectLogLines(
+      [msg('1100 mine'), msg('---10am', 'them', 't3'), msg('1000 earlier'), msg('---', 'them'), msg('---', 'bot', 't1'), msg('900 old')],
+      'me'
+    );
+    expect(result.lines).toEqual(['1000 earlier', '1100 mine']);
+    expect(result.marker).toBe('---');
+    expect(result.startAt).toBe('t1');
+  });
+
+  it('stops at anyone’s marker for a null user', () => {
+    const result = collectLogLines([msg('1000 a', 'x'), msg('---', 'y'), msg('900 b', 'x')], null);
+    expect(result.lines).toEqual(['1000 a']);
   });
 
   it('returns the marker line it stopped at', () => {
