@@ -78,6 +78,15 @@ export default function PendingReview() {
   const unselectedMatches = rows.filter((r) => matches(r.title) && !selected.has(r.id));
   const untaggedCount = rows.filter((r) => !r.tag).length;
 
+  // Hidden events can't stay selected, or Apply would retag events you can't see.
+  const changeFilter = (next: Filter) => {
+    setFilter(next);
+    if (next === 'untagged') {
+      const tagged = new Set(rows.filter((r) => r.tag).map((r) => r.id));
+      setSelected((s) => new Set([...s].filter((id) => !tagged.has(id))));
+    }
+  };
+
   const selectMatches = () => {
     if (!unselectedMatches.length) return;
     setSelected((s) => new Set([...s, ...unselectedMatches.map((r) => r.id)]));
@@ -202,7 +211,7 @@ export default function PendingReview() {
           {FILTERS.map((f) => (
             <button
               key={f.value}
-              onClick={() => setFilter(f.value)}
+              onClick={() => changeFilter(f.value)}
               aria-pressed={filter === f.value}
               className={`px-2.5 py-0.5 rounded-full border text-xs cursor-pointer transition ${
                 filter === f.value
