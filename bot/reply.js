@@ -75,7 +75,7 @@ function profileText(status, discordUsername) {
   return [
     `trackurtime account: **${status.username}**`,
     `discord username: **${discordUsername}**`,
-    `timezone: ${status.timeZone ? `**${status.timeZone}**` : 'none on this link, run `/link` again to set it'}`,
+    `timezone: ${status.timeZone ? `**${status.timeZone}**` : 'none set, pick one in trackurtime settings'}`,
     `remind-log: ${reminderText(status.reminders?.log)}`,
     `remind-fetch: ${reminderText(status.reminders?.fetch)}`,
     `\`---\` after approving: ${status.postMarker ? 'on' : 'off'}`,

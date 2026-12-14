@@ -64,7 +64,7 @@ describe('profileText', () => {
   });
 
   it('says when the link has no timezone', () => {
-    expect(profileText({ ...status, timeZone: null }, 'tester')).toContain('timezone: none on this link');
+    expect(profileText({ ...status, timeZone: null }, 'tester')).toContain('timezone: none set');
   });
 });
 
