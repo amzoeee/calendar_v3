@@ -243,3 +243,41 @@ export const mcpTokens = sqliteTable('mcp_tokens', {
   lastUsedAt: text('last_used_at'),
   createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
+
+// ==========================================
+// Task activity log
+// ==========================================
+
+export const TASK_EVENT_KINDS = ['created', 'completed', 'uncompleted', 'deleted', 'restored', 'updated'] as const;
+export const TASK_EVENT_SOURCES = ['web', 'mcp'] as const;
+
+/** The task as it stood at the event. Times are Pacific wall clock, like the tasks table. */
+export interface TaskEventSnapshot {
+  title: string;
+  board_id: number;
+  board: string | null;
+  tags: string[];
+  due: string | null;
+  due_has_time: boolean;
+  repeat: string | null;
+  starred: boolean;
+}
+
+// One row per change to a task, from the web app or MCP, for task stats.
+// Append-only, and outlives the task: no foreign key to tasks, so a deleted
+// task keeps its history.
+export const taskEvents = sqliteTable('task_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  taskId: integer('task_id').notNull(),
+  kind: text('kind', { enum: TASK_EVENT_KINDS }).notNull(),
+  // Null on rows the migration backfilled, where nobody recorded it.
+  source: text('source', { enum: TASK_EVENT_SOURCES }),
+  // The MCP token behind an `mcp` change. No foreign key: a revoked token's history stays.
+  tokenId: integer('token_id'),
+  // Pacific wall clock, like every other stored time.
+  at: text('at').notNull(),
+  snapshot: text('snapshot', { mode: 'json' }).$type<TaskEventSnapshot>().notNull(),
+}, (t) => ({
+  userAtIdx: index('task_events_user_at_idx').on(t.userId, t.at),
+}));

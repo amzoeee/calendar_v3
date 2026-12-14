@@ -19,13 +19,14 @@ import { dateStrInTimeZone } from '@/lib/timezone';
 import { track } from '@/lib/usage';
 import type { UsageName } from '@/lib/usage-catalog';
 import { timeStats } from './stats';
+import { registerTaskTools, TASK_INSTRUCTIONS } from './tasks';
 import { formatToolTime, nowContext, parseToolTime } from './time';
 
 const MAX_EVENTS = 1500;
 // Write results list at most this many events; a whole recurring series can run to hundreds.
 const MAX_LISTED = 100;
 
-type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
+export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
 const TIME_HELP = 'YYYY-MM-DDTHH:MM in your timezone, YYYY-MM-DD for midnight, or ISO 8601 with an offset';
 
@@ -37,6 +38,7 @@ function instructions(caller: McpCaller) {
     'Writes apply immediately and the app has no undo for them. Write tools return the previous values or the deleted events, so you can put things back.',
     'Tags are names from list_tags; create_tag, update_tag and delete_tag manage them. Recurring events are stored as separate occurrences of a series; pass scope "series" to change every occurrence.',
     'Pending events are imports from the log paste or Discord bot staged for review. Only get_pending_events lists them and nothing counts them until approve_pending.',
+    TASK_INSTRUCTIONS,
   ].join('\n');
 }
 
@@ -284,7 +286,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     run('mcp.list_tags', async () => {
       const tags = await getTags(userId);
       const nameOf = new Map(tags.map((t) => [t.id, t.name]));
-      return { tags: tags.map((t) => tagOut(t, nameOf)) };
+      return { tags: tags.map((t) => ({ id: t.id, ...tagOut(t, nameOf) })) };
     }),
   );
 
@@ -671,6 +673,8 @@ export function buildMcpServer(caller: McpCaller): McpServer {
       return { timezone };
     }),
   );
+
+  registerTaskTools(server, caller, run);
 
   return server;
 }
