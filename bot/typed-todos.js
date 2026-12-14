@@ -107,7 +107,7 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
     if (failed.length) await shortReply(message, failed.join('\n'), ERROR_SECONDS);
   };
 
-  /** `tdu`: reopens tasks ticked off today, by letter, or the latest one. ↩️ when it worked. */
+  /** `tdu`: reopens tasks ticked off today, by letter, or the latest one. ✅ when it worked. */
   async function uncomplete(message, { letters, invalid }) {
     const asked = letters.length || invalid.length ? letters : [null];
     const failed = invalid.map((word) => `nothing completed today is \`${word}\``);
@@ -118,7 +118,7 @@ function createTypedTodos({ client, api, config, appFailure, notADateRow, reques
       else failed.push(uncompleteFailureText(result, letter) ?? appFailure(result));
     }
     if (reopened === 0) return fail(message, failed.join('\n'));
-    await succeed(message, ['↩️'], { keep: failed.length > 0 });
+    await succeed(message, ['✅'], { keep: failed.length > 0 });
     if (failed.length) await shortReply(message, failed.join('\n'), ERROR_SECONDS);
   }
 

@@ -10,16 +10,16 @@ const task = { kind: 'task', userId: 1, discordUserId: '112', keys: ['k'], taskI
 describe('taskReminderText', () => {
   it('names the task, its number and deadline', () => {
     expect(taskReminderText({ ...task, reason: 'remind', title: 'essay', number: 3, parentTitle: null, due: 'Today 5pm' })).toBe(
-      '⏰ `3` **essay**, due Today 5pm',
+      '`3` **essay**, due Today 5pm',
     );
     expect(taskReminderText({ ...task, reason: 'due', title: 'essay', number: 3, parentTitle: null, due: 'Today 5pm' })).toBe(
-      '⏰ `3` **essay** is due now',
+      '`3` **essay** is due now',
     );
   });
 
   it('names the parent of a subtask, which has no number', () => {
     expect(taskReminderText({ ...task, reason: 'remind', title: 'outline', number: null, parentTitle: 'essay', due: null })).toBe(
-      '⏰ **outline** (in **essay**)',
+      '**outline** (in **essay**)',
     );
   });
 });
@@ -56,9 +56,9 @@ describe('eventText', () => {
   it('has the title, when, where and the link', () => {
     expect(
       eventText({ title: 'standup', startsIn: 'in 10 min', time: '10am–10:15am', location: 'Room 4', link: 'https://meet.google.com/abc' }),
-    ).toBe('📅 **standup** in 10 min, 10am–10:15am\n📍 Room 4\n🔗 https://meet.google.com/abc');
+    ).toBe('**standup** in 10 min, 10am–10:15am\nRoom 4\nhttps://meet.google.com/abc');
     expect(eventText({ title: 'call', startsIn: 'in 5 min', time: '1pm–2pm', location: null, link: null })).toBe(
-      '📅 **call** in 5 min, 1pm–2pm',
+      '**call** in 5 min, 1pm–2pm',
     );
   });
 });
@@ -84,6 +84,6 @@ describe('outcomeLine', () => {
   it('says what the button did', () => {
     expect(outcomeLine({ action: 'complete', next: null })).toBe('✓ completed');
     expect(outcomeLine({ action: 'complete', next: 'Tomorrow 8am' })).toBe('✓ completed, it repeats, next due Tomorrow 8am');
-    expect(outcomeLine({ action: 'snooze', until: '4:30pm' })).toBe('💤 snoozed until 4:30pm');
+    expect(outcomeLine({ action: 'snooze', until: '4:30pm' })).toBe('snoozed until 4:30pm');
   });
 });

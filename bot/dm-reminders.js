@@ -18,15 +18,15 @@ const DIGEST_BUDGET = 1800;
 function taskReminderText(reminder) {
   const number = reminder.number != null ? `\`${reminder.number}\` ` : '';
   const parent = reminder.parentTitle ? ` (in **${reminder.parentTitle}**)` : '';
-  const head = `⏰ ${number}**${reminder.title}**${parent}`;
+  const head = `${number}**${reminder.title}**${parent}`;
   if (reminder.reason === 'due') return `${head} is due now`;
   return reminder.due ? `${head}, due ${reminder.due}` : head;
 }
 
 function eventText(reminder) {
-  const lines = [`📅 **${reminder.title}** ${reminder.startsIn}, ${reminder.time}`];
-  if (reminder.location) lines.push(`📍 ${reminder.location}`);
-  if (reminder.link && reminder.link !== reminder.location) lines.push(`🔗 ${reminder.link}`);
+  const lines = [`**${reminder.title}** ${reminder.startsIn}, ${reminder.time}`];
+  if (reminder.location) lines.push(reminder.location);
+  if (reminder.link && reminder.link !== reminder.location) lines.push(reminder.link);
   return lines.join('\n');
 }
 
@@ -94,7 +94,7 @@ function outcomeLine(result) {
   if (result.action === 'complete') {
     return result.next ? `✓ completed, it repeats, next due ${result.next}` : '✓ completed';
   }
-  return `💤 snoozed until ${result.until}`;
+  return `snoozed until ${result.until}`;
 }
 
 // Failures that pressing again won't fix, so the buttons go.

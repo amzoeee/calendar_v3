@@ -1010,7 +1010,7 @@ async function handleTdu(interaction) {
     await interaction.editReply(uncompleteFailureText(result, letter) ?? appFailure(result));
     return;
   }
-  await interaction.editReply(`**${result.title}** is back on your list${result.number ? ` as \`${result.number}\`` : ''} ↩️`);
+  await interaction.editReply(`**${result.title}** is back on your list${result.number ? ` as \`${result.number}\`` : ''}`);
   requestPinSync();
 }
 
