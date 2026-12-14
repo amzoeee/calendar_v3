@@ -237,10 +237,10 @@ export async function restoreBoardAction(snapshot: BoardSnapshot): Promise<{ err
       .where(and(eq(tasks.userId, session.userId), inArray(tasks.id, snapshot.movedTaskIds)));
     await logTaskEvents(session.userId, snapshot.movedTaskIds, 'updated', WEB);
   }
-  const res = await restoreTasks(session.userId, snapshot.tasks, WEB);
+  const { error } = await restoreTasks(session.userId, snapshot.tasks, WEB);
 
   refresh();
-  return res;
+  return error ? { error } : {};
 }
 
 // ==========================================
@@ -250,9 +250,9 @@ export async function restoreBoardAction(snapshot: BoardSnapshot): Promise<{ err
 export async function restoreTasksAction(snapshot: TaskSnapshot): Promise<{ error?: string }> {
   const session = await requireAuth();
   track(session.userId, 'undo.task');
-  const res = await restoreTasks(session.userId, snapshot, WEB);
+  const { error } = await restoreTasks(session.userId, snapshot, WEB);
   refresh();
-  return res;
+  return error ? { error } : {};
 }
 
 /** Move a rolling task on without recording it as done. */

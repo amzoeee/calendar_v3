@@ -80,18 +80,34 @@ async function snapshotTaskRows(ids: number[], userId: number): Promise<TaskSnap
   };
 }
 
-/** Reinserts a snapshot under its original ids. Its lists must still exist. */
-async function insertTaskSnapshot(snapshot: TaskSnapshot, userId: number): Promise<{ error?: string }> {
-  if (snapshot.tasks.length === 0) return {};
+/**
+ * Reinserts a snapshot under its original ids and returns the ids that went
+ * back in. Its lists must still exist. The snapshot comes back from the client,
+ * so nothing in it is trusted: boards, tags and parents must be the user's, and
+ * only rows this call inserted get their tags and completions back.
+ */
+async function insertTaskSnapshot(snapshot: TaskSnapshot, userId: number): Promise<{ error?: string; restored: number[] }> {
+  if (snapshot.tasks.length === 0) return { restored: [] };
 
   const boardIds = [...new Set(snapshot.tasks.map((t) => t.boardId))];
   const boards = await db
     .select({ id: taskBoards.id })
     .from(taskBoards)
     .where(and(eq(taskBoards.userId, userId), inArray(taskBoards.id, boardIds)));
-  if (boards.length !== boardIds.length) return { error: 'Its list has been deleted' };
+  if (boards.length !== boardIds.length) return { error: 'Its list has been deleted', restored: [] };
 
   const taskIds = new Set(snapshot.tasks.map((t) => t.id));
+  const outsideParents = [
+    ...new Set(snapshot.tasks.map((t) => t.parentId).filter((p): p is number => p != null && !taskIds.has(p))),
+  ];
+  if (outsideParents.length) {
+    const parents = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), inArray(tasks.id, outsideParents)));
+    if (parents.length !== outsideParents.length) return { error: 'Its parent task has been deleted', restored: [] };
+  }
+
   const tagIds = [...new Set(snapshot.taskTags.map((l) => l.tagId))];
   const ownTags = new Set(
     tagIds.length
@@ -104,20 +120,24 @@ async function insertTaskSnapshot(snapshot: TaskSnapshot, userId: number): Promi
       : []
   );
 
-  db.transaction((tx) => {
-    // Parents before children.
+  const restored = db.transaction((tx) => {
+    const inserted = new Set<number>();
+    // Parents before children, and a subtask only under a parent that went back in.
     const ordered = [...snapshot.tasks].sort((a, b) => a.depth - b.depth);
     for (const t of ordered) {
-      tx.insert(tasks).values({ ...t, userId }).onConflictDoNothing().run();
+      if (t.parentId != null && taskIds.has(t.parentId) && !inserted.has(t.parentId)) continue;
+      const row = tx.insert(tasks).values({ ...t, userId }).onConflictDoNothing().returning({ id: tasks.id }).get();
+      if (row) inserted.add(row.id);
     }
-    const links = snapshot.taskTags.filter((l) => taskIds.has(l.taskId) && ownTags.has(l.tagId));
+    const links = snapshot.taskTags.filter((l) => inserted.has(l.taskId) && ownTags.has(l.tagId));
     if (links.length) tx.insert(taskTags).values(links).onConflictDoNothing().run();
-    const done = snapshot.completions.filter((c) => taskIds.has(c.taskId));
+    const done = snapshot.completions.filter((c) => inserted.has(c.taskId));
     if (done.length) {
       tx.insert(taskCompletions).values(done.map((c) => ({ ...c, userId }))).onConflictDoNothing().run();
     }
+    return [...inserted];
   });
-  return {};
+  return { restored };
 }
 
 /** Deletes the user's tasks in `ids` (whole subtrees: the caller collects them). The snapshot is what Undo puts back. */
@@ -136,11 +156,13 @@ export async function deleteTask(userId: number, id: number, actor: TaskActor): 
 }
 
 /** Puts back what deleteTasks removed. Tasks that are already back are left alone. */
-export async function restoreTasks(userId: number, snapshot: TaskSnapshot, actor: TaskActor): Promise<{ error?: string }> {
-  const ids = snapshot.tasks.map((t) => t.id);
-  const present = new Set((await taskEventSnapshots(userId, ids)).keys());
+export async function restoreTasks(
+  userId: number,
+  snapshot: TaskSnapshot,
+  actor: TaskActor
+): Promise<{ error?: string; restored: number[] }> {
   const res = await insertTaskSnapshot(snapshot, userId);
-  if (!res.error) await logTaskEvents(userId, ids.filter((id) => !present.has(id)), 'restored', actor);
+  await logTaskEvents(userId, res.restored, 'restored', actor);
   return res;
 }
 
@@ -692,7 +714,7 @@ async function applyCompletion(
 
 /**
  * The subtree rooted at `id` with each row's depth and parent, root included.
- * Used by relocateTask, which has to re-depth descendants and reject a move
+ * Used by planMove, which has to re-depth descendants and reject a move
  * that would push any of them past MAX_TASK_DEPTH.
  */
 async function subtreeRows(
@@ -723,16 +745,22 @@ export interface MoveTarget {
   siblingIds: number[];
 }
 
-/** Reparent a task, move it between lists, reorder it among its siblings, or all three at once. */
-async function relocateTask(userId: number, id: number, target: MoveTarget): Promise<void> {
-  const { boardId, parentId, siblingIds } = target;
-
+async function ownsBoard(userId: number, boardId: number): Promise<boolean> {
   const [board] = await db
     .select({ id: taskBoards.id })
     .from(taskBoards)
     .where(and(eq(taskBoards.id, boardId), eq(taskBoards.userId, userId)))
     .limit(1);
-  if (!board) throw new Error('List not found');
+  return Boolean(board);
+}
+
+/**
+ * Checks a move — reparent, change lists, reorder, or all three at once — and
+ * works out each moved row's new board, depth and parent, without writing.
+ */
+async function planMove(userId: number, id: number, target: MoveTarget) {
+  const { boardId, parentId } = target;
+  if (!(await ownsBoard(userId, boardId))) throw new Error('List not found');
 
   const subtree = await subtreeRows(id, userId);
   if (subtree.length === 0) throw new Error('Task not found');
@@ -762,15 +790,23 @@ async function relocateTask(userId: number, id: number, target: MoveTarget): Pro
   }
 
   const shift = newDepth - moved.depth;
-  for (const row of subtree) {
-    const patch: { boardId: number; depth: number; parentId?: number | null } = {
-      boardId,
-      depth: row.depth + shift,
-    };
-    if (row.id === id) patch.parentId = parentId;
+  return subtree.map((row) => ({
+    id: row.id,
+    set: { boardId, depth: row.depth + shift, ...(row.id === id ? { parentId } : {}) },
+  }));
+}
+
+/** Writes a move planMove checked, then the destination's sibling order. */
+async function applyMove(
+  userId: number,
+  target: MoveTarget,
+  rows: Awaited<ReturnType<typeof planMove>>
+): Promise<void> {
+  const { boardId, parentId, siblingIds } = target;
+  for (const row of rows) {
     await db
       .update(tasks)
-      .set(patch)
+      .set(row.set)
       .where(and(eq(tasks.id, row.id), eq(tasks.userId, userId)));
   }
 
@@ -799,17 +835,9 @@ async function relocateTask(userId: number, id: number, target: MoveTarget): Pro
   }
 }
 
-/** Move a task and everything under it to the top of another board. */
+/** Move a task and everything under it to the top of another board. The caller checks the board. */
 async function moveSubtreeToBoard(userId: number, id: number, boardId: number): Promise<void> {
-  const [board] = await db
-    .select({ id: taskBoards.id })
-    .from(taskBoards)
-    .where(and(eq(taskBoards.id, boardId), eq(taskBoards.userId, userId)))
-    .limit(1);
-  if (!board) throw new Error('Board not found');
-
   const ids = await subtreeIds(id, userId);
-  if (ids.length === 0) throw new Error('Task not found');
 
   // The subtree keeps its internal shape; only the root rejoins the top level
   // of its new board, above whatever is already there.
@@ -873,7 +901,7 @@ export interface ScheduleInput {
 }
 
 /**
- * Set (or clear) a task's deadline and reminder.
+ * The columns for a deadline and reminder.
  *
  * Everything arrives as wall-clock values in the viewer's timezone, the way
  * they were typed, and is converted to the app's Pacific strings here — the
@@ -884,25 +912,19 @@ export interface ScheduleInput {
  * per-row arithmetic, and it lets the UI show the literal outcome ("Reminds
  * Tue, Sep 2 at 6:00 PM") rather than an offset the reader has to apply.
  */
-async function applySchedule(userId: number, tz: string, taskId: number, input: ScheduleInput): Promise<void> {
+function scheduleColumns(tz: string, input: ScheduleInput) {
   if (input.asap || !input.dueDate) {
     // No deadline means no reminder — an offset from nothing has no meaning.
-    await db
-      .update(tasks)
-      .set({
-        dueDatetime: null,
-        dueHasTime: 0,
-        dueAsap: input.asap ? 1 : 0,
-        remindAt: null,
-        remindOffsetMinutes: null,
-        remindOffsetDays: null,
-        remindTimeOfDay: null,
-      })
-      .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)));
-    return;
+    return {
+      dueDatetime: null,
+      dueHasTime: 0,
+      dueAsap: input.asap ? 1 : 0,
+      remindAt: null,
+      remindOffsetMinutes: null,
+      remindOffsetDays: null,
+      remindTimeOfDay: null,
+    };
   }
-
-  const hasTime = Boolean(input.dueTime);
 
   // A day-only deadline is stored at the end of that day, so it still sorts
   // and compares against timed ones without special-casing.
@@ -910,16 +932,12 @@ async function applySchedule(userId: number, tz: string, taskId: number, input: 
     `${input.dueDate}T${input.dueTime ?? END_OF_DAY}`,
     tz
   );
-
-  await db
-    .update(tasks)
-    .set({
-      dueDatetime,
-      dueHasTime: hasTime ? 1 : 0,
-      dueAsap: 0,
-      ...resolveReminder(input.dueDate, dueDatetime, input, tz),
-    })
-    .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)));
+  return {
+    dueDatetime,
+    dueHasTime: input.dueTime ? 1 : 0,
+    dueAsap: 0,
+    ...resolveReminder(input.dueDate, dueDatetime, input, tz),
+  };
 }
 
 /** Changes to a task. Absent fields are left alone. */
@@ -945,7 +963,8 @@ export interface TaskPatch {
 /**
  * Applies `patch` to a task, logging one `updated` event for it (and for any
  * subtask a move took along) when its title, due, board or tags changed.
- * Everything is checked before anything is written.
+ * Every check (board, parent, depth, reminder, repeat) runs before the first
+ * write, so a refused patch changes nothing.
  */
 export async function updateTask(userId: number, tz: string, id: number, patch: TaskPatch, actor: TaskActor): Promise<void> {
   const [task] = await db
@@ -969,6 +988,9 @@ export async function updateTask(userId: number, tz: string, id: number, patch: 
   if (schedule?.asap && rrule) throw new Error('A repeating task needs a date, not ASAP');
   const hasDue = schedule ? Boolean(!schedule.asap && schedule.dueDate) : Boolean(task.dueDatetime);
   if (recurrence?.rrule && !hasDue) throw new Error('Give the task a deadline before it can repeat');
+  if (patch.boardId !== undefined && !(await ownsBoard(userId, patch.boardId))) throw new Error('Board not found');
+  const moves = patch.move ? await planMove(userId, id, patch.move) : null;
+  const scheduled = schedule ? scheduleColumns(tz, schedule) : null;
 
   const before = await taskEventSnapshots(userId, await subtreeIds(id, userId));
 
@@ -977,8 +999,8 @@ export async function updateTask(userId: number, tz: string, id: number, patch: 
   }
   if (patch.tagIds) await replaceTaskTags(id, userId, patch.tagIds);
   if (patch.boardId !== undefined) await moveSubtreeToBoard(userId, id, patch.boardId);
-  if (patch.move) await relocateTask(userId, id, patch.move);
-  if (schedule) await applySchedule(userId, tz, id, schedule);
+  if (patch.move && moves) await applyMove(userId, patch.move, moves);
+  if (scheduled) await db.update(tasks).set(scheduled).where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
   if (recurrence) {
     await db
       .update(tasks)

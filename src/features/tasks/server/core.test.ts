@@ -24,6 +24,8 @@ const { asc, eq } = await import('drizzle-orm');
 const schema = await import('@/db/schema');
 const { tags, taskBoards, taskCompletions, taskEvents, taskTags, tasks, users } = schema;
 const actions = await import('./actions');
+const { updateTask } = await import('./core');
+const { WEB } = await import('./events');
 
 let board: number;
 let tagId: number;
@@ -128,6 +130,37 @@ describe('delete and restore', () => {
 });
 
 describe('updates', () => {
+  it('changes nothing when any part of a patch is refused', async () => {
+    const parent = await actions.createTaskAction(board, 'trip', null, { tagIds: [tagId] });
+    const child = await actions.createTaskAction(board, 'pack', parent);
+    const other = await actions.createTaskAction(board, 'other');
+    const sub = await actions.createTaskAction(board, 'other.1', other);
+    const unchanged = () => [task(parent), db.select().from(taskTags).all(), log().length];
+    const before = unchanged();
+    const tz = 'America/Los_Angeles';
+
+    const refused: [Parameters<typeof updateTask>[3], string][] = [
+      [{ title: 'New', tagIds: [], boardId: 9999 }, 'Board not found'],
+      [{ title: 'New', tagIds: [], move: { boardId: 9999, parentId: null, siblingIds: [] } }, 'List not found'],
+      [{ title: 'New', tagIds: [], move: { boardId: board, parentId: child, siblingIds: [] } }, 'nested inside itself'],
+      // Its own subtask would end up two levels deep.
+      [{ title: 'New', tagIds: [], move: { boardId: board, parentId: other, siblingIds: [] } }, 'deeper than allowed'],
+      [{ title: 'New', tagIds: [], move: { boardId: board, parentId: sub, siblingIds: [] } }, 'deeper than allowed'],
+      [
+        {
+          title: 'New',
+          tagIds: [],
+          schedule: { dueDate: '2026-03-10', dueTime: '17:00', remindOffsetMinutes: -5, remindOffsetDays: null, remindTimeOfDay: null },
+        },
+        'Reminder offset',
+      ],
+    ];
+    for (const [patch, message] of refused) {
+      await expect(updateTask(env.userId, tz, parent, patch, WEB)).rejects.toThrow(message);
+      expect(unchanged()).toEqual(before);
+    }
+  });
+
   it('logs title, due, board and tag changes, and nothing for notes or a star', async () => {
     const other = db.insert(taskBoards).values({ userId: env.userId, name: 'Later', orderIndex: 2 }).returning().get().id;
     const parent = await actions.createTaskAction(board, 'trip');

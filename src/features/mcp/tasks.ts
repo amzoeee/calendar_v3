@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { taskCompletions, taskEvents, tasks, TASK_EVENT_KINDS } from '@/db/schema';
 import { getTags } from '@/features/tags/server/queries';
+import type { TagRow } from '@/features/tags/server/mutations';
 import { ensureDefaultBoard, getBoards, getTagsByTask } from '@/features/tasks/server/queries';
 import {
   createTask,
@@ -53,7 +54,10 @@ const REMIND = z
 
 const DB_DATETIME = z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
 const completionSchema = z.object({
+  taskId: z.number().int(),
   changed: z.array(z.number().int()),
+  // The task_completions row each changed task got, so the undo can tell it is still the latest.
+  rows: z.array(z.number().int()),
   rolled: z
     .object({
       taskId: z.number().int(),
@@ -64,7 +68,7 @@ const completionSchema = z.object({
     })
     .nullable(),
 });
-type Completion = { changed: number[]; rolled: RolledForward | null };
+type Completion = { taskId: number; changed: number[]; rows: number[]; rolled: RolledForward | null };
 
 // Opaque to the client, so it passes the value back rather than editing it.
 const encodeCompletion = (c: Completion) => Buffer.from(JSON.stringify(c)).toString('base64url');
@@ -197,16 +201,25 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     return { remindOffsetMinutes: null, remindOffsetDays: remind.offset_days, remindTimeOfDay: remind.time_of_day };
   }
 
-  /** Tag ids from ids and names, each checked to be the user's. */
+  /**
+   * Tag ids from ids and names. Only tags the tasks page shows count: scope
+   * "task" or "both", not archived. A name matches exactly first, then ignoring case.
+   */
   async function tagIdsFor(ids: number[] = [], names: string[] = []): Promise<number[]> {
     const all = await getTags(userId);
-    const unknown = ids.filter((id) => !all.some((t) => t.id === id));
-    if (unknown.length) throw new Error(`No tag with id ${unknown.join(', ')}. list_tags shows them.`);
+    const usable = all.filter((t) => t.scope !== 'event' && !t.isArchived);
+    const refuse = (what: string, tag: TagRow | undefined): never => {
+      if (!tag) throw new Error(`No tag ${what}. list_tags shows them.`);
+      throw new Error(`Tag "${tag.name}" can't go on a task: it is ${tag.isArchived ? 'archived' : 'for events only'}.`);
+    };
+    for (const id of ids) {
+      if (!usable.some((t) => t.id === id)) refuse(`with id ${id}`, all.find((t) => t.id === id));
+    }
     const named = names.map((name) => {
       const wanted = name.trim().replace(/^#/, '');
-      const tag = all.find((t) => t.name === wanted) ?? all.find((t) => t.name.toLowerCase() === wanted.toLowerCase());
-      if (!tag) throw new Error(`No tag named "${name}". list_tags shows them.`);
-      return tag.id;
+      const match = (list: TagRow[]) =>
+        list.find((t) => t.name === wanted) ?? list.find((t) => t.name.toLowerCase() === wanted.toLowerCase());
+      return (match(usable) ?? refuse(`named "${name}"`, match(all))).id;
     });
     return [...new Set([...ids, ...named])];
   }
@@ -551,16 +564,16 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       const { changed: ids, rolled } = await setTaskCompleted(userId, tz(), id, true, true, actor);
       if (ids.length === 0) return { task: await taskView(id), note: 'It was already completed.' };
       changed();
-      const completion_id = encodeCompletion({ changed: ids, rolled });
+      const done = await db
+        .select({ id: taskCompletions.id, taskId: taskCompletions.taskId, completedAt: taskCompletions.completedAt })
+        .from(taskCompletions)
+        .where(and(eq(taskCompletions.userId, userId), inArray(taskCompletions.taskId, ids)))
+        .orderBy(desc(taskCompletions.id));
+      const latest = ids.map((taskId) => done.find((c) => c.taskId === taskId)!);
+      const completion_id = encodeCompletion({ taskId: id, changed: ids, rows: latest.map((c) => c.id), rolled });
       if (!rolled) return { task: await taskView(id), completion_id };
 
-      const [done] = await db
-        .select({ completedAt: taskCompletions.completedAt })
-        .from(taskCompletions)
-        .where(and(eq(taskCompletions.userId, userId), eq(taskCompletions.taskId, id)))
-        .orderBy(desc(taskCompletions.id))
-        .limit(1);
-      const [task] = await taskViews([{ ...before, completedAt: done?.completedAt ?? dateToServerDbString(new Date()) }]);
+      const [task] = await taskViews([{ ...before, completedAt: latest[ids.indexOf(id)]?.completedAt ?? before.completedAt }]);
       return { task, next: await taskView(id), completion_id };
     }),
   );
@@ -580,9 +593,15 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
       const row = await findTask(id);
       if (completion_id) {
         const undo = decodeCompletion(completion_id);
-        if (!undo.changed.includes(id)) throw new Error('That `completion_id` is from another task.');
-        const undone = undo.rolled ? row.dueDatetime === undo.rolled.previousDue : !row.completedAt;
-        if (undone) throw new Error('That completion is already undone.');
+        if (undo.taskId !== id) throw new Error('That `completion_id` is from another task\'s complete_task.');
+        // Undoing removes each task's latest completion, so each must still be the one this completion wrote.
+        const latest = await db
+          .select({ id: taskCompletions.id, taskId: taskCompletions.taskId })
+          .from(taskCompletions)
+          .where(and(eq(taskCompletions.userId, userId), inArray(taskCompletions.taskId, undo.changed)))
+          .orderBy(desc(taskCompletions.id));
+        const current = undo.changed.every((taskId, i) => latest.find((c) => c.taskId === taskId)?.id === undo.rows[i]);
+        if (!current) throw new Error('That completion is already undone, or a task in it was completed again since.');
         await setTasksCompletion(userId, undo.changed, false, undo.rolled, actor);
       } else {
         const { changed: ids } = await setTaskCompleted(userId, tz(), id, false, true, actor);
@@ -615,14 +634,14 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   server.registerTool(
     'restore_tasks',
     {
-      description: 'Puts back tasks delete_task removed, under their old ids. Their board must still exist.',
+      description: 'Puts back tasks delete_task removed, under their old ids, and returns the ids that went back in. Their board must still exist.',
       inputSchema: { snapshot: snapshotSchema.describe('The snapshot delete_task returned, unchanged.') },
     },
     run('mcp.restore_tasks', async ({ snapshot }: { snapshot: z.infer<typeof snapshotSchema> }) => {
       const res = await restoreTasks(userId, snapshot as unknown as TaskSnapshot, actor);
       if (res.error) throw new Error(`${res.error}, so nothing was restored.`);
       changed();
-      return { restored: snapshot.tasks.map((t) => t.id) };
+      return { restored: res.restored };
     }),
   );
 }

@@ -249,3 +249,73 @@ it('does not touch another user\'s tasks', async () => {
   db.delete(tasks).where(eq(tasks.id, theirs)).run();
   db.delete(taskBoards).where(eq(taskBoards.id, board)).run();
 });
+
+describe('review fixes', () => {
+  it('update_task that fails on the board saves nothing', async () => {
+    const { task } = await call('add_task', { title: 'Old', tag_ids: [tagId] });
+    await expect(call('update_task', { id: task.id, title: 'New', tag_ids: [], board_id: 9999 })).rejects.toThrow('Board not found');
+    expect((await call('get_task', { id: task.id })).task).toMatchObject({ title: 'Old', tags: [{ id: tagId, name: 'Reading' }] });
+  });
+
+  it('a completion can be undone only once, and only through its own task', async () => {
+    const parent = (await call('add_task', { title: 'move' })).task.id;
+    const child = (await call('add_task', { title: 'boxes', parent_id: parent })).task.id;
+    const first = await call('complete_task', { id: parent });
+    await expect(call('uncomplete_task', { id: child, completion_id: first.completion_id })).rejects.toThrow('another task');
+    await call('uncomplete_task', { id: parent, completion_id: first.completion_id });
+    await expect(call('uncomplete_task', { id: parent, completion_id: first.completion_id })).rejects.toThrow('already undone');
+
+    // Completed again: the old id must not undo the new completion either.
+    await call('complete_task', { id: parent });
+    await expect(call('uncomplete_task', { id: parent, completion_id: first.completion_id })).rejects.toThrow('already undone');
+    expect(db.select().from(taskCompletions).all().map((c) => c.taskId).sort()).toEqual([parent, child].sort());
+  });
+
+  it('takes only tags the tasks page shows', async () => {
+    const eventOnly = db.insert(tags).values({ userId: env.userId, name: 'Gym', color: '#ffffff', scope: 'event', orderIndex: 2 }).returning().get().id;
+    const archived = db
+      .insert(tags)
+      .values({ userId: env.userId, name: 'reading', color: '#ffffff', scope: 'both', isArchived: 1, orderIndex: 0 })
+      .returning()
+      .get().id;
+    await expect(call('add_task', { title: 'x', tag_ids: [eventOnly] })).rejects.toThrow('"Gym" can\'t go on a task: it is for events only');
+    await expect(call('add_task', { title: 'x', tag_ids: [archived] })).rejects.toThrow('it is archived');
+    await expect(call('add_task', { title: 'x', tags: ['gym'] })).rejects.toThrow('for events only');
+    await expect(call('add_task', { title: 'x', tag_ids: [424242] })).rejects.toThrow('No tag with id 424242');
+    // "reading" matches the archived tag exactly, but the usable "Reading" wins.
+    expect((await call('add_task', { title: 'x', tags: ['reading'] })).task.tags).toEqual([{ id: tagId, name: 'Reading' }]);
+  });
+
+  it('restore_tasks ignores rows that don\'t go back in as the caller\'s', async () => {
+    const other = db.insert(users).values({ username: 'other', passwordHash: 'x' }).returning().get().id;
+    const theirBoard = db.insert(taskBoards).values({ userId: other, name: 'Theirs', orderIndex: 1 }).returning().get().id;
+    const theirs = db.insert(tasks).values({ userId: other, boardId: theirBoard, orderIndex: 0, title: 'secret' }).returning().get().id;
+    const row = (id: number, extra = {}) => ({ id, userId: env.userId, boardId: inbox, parentId: null, depth: 0, orderIndex: 0, title: 'forged', ...extra });
+    try {
+      // Their task's id: the insert is skipped, so no tag or completion may land on it.
+      const { restored } = await call('restore_tasks', {
+        snapshot: {
+          tasks: [row(theirs)],
+          taskTags: [{ taskId: theirs, tagId }],
+          completions: [{ id: 900, userId: env.userId, taskId: theirs, completedAt: '2026-03-01 10:00:00', titleSnapshot: 'x', dueSnapshot: null, asapSnapshot: 0 }],
+        },
+      });
+      expect(restored).toEqual([]);
+      expect(db.select().from(taskTags).where(eq(taskTags.taskId, theirs)).all()).toEqual([]);
+      expect(db.select().from(taskCompletions).where(eq(taskCompletions.taskId, theirs)).all()).toEqual([]);
+
+      // A parent that is someone else's task.
+      await expect(
+        call('restore_tasks', { snapshot: { tasks: [row(777, { parentId: theirs, depth: 1 })], taskTags: [], completions: [] } }),
+      ).rejects.toThrow('parent task has been deleted');
+      // Someone else's board.
+      await expect(
+        call('restore_tasks', { snapshot: { tasks: [row(778, { boardId: theirBoard })], taskTags: [], completions: [] } }),
+      ).rejects.toThrow('list has been deleted');
+      expect(db.select().from(tasks).where(eq(tasks.userId, env.userId)).all()).toEqual([]);
+    } finally {
+      db.delete(tasks).where(eq(tasks.id, theirs)).run();
+      db.delete(taskBoards).where(eq(taskBoards.id, theirBoard)).run();
+    }
+  });
+});
