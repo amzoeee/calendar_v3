@@ -171,6 +171,13 @@ export async function unlinkDiscordAccount(userId: number, discordUserId: string
     .where(and(eq(discordLinks.userId, userId), eq(discordLinks.discordUserId, discordUserId)));
 }
 
+export async function setLinkTimeZone(userId: number, discordUserId: string, timeZone: string): Promise<void> {
+  await db
+    .update(discordLinks)
+    .set({ timeZone })
+    .where(and(eq(discordLinks.userId, userId), eq(discordLinks.discordUserId, discordUserId)));
+}
+
 /**
  * Turns the `---` watermark on or off for one Discord account. Returns false
  * when there is no link to set it on.

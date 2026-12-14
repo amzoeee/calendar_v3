@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Archive,
@@ -31,6 +31,7 @@ import {
 import {
   stageLogAction,
   linkDiscordAction,
+  setDiscordLinkTimeZoneAction,
   unlinkDiscordAction,
 } from '@/features/import/server/actions';
 import { changePasswordAction } from '@/features/auth/server/actions';
@@ -46,7 +47,7 @@ import {
   type SubtagDisplay,
   type TagScope,
 } from '@/lib/tags';
-import { getBrowserTimeZone } from '@/lib/timezone';
+import { getBrowserTimeZone, SERVER_TIMEZONE, timeZoneOptions } from '@/lib/timezone';
 import {
   WEEK_START_COOKIE,
   WEEK_START_LABELS,
@@ -489,6 +490,17 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
 
   const handleUnlinkDiscord = async (discordUserId: string) => {
     await unlinkDiscordAction(discordUserId);
+    router.refresh();
+  };
+
+  // A link without a zone is read in the server's, so that's what it shows.
+  const linkZoneOptions = useMemo(
+    () => timeZoneOptions(discordLinks.map((link) => link.timeZone ?? SERVER_TIMEZONE)),
+    [discordLinks],
+  );
+
+  const handleDiscordZoneChange = async (discordUserId: string, zone: string) => {
+    await setDiscordLinkTimeZoneAction(discordUserId, zone);
     router.refresh();
   };
 
@@ -1073,7 +1085,7 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
         </div>
         <p className="text-xs text-muted-foreground">
           Run <code className="bg-secondary px-1 rounded text-primary">/link</code> in Discord for a code, then
-          paste it here. The link uses this browser&apos;s timezone.
+          paste it here. A new link starts in this browser&apos;s timezone; change it below when you travel.
         </p>
 
         {discordLinks.length > 0 && (
@@ -1081,21 +1093,27 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
             {discordLinks.map((link) => (
               <li
                 key={link.discordUserId}
-                className="flex items-center justify-between gap-3 rounded bg-secondary border border-border px-3 py-2"
+                className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 rounded bg-secondary border border-border px-3 py-2"
               >
                 <span className="text-xs text-foreground font-mono">
                   {link.discordUsername || link.discordUserId}
-                  <span className="ml-2 text-muted-foreground">
-                    {link.timeZone || 'no timezone — re-link to set it'}
-                  </span>
                 </span>
-                <button
-                  onClick={() => handleUnlinkDiscord(link.discordUserId)}
-                  className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300 transition cursor-pointer"
-                >
-                  <Link2Off className="h-3.5 w-3.5" />
-                  Unlink
-                </button>
+                <div className="flex items-center gap-3">
+                  <Select
+                    value={link.timeZone ?? SERVER_TIMEZONE}
+                    options={linkZoneOptions}
+                    onChange={(zone) => handleDiscordZoneChange(link.discordUserId, zone)}
+                    aria-label={`Timezone for ${link.discordUsername || link.discordUserId}`}
+                    className="text-xs"
+                  />
+                  <button
+                    onClick={() => handleUnlinkDiscord(link.discordUserId)}
+                    className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300 transition cursor-pointer"
+                  >
+                    <Link2Off className="h-3.5 w-3.5" />
+                    Unlink
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
