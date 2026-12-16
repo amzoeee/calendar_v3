@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Bot, Check, Copy, Trash2 } from 'lucide-react';
 import Select from '@/app/components/Select';
 import { useConfirm } from '@/app/components/ConfirmDialog';
-import { getBrowserTimeZone } from '@/lib/timezone';
+import { getBrowserTimeZone, timeZoneOptions } from '@/lib/timezone';
 import type { McpTokenView } from '@/lib/mcp-tokens';
 import {
   createMcpTokenAction,
@@ -49,11 +49,7 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
   const origin = useSyncExternalStore(subscribeNever, () => window.location.origin, () => '');
   const browserTz = useSyncExternalStore(subscribeNever, getBrowserTimeZone, () => '');
 
-  const zoneOptions = useMemo(() => {
-    const zones = new Set(Intl.supportedValuesOf('timeZone'));
-    for (const t of tokens) zones.add(t.timeZone);
-    return [...zones].sort().map((z) => ({ value: z, label: z }));
-  }, [tokens]);
+  const zoneOptions = useMemo(() => timeZoneOptions(tokens.map((t) => t.timeZone)), [tokens]);
 
   const endpoint = `${origin}/api/mcp`;
   const addCommand = newToken

@@ -149,6 +149,13 @@ export function getBrowserTimeZone(): string {
   }
 }
 
+// Every IANA zone the runtime knows, plus `extra` (stored zones it may not).
+export function timeZoneOptions(extra: Iterable<string> = []): { value: string; label: string }[] {
+  const zones = new Set(Intl.supportedValuesOf('timeZone'));
+  for (const zone of extra) zones.add(zone);
+  return [...zones].sort().map((zone) => ({ value: zone, label: zone }));
+}
+
 // "YYYY-MM-DD" date-input value for a Date, using the host's local getters.
 export function formatDateInputValue(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');

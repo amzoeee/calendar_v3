@@ -13,7 +13,8 @@ import {
   type ApprovedImport,
   type DiscardedImport,
 } from '@/lib/pending-import';
-import { redeemLinkCode, unlinkDiscordAccount } from '@/lib/discord-link';
+import { redeemLinkCode, setLinkTimeZone, unlinkDiscordAccount } from '@/lib/discord-link';
+import { isValidTimeZone } from '@/lib/mcp-tokens';
 import { track } from '@/lib/usage';
 import type { EventSnapshot } from '@/features/events/server/actions';
 
@@ -158,4 +159,12 @@ export async function unlinkDiscordAction(discordUserId: string) {
   track(session.userId, 'discord.unlink');
   await unlinkDiscordAccount(session.userId, discordUserId);
   revalidatePath('/settings');
+}
+
+export async function setDiscordLinkTimeZoneAction(discordUserId: string, timeZone: string) {
+  const session = await requireAuth();
+  if (!isValidTimeZone(timeZone)) return { error: `Unknown timezone: ${timeZone}` };
+  await setLinkTimeZone(session.userId, discordUserId, timeZone);
+  revalidatePath('/settings');
+  return {};
 }
