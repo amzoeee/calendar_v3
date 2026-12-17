@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Archive,
@@ -155,6 +155,42 @@ const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
   parent: 'Parent tag',
 };
 
+function ResultBanner({
+  kind,
+  text,
+  onDismiss,
+  dismissLabel,
+  ref,
+}: {
+  kind: 'success' | 'error';
+  text: string;
+  onDismiss: () => void;
+  dismissLabel: string;
+  ref?: React.Ref<HTMLDivElement>;
+}) {
+  return (
+    <div
+      ref={ref}
+      role="status"
+      className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-xs ${
+        kind === 'success'
+          ? 'border-green-500/40 bg-green-500/10 text-green-300'
+          : 'border-red-500/40 bg-red-500/10 text-red-300'
+      }`}
+    >
+      <span className="flex-1 font-semibold">{text}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="shrink-0 text-current opacity-70 hover:opacity-100 cursor-pointer"
+        aria-label={dismissLabel}
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens }: SettingsClientProps) {
   const router = useRouter();
   const { confirm } = useConfirm();
@@ -246,15 +282,13 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
   const [isLogStaging, setIsLogStaging] = useState(false);
 
   // --- Discord Link State ---
-  // `/link` in Discord sends `?code=`; fill it but leave the click to the user,
-  // so a link from someone else can't attach their Discord to this account.
+  // `/link` in Discord opens this page with `?code=`, which links right away;
+  // the banner names the account, so a link from someone else is easy to spot.
   const codeParam = searchParams.get('code');
-  const [linkCode, setLinkCode] = useState(() => codeParam?.toUpperCase() ?? '');
+  const [linkCode, setLinkCode] = useState('');
   const discordSectionRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (codeParam) discordSectionRef.current?.scrollIntoView({ block: 'center' });
-  }, [codeParam]);
   const [linkError, setLinkError] = useState('');
+  const [linked, setLinked] = useState<{ username: string; timeZone: string } | null>(null);
   const [isLinking, setIsLinking] = useState(false);
 
   // --- Password State ---
@@ -467,26 +501,46 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
     }
   };
 
-  const handleLinkDiscord = async () => {
+  const linkWithCode = async (code: string): Promise<boolean> => {
     setLinkError('');
+    setLinked(null);
+    setIsLinking(true);
+    // The browser is the only place that knows the user's zone; Discord
+    // exposes none, so the link carries it from here.
+    const timeZone = getBrowserTimeZone();
+    const res = await linkDiscordAction(code, timeZone);
+    setIsLinking(false);
+    if (res?.error) {
+      setLinkError(res.error);
+      return false;
+    }
+    setLinked({ username: res.discordUsername || 'your Discord account', timeZone });
+    router.refresh();
+    return true;
+  };
+
+  const handleLinkDiscord = async () => {
     if (!linkCode.trim()) {
       setLinkError('Enter the code the bot gave you.');
       return;
     }
-
-    setIsLinking(true);
-    // The browser is the only place that knows the user's zone; Discord
-    // exposes none, so the link carries it from here.
-    const res = await linkDiscordAction(linkCode, getBrowserTimeZone());
-    setIsLinking(false);
-    if (res?.error) {
-      setLinkError(res.error);
-      return;
-    }
-    setLinkCode('');
-    if (codeParam) router.replace('/settings', { scroll: false });
-    router.refresh();
+    if (await linkWithCode(linkCode)) setLinkCode('');
   };
+
+  const autoLink = useEffectEvent(async (code: string) => {
+    discordSectionRef.current?.scrollIntoView({ block: 'center' });
+    // Left in the field on failure, so it can be retried or checked.
+    if (!(await linkWithCode(code))) setLinkCode(code.toUpperCase());
+    // After the action: a navigation started first holds it back.
+    router.replace('/settings', { scroll: false });
+  });
+  // A ref survives Strict Mode's second effect run; a code redeems only once.
+  const autoLinkedCode = useRef<string | null>(null);
+  useEffect(() => {
+    if (!codeParam || autoLinkedCode.current === codeParam) return;
+    autoLinkedCode.current = codeParam;
+    autoLink(codeParam);
+  }, [codeParam]);
 
   const handleUnlinkDiscord = async (discordUserId: string) => {
     await unlinkDiscordAction(discordUserId);
@@ -819,25 +873,13 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
         </p>
 
         {importResult && (
-          <div
+          <ResultBanner
             ref={importBannerRef}
-            role="status"
-            className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-xs ${
-              importResult.kind === 'success'
-                ? 'border-green-500/40 bg-green-500/10 text-green-300'
-                : 'border-red-500/40 bg-red-500/10 text-red-300'
-            }`}
-          >
-            <span className="flex-1 font-semibold">{importResult.text}</span>
-            <button
-              type="button"
-              onClick={() => setImportResult(null)}
-              className="shrink-0 text-current opacity-70 hover:opacity-100 cursor-pointer"
-              aria-label="Dismiss import message"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+            kind={importResult.kind}
+            text={importResult.text}
+            onDismiss={() => setImportResult(null)}
+            dismissLabel="Dismiss import message"
+          />
         )}
 
         <form action="/api/import-ics" method="POST" encType="multipart/form-data" className="space-y-4">
@@ -1084,9 +1126,19 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
           <h2 className="text-xl font-bold tracking-tight">Discord Bot</h2>
         </div>
         <p className="text-xs text-muted-foreground">
-          Run <code className="bg-secondary px-1 rounded text-primary">/link</code> in Discord for a code, then
-          paste it here. A new link starts in this browser&apos;s timezone; change it below when you travel.
+          Run <code className="bg-secondary px-1 rounded text-primary">/link</code> in Discord and open the link it
+          gives you, or paste its code here. A new link starts in this browser&apos;s timezone; change it below when
+          you travel.
         </p>
+
+        {linked && (
+          <ResultBanner
+            kind="success"
+            text={`Linked ${linked.username} with timezone ${linked.timeZone}.`}
+            onDismiss={() => setLinked(null)}
+            dismissLabel="Dismiss link message"
+          />
+        )}
 
         {discordLinks.length > 0 && (
           <ul className="space-y-2">
