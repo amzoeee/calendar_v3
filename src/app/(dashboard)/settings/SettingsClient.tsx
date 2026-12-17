@@ -155,6 +155,42 @@ const SUBTAG_DISPLAY_LABELS: Record<SubtagDisplay, string> = {
   parent: 'Parent tag',
 };
 
+function ResultBanner({
+  kind,
+  text,
+  onDismiss,
+  dismissLabel,
+  ref,
+}: {
+  kind: 'success' | 'error';
+  text: string;
+  onDismiss: () => void;
+  dismissLabel: string;
+  ref?: React.Ref<HTMLDivElement>;
+}) {
+  return (
+    <div
+      ref={ref}
+      role="status"
+      className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-xs ${
+        kind === 'success'
+          ? 'border-green-500/40 bg-green-500/10 text-green-300'
+          : 'border-red-500/40 bg-red-500/10 text-red-300'
+      }`}
+    >
+      <span className="flex-1 font-semibold">{text}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="shrink-0 text-current opacity-70 hover:opacity-100 cursor-pointer"
+        aria-label={dismissLabel}
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export default function SettingsClient({ initialTags, buildInfo, weekStart, subtagDisplay, discordLinks, mcpTokens }: SettingsClientProps) {
   const router = useRouter();
   const { confirm } = useConfirm();
@@ -819,25 +855,13 @@ export default function SettingsClient({ initialTags, buildInfo, weekStart, subt
         </p>
 
         {importResult && (
-          <div
+          <ResultBanner
             ref={importBannerRef}
-            role="status"
-            className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-xs ${
-              importResult.kind === 'success'
-                ? 'border-green-500/40 bg-green-500/10 text-green-300'
-                : 'border-red-500/40 bg-red-500/10 text-red-300'
-            }`}
-          >
-            <span className="flex-1 font-semibold">{importResult.text}</span>
-            <button
-              type="button"
-              onClick={() => setImportResult(null)}
-              className="shrink-0 text-current opacity-70 hover:opacity-100 cursor-pointer"
-              aria-label="Dismiss import message"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+            kind={importResult.kind}
+            text={importResult.text}
+            onDismiss={() => setImportResult(null)}
+            dismissLabel="Dismiss import message"
+          />
         )}
 
         <form action="/api/import-ics" method="POST" encType="multipart/form-data" className="space-y-4">
