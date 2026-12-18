@@ -17,6 +17,7 @@ import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import EventSearch from '@/app/components/EventSearch';
+import CalendarViewSwitch from '@/app/components/CalendarViewSwitch';
 import { addEventAction } from '@/features/events/server/actions';
 import { getBrowserTimeZone, shiftDateStr } from '@/lib/timezone';
 import DateInput from '@/app/components/DateInput';
@@ -440,9 +441,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
           </h1>
 
           <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden md:inline-block px-3 py-1.5 bg-accent/20 border border-accent text-accent-foreground text-xs font-semibold rounded-lg">
-              Daily
-            </span>
+            <CalendarViewSwitch active="day" date={activeDate} />
             <EventSearch tags={tags} />
           </div>
         </div>

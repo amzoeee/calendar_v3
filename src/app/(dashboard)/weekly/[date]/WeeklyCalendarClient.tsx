@@ -21,6 +21,7 @@ import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import EventSearch from '@/app/components/EventSearch';
+import CalendarViewSwitch from '@/app/components/CalendarViewSwitch';
 import { addEventAction } from '@/features/events/server/actions';
 import { getBrowserTimeZone, shiftDateStr } from '@/lib/timezone';
 import DateInput from '@/app/components/DateInput';
@@ -471,9 +472,8 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
               <ZoomIn className="h-4 w-4" />
             </button>
           </div>
-          <span className="hidden md:inline-block px-3 py-1.5 bg-accent/20 border border-accent text-accent-foreground text-xs font-semibold rounded-lg">
-            Weekly
-          </span>
+          {/* Day view opens on the date you came in with, until you page to another week. */}
+          <CalendarViewSwitch active="week" date={activeWeekStart === weekStartDate ? date : activeWeekStart} />
           {/* Mobile: agenda list vs. the blocks-only week grid. Two buttons
               rather than one that flips, so which mode you're in is readable
               without first working out what the icon is offering. */}
