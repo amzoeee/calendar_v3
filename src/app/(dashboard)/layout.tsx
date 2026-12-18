@@ -19,6 +19,7 @@ import PendingSync from '@/app/components/PendingSync';
 import PendingBanner from '@/app/components/PendingBanner';
 import CalendarOnly from '@/app/components/CalendarOnly';
 import TodaySoFar from '@/app/components/TodaySoFar';
+import ImportLogPanel from '@/app/components/ImportLogPanel';
 import { getEventsOverlapping } from '@/features/events/server/queries';
 import { getTags } from '@/features/tags/server/queries';
 import { getSubtagDisplay } from '@/lib/server-tags';
@@ -117,6 +118,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
           <CalendarOnly>
             <div className="mx-3 mt-5 pt-5 pb-6 border-t border-border space-y-6">
               <TodaySoFar events={todayEvents} tags={tags} subtagDisplay={subtagDisplay} />
+              <ImportLogPanel />
             </div>
           </CalendarOnly>
         </div>
