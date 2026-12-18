@@ -87,7 +87,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       <PageViewTracker />
       <PendingSync count={pendingCount} />
       {/* Sidebar (desktop only — MobileTabBar covers navigation on small screens) */}
-      <aside className="hidden md:flex w-52 bg-card border-r border-border flex-col shrink-0">
+      <aside className="hidden md:flex w-52 bg-sidebar border-r border-border flex-col shrink-0">
         <div className="flex-1 min-h-0 overflow-y-auto">
           {/* Logo */}
           <div className="h-16 flex items-center px-6 border-b border-border gap-2">
