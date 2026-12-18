@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import TagSelect from '@/app/components/TagSelect';
 import { selectStateOf } from '@/app/components/Select';
 import { startOfWeek, type WeekStart } from '@/lib/week';
 import {
@@ -10,7 +9,6 @@ import {
   ChevronRight,
   ZoomIn,
   ZoomOut,
-  X,
   Circle,
   List,
   CalendarRange,
@@ -21,10 +19,7 @@ import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import EventSearch from '@/app/components/EventSearch';
 import CalendarViewSwitch from '@/app/components/CalendarViewSwitch';
-import { addEventAction } from '@/features/events/server/actions';
-import { getBrowserTimeZone, shiftDateStr } from '@/lib/timezone';
-import DateInput from '@/app/components/DateInput';
-import TimeInput from '@/app/components/TimeInput';
+import { shiftDateStr } from '@/lib/timezone';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
 import { useEventEditor } from '@/features/events/useEventEditor';
 import { useEditorPlacement } from '@/features/events/useEditorPlacement';
@@ -33,6 +28,7 @@ import EventBlock from '@/features/events/components/EventBlock';
 import DraftBlock from '@/features/events/components/DraftBlock';
 import { useDragCreate } from '@/features/events/useDragCreate';
 import NewEventButton from '@/features/events/components/NewEventButton';
+import ZoomControls from '@/features/events/components/ZoomControls';
 import { useStartNewEvent } from '@/features/events/useStartNewEvent';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
 import { hourLabel, positionEventsForDay } from '@/features/events/positionEvents';
@@ -105,16 +101,6 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   const [mobileGridHeight, setMobileGridHeight] = useState(0);
 
   const editorPopoverRef = useRef<HTMLDivElement>(null);
-
-  // --- Add Event Modal State ---
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [addTitle, setAddTitle] = useState('');
-  const [addTag, setAddTag] = useState('');
-  const [addDesc, setAddDesc] = useState('');
-  const [addStartDate, setAddStartDate] = useState(date);
-  const [addStartTime, setAddStartTime] = useState('09:00');
-  const [addEndDate, setAddEndDate] = useState(date);
-  const [addEndTime, setAddEndTime] = useState('10:00');
 
   // Get week dates (7 dates from the given first day of the week)
   const getWeekDates = (first: string): Date[] => {
@@ -313,25 +299,6 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
     editor.open(ev);
   };
 
-  // Handlers
-  const handleAddSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    saveScroll();
-    await addEventAction({
-      title: addTitle,
-      description: addDesc,
-      tag: addTag,
-      startDatetime: `${addStartDate}T${addStartTime}`,
-      endDatetime: `${addEndDate}T${addEndTime}`,
-      timeZone: getBrowserTimeZone(),
-    });
-    // Reset inputs
-    setAddTitle('');
-    setAddDesc('');
-    setAddTag('');
-    setShowAddModal(false);
-  };
-
   const today = new Date();
 
   // Mobile: tapping Today should jump the agenda list to today's section, not
@@ -404,7 +371,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
       saveScroll();
       navigateTo(prevWeekStr);
     },
-    enabled: !editor.isOpen && !showAddModal,
+    enabled: !editor.isOpen,
   });
 
   return (
@@ -460,26 +427,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
         </h1>
 
         <div className="flex items-center gap-3 md:gap-4 shrink-0">
-          <div className="hidden md:flex items-center gap-1.5 bg-secondary border border-border rounded-lg p-0.5">
-            <button
-              onClick={() => changeZoom(-15)}
-              className="p-1 rounded hover:bg-muted text-foreground cursor-pointer"
-              title="Zoom Out (Cmd -)">
-              <ZoomOut className="h-4 w-4" />
-            </button>
-            <button
-              onClick={resetZoom}
-              className="text-xs font-bold text-muted-foreground px-1 hover:text-foreground cursor-pointer"
-              title="Reset Zoom (Cmd 0)">
-              {Math.round((zoomLevel / 60) * 100)}%
-            </button>
-            <button
-              onClick={() => changeZoom(15)}
-              className="p-1 rounded hover:bg-muted text-foreground cursor-pointer"
-              title="Zoom In (Cmd +)">
-              <ZoomIn className="h-4 w-4" />
-            </button>
-          </div>
+          <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
           {/* Day view opens on the date you came in with, until you page to another week. */}
           <CalendarViewSwitch active="week" date={activeWeekStart === weekStartDate ? date : activeWeekStart} />
           {/* Mobile: agenda list vs. the blocks-only week grid. Two buttons
@@ -863,97 +811,6 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
 
       <EventEditor editor={editor} tags={tags} popoverRef={editorPopoverRef} />
 
-      {/* QUICK ADD MODAL */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-end md:items-center justify-center z-50">
-          <div className="bg-card border border-border p-6 rounded-t-2xl md:rounded-lg w-full md:max-w-sm space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <h3 className="text-lg font-bold text-foreground">Add Event</h3>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground uppercase">Title</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Event name"
-                  value={addTitle}
-                  onChange={(e) => setAddTitle(e.target.value)}
-                  className="mt-1 block w-full rounded bg-secondary border border-border px-3 py-1.5 text-sm text-foreground focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div>
-                  <label className="block text-muted-foreground">Start</label>
-                  <div className="mt-1 grid grid-cols-2 gap-1">
-                    <DateInput
-                      required
-                      value={addStartDate}
-                      onChange={setAddStartDate}
-                      className="block w-full rounded bg-secondary border border-border px-2 py-1 text-foreground"
-                    />
-                    <TimeInput
-                      required
-                      value={addStartTime}
-                      onChange={setAddStartTime}
-                      className="block w-full rounded bg-secondary border border-border px-2 py-1 text-foreground"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-muted-foreground">End</label>
-                  <div className="mt-1 grid grid-cols-2 gap-1">
-                    <DateInput
-                      required
-                      value={addEndDate}
-                      onChange={setAddEndDate}
-                      className="block w-full rounded bg-secondary border border-border px-2 py-1 text-foreground"
-                    />
-                    <TimeInput
-                      required
-                      value={addEndTime}
-                      onChange={setAddEndTime}
-                      className="block w-full rounded bg-secondary border border-border px-2 py-1 text-foreground"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground uppercase">Tag</label>
-                <TagSelect tags={tags} value={addTag} onChange={setAddTag} className="mt-1 w-full rounded bg-secondary border border-border px-3 py-1.5 text-sm text-foreground" />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground uppercase">Description</label>
-                <textarea
-                  value={addDesc}
-                  onChange={(e) => setAddDesc(e.target.value)}
-                  placeholder="Optional description"
-                  rows={2}
-                  className="mt-1 block w-full rounded bg-secondary border border-border px-3 py-1.5 text-sm text-foreground resize-none"
-                />
-              </div>
-
-              <div>
-                <button
-                  type="submit"
-                  className="w-full py-2 bg-primary hover:bg-muted text-primary-foreground rounded text-sm font-bold cursor-pointer transition"
-                >
-                  Create Event
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
 
     </div>

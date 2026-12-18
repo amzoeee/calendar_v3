@@ -1,15 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import TagSelect from '@/app/components/TagSelect';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { selectStateOf } from '@/app/components/Select';
 import { useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
-  ZoomIn,
-  ZoomOut,
-  X,
 } from 'lucide-react';
 import type { PositionedEvent } from '@/lib/overlap';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
@@ -17,10 +13,7 @@ import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import EventSearch from '@/app/components/EventSearch';
 import CalendarViewSwitch from '@/app/components/CalendarViewSwitch';
-import { addEventAction } from '@/features/events/server/actions';
-import { getBrowserTimeZone, shiftDateStr } from '@/lib/timezone';
-import DateInput from '@/app/components/DateInput';
-import TimeInput from '@/app/components/TimeInput';
+import { shiftDateStr } from '@/lib/timezone';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
 import { useEventEditor } from '@/features/events/useEventEditor';
 import { useEditorPlacement } from '@/features/events/useEditorPlacement';
@@ -28,6 +21,7 @@ import EventEditor from '@/features/events/components/EventEditor';
 import EventBlock from '@/features/events/components/EventBlock';
 import DraftBlock from '@/features/events/components/DraftBlock';
 import NewEventButton from '@/features/events/components/NewEventButton';
+import ZoomControls from '@/features/events/components/ZoomControls';
 import { useStartNewEvent } from '@/features/events/useStartNewEvent';
 import { useDragCreate } from '@/features/events/useDragCreate';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
@@ -55,24 +49,10 @@ interface DailyCalendarClientProps {
 }
 
 export default function DailyCalendarClient({ date, initialEvents, tags, tasks, subtagDisplay }: DailyCalendarClientProps) {
-  // --- Popovers & Modals ---
-  // Mobile-only: the always-visible desktop "Add Event" panel becomes a FAB +
-  // bottom sheet on small screens (there's no room for a persistent side panel).
-  const [showMobileAddSheet, setShowMobileAddSheet] = useState<boolean>(false);
-
   // --- Scroll Restoration ---
   const timelineContainerRef = useRef<HTMLDivElement>(null);
   const { zoomLevel, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
   const editorPopoverRef = useRef<HTMLDivElement>(null);
-
-  // --- Add Event Form State ---
-  const [formTitle, setFormTitle] = useState('');
-  const [formTag, setFormTag] = useState('');
-  const [formDesc, setFormDesc] = useState('');
-  const [formStartDate, setFormStartDate] = useState(date);
-  const [formStartTime, setFormStartTime] = useState('09:00');
-  const [formEndDate, setFormEndDate] = useState(date);
-  const [formEndTime, setFormEndTime] = useState('10:00');
 
   // --- Date navigation ---
   // Paging is debounced: `activeDate` is the day the user has paged to, which
@@ -152,11 +132,6 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     [date, initialEvents, tags, subtagDisplay]
   );
 
-  // Tag color lookup
-  const getTagColor = (tagName: string) => {
-    return tags.find((t) => t.name === tagName)?.color || 'transparent';
-  };
-
   const editor = useEventEditor({ beforeMutate: saveScroll });
   const placement = useEditorPlacement({
     open: editor.isOpen,
@@ -230,118 +205,6 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // Actions
-  const handleAddSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    saveScroll();
-    await addEventAction({
-      title: formTitle,
-      description: formDesc,
-      tag: formTag,
-      startDatetime: `${formStartDate}T${formStartTime}`,
-      endDatetime: `${formEndDate}T${formEndTime}`,
-      timeZone: getBrowserTimeZone(),
-    });
-    // Reset basic input fields
-    setFormTitle('');
-    setFormDesc('');
-    setFormTag('');
-    setShowMobileAddSheet(false);
-  };
-
-  // Shared Add Event form fields, rendered both in the desktop side panel and
-  // the mobile FAB bottom sheet — kept as one JSX value so the two surfaces
-  // can't drift apart. `idPrefix` keeps input ids unique since both can be in
-  // the DOM at once (one hidden via CSS depending on viewport).
-  const renderAddEventForm = (idPrefix: string) => (
-    <form onSubmit={handleAddSubmit} className="space-y-4">
-      {/* Title */}
-      <div>
-        <label htmlFor={`${idPrefix}title`} className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Title
-        </label>
-        <input
-          id={`${idPrefix}title`}
-          type="text"
-          required
-          placeholder="Event Title"
-          value={formTitle}
-          onChange={(e) => setFormTitle(e.target.value)}
-          className="mt-1 block w-full rounded bg-secondary border border-border px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
-        />
-      </div>
-
-      {/* Start Date/Time */}
-      <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Start</label>
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          <DateInput
-            required
-            value={formStartDate}
-            onChange={setFormStartDate}
-            className="block w-full rounded bg-secondary border border-border px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
-          />
-          <TimeInput
-            required
-            value={formStartTime}
-            onChange={setFormStartTime}
-            className="block w-full rounded bg-secondary border border-border px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
-          />
-        </div>
-      </div>
-
-      {/* End Date/Time */}
-      <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">End</label>
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          <DateInput
-            required
-            value={formEndDate}
-            onChange={setFormEndDate}
-            className="block w-full rounded bg-secondary border border-border px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
-          />
-          <TimeInput
-            required
-            value={formEndTime}
-            onChange={setFormEndTime}
-            className="block w-full rounded bg-secondary border border-border px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
-          />
-        </div>
-      </div>
-
-      {/* Tag Selection */}
-      <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tag</label>
-        <div className="mt-1 flex items-center gap-2">
-          <span
-            className="w-4 h-4 rounded-full border border-border flex-shrink-0"
-            style={{ backgroundColor: getTagColor(formTag) }}
-          ></span>
-          <TagSelect tags={tags} value={formTag} onChange={setFormTag} />
-        </div>
-      </div>
-
-      {/* Description */}
-      <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</label>
-        <textarea
-          value={formDesc}
-          onChange={(e) => setFormDesc(e.target.value)}
-          placeholder="Optional description"
-          rows={2}
-          className="mt-1 block w-full rounded bg-secondary border border-border px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent resize-none"
-        />
-      </div>
-
-      <button
-        type="submit"
-        className="w-full flex justify-center py-2 px-4 border border-transparent rounded bg-primary text-sm font-bold text-primary-foreground shadow-sm hover:bg-muted focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-ring cursor-pointer transition"
-      >
-        Add Event
-      </button>
-    </form>
-  );
-
   // Mobile paging: swipe the timeline sideways to change days, mirroring the
   // arrow-key shortcuts above. Suspended while an editor is open so a gesture
   // inside a sheet or modal can't page the day out from under it.
@@ -356,49 +219,11 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     },
     // Off mid-sweep too, so dragging a held touch sideways can't change the day.
     enabled:
-      !editor.isOpen && !showMobileAddSheet && !dragPreview,
+      !editor.isOpen && !dragPreview,
   });
 
   return (
     <div ref={swipeRef} className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
-
-      {/* Side Pane: Event Form & Info (desktop only — mobile uses the FAB + bottom sheet below) */}
-      <div className="hidden md:flex md:flex-col md:w-80 bg-card md:border-r border-border p-6 overflow-y-auto shrink-0 space-y-6">
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight">Add Event</h2>
-          <div className="mt-4">{renderAddEventForm('desktop-')}</div>
-        </div>
-
-        {/* Zoom Controls */}
-        <div className="border-t border-border pt-4">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Timeline Zoom</h3>
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <button
-              onClick={() => changeZoom(-15)}
-              className="p-1.5 rounded bg-secondary border border-border hover:bg-muted text-foreground transition cursor-pointer"
-              title="Zoom Out"
-            >
-              <ZoomOut className="h-4 w-4" />
-            </button>
-            <span className="text-xs font-bold text-muted-foreground">{Math.round((zoomLevel / 60) * 100)}%</span>
-            <button
-              onClick={() => changeZoom(15)}
-              className="p-1.5 rounded bg-secondary border border-border hover:bg-muted text-foreground transition cursor-pointer"
-              title="Zoom In"
-            >
-              <ZoomIn className="h-4 w-4" />
-            </button>
-            <button
-              onClick={resetZoom}
-              className="px-2 py-1.5 text-xs rounded bg-secondary border border-border hover:bg-muted font-semibold transition cursor-pointer"
-              title="Reset Zoom"
-            >
-              Reset
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* Main Timeline View */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         <NewEventButton onClick={() => startNewEvent(date)} />
@@ -442,6 +267,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
           </h1>
 
           <div className="flex items-center gap-3 shrink-0">
+            <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
             <CalendarViewSwitch active="day" date={activeDate} />
             <EventSearch tags={tags} />
           </div>
@@ -543,32 +369,6 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
       </div>
 
       <EventEditor editor={editor} tags={tags} popoverRef={editorPopoverRef} />
-
-      {/* MOBILE ADD EVENT SHEET (mirrors the desktop side panel's form) */}
-      {showMobileAddSheet && (
-        <div className="md:hidden fixed inset-0 z-50 flex items-end">
-          <div
-            className="absolute inset-0 bg-black/60"
-            onClick={() => setShowMobileAddSheet(false)}
-          />
-          <div className="relative w-full max-h-[85vh] overflow-y-auto bg-card border-t border-border rounded-t-2xl p-5 pb-8 space-y-4">
-            <div className="w-9 h-1 rounded-full bg-muted mx-auto" />
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold tracking-tight">Add event</h2>
-              <button
-                onClick={() => setShowMobileAddSheet(false)}
-                className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {renderAddEventForm('mobile-')}
-          </div>
-        </div>
-      )}
-
-
     </div>
   );
 }
