@@ -23,6 +23,7 @@ import DraftBlock from '@/features/events/components/DraftBlock';
 import NewEventButton from '@/features/events/components/NewEventButton';
 import ZoomControls from '@/features/events/components/ZoomControls';
 import { useStartNewEvent } from '@/features/events/useStartNewEvent';
+import { useLogGapRequest } from '@/features/events/useLogGapRequest';
 import { useDragCreate } from '@/features/events/useDragCreate';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
 import { hourLabel, positionEventsForDay } from '@/features/events/positionEvents';
@@ -161,6 +162,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     openNew: editor.openNew,
     beforeOpen: saveScroll,
   });
+  useLogGapRequest(startNewEvent);
 
   const handleOpenEditOverlay = (ev: PositionedEvent, e: React.MouseEvent) => {
     saveScroll();

@@ -11,6 +11,7 @@ const EDGE_GAP = 24;
  * Opens a new-event draft from the + button. On a timeline it scrolls the
  * draft into view and pins the popover beside its day column (marked with
  * `data-day-column`); without one (mobile) the editor opens as a sheet.
+ * `range` defaults to newEventRange.
  */
 export function useStartNewEvent({
   containerRef,
@@ -25,10 +26,12 @@ export function useStartNewEvent({
   openNew: (fields: ReturnType<typeof rangeToFields>) => void;
   beforeOpen?: () => void;
 }) {
-  return (day: string) => {
-    const now = new Date();
-    const isToday = day === now.toLocaleDateString('en-CA');
-    const range: MinuteRange = newEventRange(isToday, now.getHours() * 60 + now.getMinutes());
+  return (day: string, range?: MinuteRange) => {
+    if (!range) {
+      const now = new Date();
+      const isToday = day === now.toLocaleDateString('en-CA');
+      range = newEventRange(isToday, now.getHours() * 60 + now.getMinutes());
+    }
     beforeOpen?.();
 
     const container = containerRef.current;

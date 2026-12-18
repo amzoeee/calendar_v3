@@ -30,6 +30,7 @@ import { useDragCreate } from '@/features/events/useDragCreate';
 import NewEventButton from '@/features/events/components/NewEventButton';
 import ZoomControls from '@/features/events/components/ZoomControls';
 import { useStartNewEvent } from '@/features/events/useStartNewEvent';
+import { useLogGapRequest } from '@/features/events/useLogGapRequest';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
 import { hourLabel, positionEventsForDay } from '@/features/events/positionEvents';
 import { useTimelineZoom } from '@/features/events/useTimelineZoom';
@@ -280,6 +281,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
     openNew: editor.openNew,
     beforeOpen: saveScroll,
   });
+  useLogGapRequest(startNewEvent);
   // Today if it's in this week, otherwise the week's first day.
   const newEventDay = () => {
     const days = weekDates.map((d) => d.toLocaleDateString('en-CA'));
