@@ -11,7 +11,6 @@ import {
   ZoomIn,
   ZoomOut,
   X,
-  Plus,
   Circle,
   List,
   CalendarRange,
@@ -33,6 +32,8 @@ import EventEditor from '@/features/events/components/EventEditor';
 import EventBlock from '@/features/events/components/EventBlock';
 import DraftBlock from '@/features/events/components/DraftBlock';
 import { useDragCreate } from '@/features/events/useDragCreate';
+import NewEventButton from '@/features/events/components/NewEventButton';
+import { useStartNewEvent } from '@/features/events/useStartNewEvent';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
 import { hourLabel, positionEventsForDay } from '@/features/events/positionEvents';
 import { useTimelineZoom } from '@/features/events/useTimelineZoom';
@@ -286,6 +287,20 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
         ? fieldsToRange(dayStr, editor.fields)
         : null;
 
+  const startNewEvent = useStartNewEvent({
+    containerRef: timelineContainerRef,
+    zoomLevel,
+    anchorBeside: placement.anchorBeside,
+    openNew: editor.openNew,
+    beforeOpen: saveScroll,
+  });
+  // Today if it's in this week, otherwise the week's first day.
+  const newEventDay = () => {
+    const days = weekDates.map((d) => d.toLocaleDateString('en-CA'));
+    const today = new Date().toLocaleDateString('en-CA');
+    return days.includes(today) ? today : days[0];
+  };
+
   const handleOpenEditOverlay = (ev: PositionedEvent, e: React.MouseEvent) => {
     saveScroll();
     placement.anchorAt(e);
@@ -395,18 +410,11 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   return (
     <div ref={swipeRef} className="flex-1 flex flex-col overflow-hidden relative">
 
-      {/* Mobile FAB: opens the same Add Event modal used on desktop. Not in
-          the week grid — a 56px circle parked over a column that's only ~48px
-          wide covers most of a day, and the grid is there to be read. */}
-      {mobileView === 'list' && (
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="md:hidden absolute right-4 bottom-4 z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-2xl flex items-center justify-center cursor-pointer"
-          aria-label="Add event"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      )}
+      {/* Hidden over the mobile week grid: a 56px circle parked over a column
+          that's only ~48px wide covers most of a day. */}
+      <div className={mobileView === 'grid' ? 'hidden md:contents' : 'contents'}>
+        <NewEventButton onClick={() => startNewEvent(newEventDay())} />
+      </div>
 
       {/* Navigation Header */}
       <div className="h-14 md:h-16 border-b border-border flex items-center justify-between px-3 md:px-6 gap-2 shrink-0 glass-panel">
@@ -809,6 +817,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                   className={`h-full border-r border-border/40 relative select-none ${
                     isToday ? 'bg-primary/5' : ''
                   }`}
+                  data-day-column={dayStr}
                   {...dragCreate.bind(dayStr)}
                 >
                   {/* Hourly lines & click listeners */}

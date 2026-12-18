@@ -10,7 +10,6 @@ import {
   ZoomIn,
   ZoomOut,
   X,
-  Plus,
 } from 'lucide-react';
 import type { PositionedEvent } from '@/lib/overlap';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
@@ -28,6 +27,8 @@ import { useEditorPlacement } from '@/features/events/useEditorPlacement';
 import EventEditor from '@/features/events/components/EventEditor';
 import EventBlock from '@/features/events/components/EventBlock';
 import DraftBlock from '@/features/events/components/DraftBlock';
+import NewEventButton from '@/features/events/components/NewEventButton';
+import { useStartNewEvent } from '@/features/events/useStartNewEvent';
 import { useDragCreate } from '@/features/events/useDragCreate';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
 import { hourLabel, positionEventsForDay } from '@/features/events/positionEvents';
@@ -178,6 +179,13 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
   });
   const draftRange =
     dragPreview ?? (editor.isNew ? fieldsToRange(date, editor.fields) : null);
+  const startNewEvent = useStartNewEvent({
+    containerRef: timelineContainerRef,
+    zoomLevel,
+    anchorBeside: placement.anchorBeside,
+    openNew: editor.openNew,
+    beforeOpen: saveScroll,
+  });
 
   const handleOpenEditOverlay = (ev: PositionedEvent, e: React.MouseEvent) => {
     saveScroll();
@@ -393,14 +401,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
 
       {/* Main Timeline View */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        {/* Mobile FAB: opens the Add Event bottom sheet (desktop uses the always-visible side panel) */}
-        <button
-          onClick={() => setShowMobileAddSheet(true)}
-          className="md:hidden absolute right-4 bottom-4 z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-2xl flex items-center justify-center cursor-pointer"
-          aria-label="Add event"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
+        <NewEventButton onClick={() => startNewEvent(date)} />
 
         {/* Navigation Header */}
         <div className="h-14 md:h-16 border-b border-border flex items-center justify-between px-3 md:px-6 gap-2 shrink-0 glass-panel">
@@ -486,6 +487,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
             {/* Grid lines; click or drag here to create an event */}
             <div
               ref={attachTouch}
+              data-day-column={date}
               className="absolute left-16 right-0 top-0 h-full select-none [-webkit-touch-callout:none]"
               {...bindDragCreate(date)}
             >
