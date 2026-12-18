@@ -2,8 +2,8 @@
 
 import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Trash2 } from 'lucide-react';
 import { useUndo } from '@/app/components/UndoToast';
+import { BANNER_GHOST, BANNER_OUTLINE } from './bannerButtons';
 import {
   approveAllPendingAction,
   discardAllPendingAction,
@@ -13,7 +13,7 @@ import {
 
 const plural = (n: number) => `${n} event${n === 1 ? '' : 's'}`;
 
-/** Approve All / Discard All for the pending banner, each with Undo. */
+/** Approve all / Discard for the pending banner, each with Undo. */
 export default function ImportActions() {
   const router = useRouter();
   const { raiseUndo } = useUndo();
@@ -51,20 +51,18 @@ export default function ImportActions() {
         type="button"
         onClick={approve}
         disabled={busy}
-        className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded text-xs font-semibold shadow transition cursor-pointer"
+        className={BANNER_OUTLINE}
       >
-        <Check className="h-3.5 w-3.5" />
-        Approve All
+        Approve all
       </button>
 
       <button
         type="button"
         onClick={discard}
         disabled={busy}
-        className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded text-xs font-semibold shadow transition cursor-pointer"
+        className={BANNER_GHOST}
       >
-        <Trash2 className="h-3.5 w-3.5" />
-        Discard All
+        Discard
       </button>
     </>
   );

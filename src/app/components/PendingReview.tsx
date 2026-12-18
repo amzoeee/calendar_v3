@@ -2,7 +2,8 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ListChecks, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { BANNER_PRIMARY } from './bannerButtons';
 import TagSelect from '@/app/components/TagSelect';
 import Overlay from '@/app/components/Overlay';
 import { listPendingEventsAction, retagPendingEventsAction } from '@/features/import/server/actions';
@@ -313,9 +314,8 @@ export default function PendingReview() {
       <button
         type="button"
         onClick={openPanel}
-        className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary hover:bg-muted text-foreground border border-border rounded text-xs font-semibold shadow transition cursor-pointer"
+        className={BANNER_PRIMARY}
       >
-        <ListChecks className="h-3.5 w-3.5" />
         Review
       </button>
       {open && panel}

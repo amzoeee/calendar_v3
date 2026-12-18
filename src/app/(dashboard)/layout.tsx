@@ -16,22 +16,16 @@ import PageViewTracker from '@/app/components/PageViewTracker';
 import { ConfirmProvider } from '@/app/components/ConfirmDialog';
 import { UndoProvider } from '@/app/components/UndoToast';
 import PendingSync from '@/app/components/PendingSync';
-import PendingReview from '@/app/components/PendingReview';
-import ImportActions from '@/app/components/ImportActions';
+import PendingBanner from '@/app/components/PendingBanner';
 import { todayForViewer, getViewerTimeZone } from '@/lib/server-timezone';
 import { getWeekStart } from '@/lib/server-week';
 import { dbStringToUtcMillis, dayStrOfInstant, shiftDateStr } from '@/lib/timezone';
 import {
   LogOut,
-  Sparkles,
   Settings,
   Shield,
 } from 'lucide-react';
-import {
-  overridePendingDateAction,
-} from '@/features/import/server/actions';
 import { logoutAction } from '@/features/auth/server/actions';
-import DateInput from '@/app/components/DateInput';
 
 const PROFILE_BUTTON =
   'h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors';
@@ -137,38 +131,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
             <MobileProfileMenu username={session.username} isAdmin={isAdmin(session.username)} logoutAction={logoutAction} />
           </div>
 
-          {/* Pending Import Banner */}
-          {pendingCount > 0 && (
-            <div className="bg-amber-950/30 border-b border-amber-500/30 p-4 flex flex-col md:flex-row items-center justify-between gap-4 shrink-0 glass-panel">
-              <div className="flex items-center gap-3">
-                <Sparkles className="h-5 w-5 text-amber-400 animate-pulse" />
-                <p className="text-sm font-medium text-amber-200">
-                  You have <span className="font-bold underline">{pendingCount}</span> pending events staged from log import.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <PendingReview />
-
-                <ImportActions />
-
-                {/* Shift Date */}
-                <form action={overridePendingDateAction} className="flex items-center gap-2">
-                  <DateInput
-                    name="newDate"
-                    required
-                    defaultValue={todayStr}
-                    className="bg-secondary border border-border px-2 py-1 rounded text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-amber-500 w-32"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs font-semibold shadow transition cursor-pointer"
-                  >
-                    Shift Date
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
+          {pendingCount > 0 && <PendingBanner count={pendingCount} todayStr={todayStr} />}
 
           {/* Page Content */}
           <main className="flex-1 overflow-y-auto relative flex flex-col min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
