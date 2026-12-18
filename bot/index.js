@@ -290,7 +290,7 @@ const reminders = createReminders((reminder) => {
 });
 
 // The app has the final say, so an unlink or a change made since is honoured.
-async function pingReminder({ kind, userId, minutes, channelId, persistent }) {
+async function pingReminder({ kind, userId, minutes, channelId, persistent, elapsed }) {
   const status = await api.getLinkStatus(userId);
   if (status.ok) {
     const current = status.linked ? status.reminders?.[kind] : null;
@@ -306,7 +306,7 @@ async function pingReminder({ kind, userId, minutes, channelId, persistent }) {
 
   const channel = await client.channels.fetch(channelId);
   await channel.send({
-    content: `<@${userId}> ${REMIND_TEXT[kind].nudge(formatLength(minutes))}`,
+    content: `<@${userId}> ${REMIND_TEXT[kind].nudge(formatLength(elapsed))}`,
     allowedMentions: { users: [userId] },
   });
 }

@@ -63,6 +63,19 @@ describe('createReminders', () => {
     expect(onFire).toHaveBeenCalledTimes(2);
   });
 
+  it('adds up the time since the last reset across persistent pings', () => {
+    const elapsed = [];
+    const reminders = createReminders((reminder) => elapsed.push(reminder.elapsed));
+    reminders.set('log', 'u1', 6 * 60, 'c1');
+
+    vi.advanceTimersByTime(4 * 6 * 60 * 60_000);
+    expect(elapsed.map(formatLength)).toEqual(['6h', '12h', '18h', '1d']);
+
+    reminders.reset('log', 'u1', 'c1');
+    vi.advanceTimersByTime(6 * 60 * 60_000);
+    expect(elapsed.at(-1)).toBe(6 * 60);
+  });
+
   it('restarts the countdown on reset, only from its own channel', () => {
     const onFire = vi.fn();
     const reminders = createReminders(onFire);
