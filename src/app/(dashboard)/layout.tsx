@@ -17,6 +17,11 @@ import { ConfirmProvider } from '@/app/components/ConfirmDialog';
 import { UndoProvider } from '@/app/components/UndoToast';
 import PendingSync from '@/app/components/PendingSync';
 import PendingBanner from '@/app/components/PendingBanner';
+import CalendarOnly from '@/app/components/CalendarOnly';
+import TodaySoFar from '@/app/components/TodaySoFar';
+import { getEventsOverlapping } from '@/features/events/server/queries';
+import { getTags } from '@/features/tags/server/queries';
+import { getSubtagDisplay } from '@/lib/server-tags';
 import { todayForViewer, getViewerTimeZone } from '@/lib/server-timezone';
 import { getWeekStart } from '@/lib/server-week';
 import { dbStringToUtcMillis, dayStrOfInstant, shiftDateStr } from '@/lib/timezone';
@@ -81,6 +86,16 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       (r) => dayStrOfInstant(dbStringToUtcMillis(r.dueDatetime!), viewerTimeZone) <= todayStr
     ).length;
 
+  // Today's events for the sidebar strip. Stored times are Pacific strings, so
+  // the range is padded a day each way and the client keeps the viewer's today.
+  const todayEvents = await getEventsOverlapping(
+    session.userId,
+    `${shiftDateStr(todayStr, -1)} 00:00:00`,
+    `${shiftDateStr(todayStr, 1)} 23:59:59`
+  );
+  const tags = await getTags(session.userId);
+  const subtagDisplay = await getSubtagDisplay();
+
   return (
     <div className="flex h-dvh bg-background text-foreground overflow-hidden">
       <TimezoneSync />
@@ -98,6 +113,12 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
 
           {/* Mini month calendar for quick day navigation */}
           <MiniCalendar weekStart={weekStart} />
+
+          <CalendarOnly>
+            <div className="mx-3 mt-5 pt-5 pb-6 border-t border-border space-y-6">
+              <TodaySoFar events={todayEvents} tags={tags} subtagDisplay={subtagDisplay} />
+            </div>
+          </CalendarOnly>
         </div>
 
         {/* Profile, settings and sign out */}
