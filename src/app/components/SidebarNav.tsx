@@ -2,63 +2,53 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  Calendar as CalendarIcon,
-  LayoutGrid,
-  ListChecks,
-  TrendingUp,
-  Settings as SettingsIcon,
-} from 'lucide-react';
-import { getNavLinks } from './navLinks';
+import { Calendar as CalendarIcon, ChartColumn, History, ListChecks, Settings } from 'lucide-react';
+import { getNavLinks, type NavKey } from './navLinks';
+import type { CalendarView } from './calendarView';
 
-const ICONS: Record<string, typeof CalendarIcon> = {
-  calendar: CalendarIcon,
-  weekly: LayoutGrid,
-  tasks: ListChecks,
-  stats: TrendingUp,
-  settings: SettingsIcon,
-};
+const ITEMS: { key: NavKey; label: string; Icon: typeof CalendarIcon }[] = [
+  { key: 'calendar', label: 'Calendar', Icon: CalendarIcon },
+  { key: 'stats', label: 'Stats', Icon: ChartColumn },
+  { key: 'lifetime', label: 'Lifetime', Icon: History },
+  { key: 'tasks', label: 'Tasks', Icon: ListChecks },
+  { key: 'settings', label: 'Settings', Icon: Settings },
+];
 
 /**
- * Sidebar navigation that preserves the currently-viewed date when switching
- * between the date-bearing views (daily / weekly / stats), so jumping from
- * e.g. calendar/2026-08-15 to the weekly view lands on that same date's week
- * instead of snapping back to today. Falls back to `todayStr` when the current
- * page carries no date (e.g. Settings).
+ * Sidebar navigation. Date-bearing links keep the date you're looking at, and
+ * Calendar reopens whichever of Day / Week you used last.
  */
 export default function SidebarNav({
   todayStr,
+  calendarView,
   dueCount = 0,
 }: {
   todayStr: string;
+  calendarView: CalendarView;
   dueCount?: number;
 }) {
   const pathname = usePathname();
-  const { links, activeKey } = getNavLinks(pathname, todayStr);
+  const { hrefs, isActive } = getNavLinks(pathname, todayStr, calendarView);
 
   return (
-    <nav className="mt-6 px-4 space-y-1">
-      {links.map(({ key, href, label }) => {
-        const Icon = ICONS[key];
-        const active = activeKey === key;
+    <nav className="px-3 space-y-0.5">
+      {ITEMS.map(({ key, label, Icon }) => {
+        const active = isActive(key);
         return (
           <Link
             key={key}
-            href={href}
+            href={hrefs[key]}
             aria-current={active ? 'page' : undefined}
-            className={`flex items-center px-4 py-3 text-base font-medium rounded-lg transition-all gap-3 ${
+            className={`h-10 flex items-center gap-3 px-3 rounded-lg text-[15px] font-medium transition-colors ${
               active
                 ? 'bg-secondary text-foreground'
-                : 'text-foreground hover:bg-secondary'
+                : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
             }`}
           >
-            <Icon className="h-5 w-5 text-muted-foreground" />
+            <Icon className={`h-[18px] w-[18px] ${active ? 'text-primary' : ''}`} />
             <span className="flex-1">{label}</span>
             {key === 'tasks' && dueCount > 0 && (
-              <span
-                aria-label={`${dueCount} due`}
-                className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-semibold leading-none"
-              >
+              <span aria-label={`${dueCount} due`} className="text-[13px] text-muted-foreground">
                 {dueCount}
               </span>
             )}

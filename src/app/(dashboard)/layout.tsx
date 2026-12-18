@@ -4,9 +4,11 @@ import { db } from '@/db';
 import { events, tasks } from '@/db/schema';
 import { eq, and, sql, isNotNull, isNull, lte } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import MiniCalendar from '@/app/components/MiniCalendar';
 import SidebarNav from '@/app/components/SidebarNav';
+import { CALENDAR_VIEW_COOKIE, parseCalendarView } from '@/app/components/calendarView';
 import MobileTabBar from '@/app/components/MobileTabBar';
 import MobileProfileMenu from '@/app/components/MobileProfileMenu';
 import TimezoneSync from '@/app/components/TimezoneSync';
@@ -50,6 +52,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
 
   const todayStr = await todayForViewer();
   const weekStart = await getWeekStart();
+  const calendarView = parseCalendarView((await cookies()).get(CALENDAR_VIEW_COOKIE)?.value);
 
   // Tasks due today, overdue or ASAP, for the badge on the Tasks tab.
   // Deadlines are Pacific strings but "today" is the viewer's day, so the
@@ -101,7 +104,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
           <MiniCalendar weekStart={weekStart} />
 
           {/* Navigation (preserves the currently-viewed date across views) */}
-          <SidebarNav todayStr={todayStr} dueCount={dueCount} />
+          <SidebarNav todayStr={todayStr} calendarView={calendarView} dueCount={dueCount} />
         </div>
 
         {/* User profile & Logout */}

@@ -1,14 +1,25 @@
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// Date-bearing views whose date should carry across view switches.
-const DATE_VIEWS = ['calendar', 'weekly', 'stats'];
-// Views with no date in their URL, which therefore highlight on their first
-// path segment alone.
-const DATELESS_VIEWS = ['settings', 'tasks'];
+import { calendarHref, type CalendarView } from './calendarView';
 
-export interface NavLink {
-  key: string;
-  href: string;
-  label: string;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Calendar covers both Day and Week; the sidebar shows it, the mobile tab bar
+// shows Day and Week separately.
+export type NavKey = 'calendar' | 'day' | 'week' | 'stats' | 'lifetime' | 'tasks' | 'settings';
+
+function currentKey(segments: string[]): NavKey | null {
+  switch (segments[0]) {
+    case 'calendar':
+      return 'day';
+    case 'weekly':
+      return 'week';
+    case 'stats':
+      return segments[1] === 'lifetime' ? 'lifetime' : 'stats';
+    case 'tasks':
+    case 'settings':
+      return segments[0];
+    default:
+      return null;
+  }
 }
 
 /**
@@ -17,21 +28,28 @@ export interface NavLink {
  * consistently in both places. Falls back to `todayStr` when the current page
  * carries no date (e.g. Settings).
  */
-export function getNavLinks(pathname: string, todayStr: string): { links: NavLink[]; activeKey: string | null } {
+export function getNavLinks(
+  pathname: string,
+  todayStr: string,
+  calendarView: CalendarView = 'day',
+): { hrefs: Record<NavKey, string>; isActive: (key: NavKey) => boolean } {
   const segments = pathname.split('/').filter(Boolean);
-  const view = DATE_VIEWS.includes(segments[0]) ? segments[0] : null;
-  const activeDate = segments[1] && DATE_RE.test(segments[1]) ? segments[1] : todayStr;
+  const date = segments[1] && DATE_RE.test(segments[1]) ? segments[1] : todayStr;
+  const current = currentKey(segments);
 
-  const links: NavLink[] = [
-    { key: 'calendar', href: `/calendar/${activeDate}`, label: 'Daily View' },
-    { key: 'weekly', href: `/weekly/${activeDate}`, label: 'Weekly View' },
+  const hrefs: Record<NavKey, string> = {
+    calendar: calendarHref(calendarView, date),
+    day: calendarHref('day', date),
+    week: calendarHref('week', date),
+    stats: `/stats/${date}`,
+    lifetime: '/stats/lifetime',
     // Tasks carries no date. /tasks forwards to whichever list you had first.
-    { key: 'tasks', href: '/tasks', label: 'Tasks' },
-    { key: 'stats', href: `/stats/${activeDate}`, label: 'Stats' },
-    { key: 'settings', href: '/settings', label: 'Settings' },
-  ];
+    tasks: '/tasks',
+    settings: '/settings',
+  };
 
-  const activeKey = DATELESS_VIEWS.includes(segments[0]) ? segments[0] : view;
+  const isActive = (key: NavKey) =>
+    key === 'calendar' ? current === 'day' || current === 'week' : current === key;
 
-  return { links, activeKey };
+  return { hrefs, isActive };
 }
