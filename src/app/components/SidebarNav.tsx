@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Calendar as CalendarIcon, ChartColumn, History, ListChecks, Settings } from 'lucide-react';
+import { Calendar as CalendarIcon, ChartColumn, History, ListChecks } from 'lucide-react';
 import { getNavLinks, type NavKey } from './navLinks';
 import type { CalendarView } from './calendarView';
 
@@ -11,7 +11,6 @@ const ITEMS: { key: NavKey; label: string; Icon: typeof CalendarIcon }[] = [
   { key: 'stats', label: 'Stats', Icon: ChartColumn },
   { key: 'lifetime', label: 'Lifetime', Icon: History },
   { key: 'tasks', label: 'Tasks', Icon: ListChecks },
-  { key: 'settings', label: 'Settings', Icon: Settings },
 ];
 
 /**

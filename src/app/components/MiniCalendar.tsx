@@ -40,10 +40,8 @@ export default function MiniCalendar({ weekStart = DEFAULT_WEEK_START }: { weekS
   };
 
   return (
-    <div className="px-4 pt-4">
-      <div className="bg-secondary/40 border border-border rounded-lg p-3">
-        <CalendarMonth selected={selectedStr} onSelect={handleDayClick} weekStart={weekStart} />
-      </div>
+    <div className="mx-3 mt-5 px-2 pt-5 border-t border-border">
+      <CalendarMonth selected={selectedStr} onSelect={handleDayClick} weekStart={weekStart} />
     </div>
   );
 }

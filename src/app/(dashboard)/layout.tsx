@@ -24,7 +24,7 @@ import { dbStringToUtcMillis, dayStrOfInstant, shiftDateStr } from '@/lib/timezo
 import {
   LogOut,
   Sparkles,
-  CalendarDays,
+  Settings,
   Shield,
 } from 'lucide-react';
 import {
@@ -32,6 +32,9 @@ import {
 } from '@/features/import/server/actions';
 import { logoutAction } from '@/features/auth/server/actions';
 import DateInput from '@/app/components/DateInput';
+
+const PROFILE_BUTTON =
+  'h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -90,49 +93,36 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       <PageViewTracker />
       <PendingSync count={pendingCount} />
       {/* Sidebar (desktop only — MobileTabBar covers navigation on small screens) */}
-      <aside className="hidden md:flex w-52 bg-sidebar border-r border-border flex-col shrink-0">
+      <aside className="hidden md:flex w-66 bg-sidebar border-r border-border flex-col shrink-0">
         <div className="flex-1 min-h-0 overflow-y-auto">
-          {/* Logo */}
-          <div className="h-16 flex items-center px-6 border-b border-border gap-2">
-            <CalendarDays className="h-6 w-6 text-foreground" />
-            <span className="font-extrabold text-base tracking-wider text-foreground">
-              TRACKURTIME
-            </span>
+          <div className="h-16 flex items-center px-6">
+            <span className="text-lg font-semibold tracking-tight text-foreground">trackurtime</span>
           </div>
-
-          {/* Mini month calendar for quick day navigation */}
-          <MiniCalendar weekStart={weekStart} />
 
           {/* Navigation (preserves the currently-viewed date across views) */}
           <SidebarNav todayStr={todayStr} calendarView={calendarView} dueCount={dueCount} />
+
+          {/* Mini month calendar for quick day navigation */}
+          <MiniCalendar weekStart={weekStart} />
         </div>
 
-        {/* User profile & Logout */}
-        <div className="shrink-0 p-4 border-t border-border space-y-3">
-          <div className="px-4 py-2 bg-secondary/50 rounded-lg flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center font-bold text-foreground text-sm uppercase">
-              {session.username[0]}
-            </div>
-            <div className="truncate">
-              <p className="text-sm font-semibold truncate">{session.username}</p>
-            </div>
+        {/* Profile, settings and sign out */}
+        <div className="shrink-0 h-16 px-4 border-t border-border flex items-center gap-1">
+          <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold uppercase shrink-0">
+            {session.username[0]}
           </div>
+          <p className="flex-1 min-w-0 ml-2 text-sm font-medium truncate">{session.username}</p>
           {isAdmin(session.username) && (
-            <Link
-              href="/admin"
-              className="w-full flex items-center px-4 py-2.5 text-sm font-medium rounded-lg text-foreground hover:bg-secondary transition-all gap-3"
-            >
-              <Shield className="h-5 w-5 text-muted-foreground" />
-              Admin
+            <Link href="/admin" aria-label="Admin" title="Admin" className={PROFILE_BUTTON}>
+              <Shield className="h-[18px] w-[18px]" />
             </Link>
           )}
+          <Link href="/settings" aria-label="Settings" title="Settings" className={PROFILE_BUTTON}>
+            <Settings className="h-[18px] w-[18px]" />
+          </Link>
           <form action={logoutAction}>
-            <button
-              type="submit"
-              className="w-full flex items-center px-4 py-2.5 text-sm font-medium rounded-lg btn-destructive transition-all gap-3 cursor-pointer"
-            >
-              <LogOut className="h-5 w-5" />
-              Sign Out
+            <button type="submit" aria-label="Sign out" title="Sign out" className={`${PROFILE_BUTTON} cursor-pointer`}>
+              <LogOut className="h-[18px] w-[18px]" />
             </button>
           </form>
         </div>
@@ -143,10 +133,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           {/* Mobile top bar (desktop uses the sidebar logo instead) */}
           <div className="md:hidden h-14 flex items-center justify-between px-4 border-b border-border shrink-0 glass-panel">
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-foreground" />
-              <span className="font-extrabold text-sm tracking-wider text-foreground">TRACKURTIME</span>
-            </div>
+            <span className="text-base font-semibold tracking-tight text-foreground">trackurtime</span>
             <MobileProfileMenu username={session.username} isAdmin={isAdmin(session.username)} logoutAction={logoutAction} />
           </div>
 
