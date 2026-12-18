@@ -76,6 +76,26 @@ describe('createReminders', () => {
     expect(elapsed.at(-1)).toBe(6 * 60);
   });
 
+  it('writes the running total in minutes, hours, days and weeks', () => {
+    const elapsed = [];
+    const reminders = createReminders((reminder) => elapsed.push(reminder.elapsed));
+
+    reminders.set('log', 'u1', 45, 'c1');
+    vi.advanceTimersByTime(3 * 45 * 60_000);
+    expect(elapsed.map(formatLength)).toEqual(['45m', '1h 30m', '2h 15m']);
+
+    elapsed.length = 0;
+    reminders.set('log', 'u1', 16 * 60, 'c1');
+    vi.advanceTimersByTime(3 * 16 * 60 * 60_000);
+    expect(elapsed.map(formatLength)).toEqual(['16h', '1d 8h', '2d']);
+
+    elapsed.length = 0;
+    reminders.clear('log', 'u1');
+    reminders.set('fetch', 'u1', 3 * 1440, 'c1');
+    vi.advanceTimersByTime(5 * 3 * 1440 * 60_000);
+    expect(elapsed.map(formatLength)).toEqual(['3d', '6d', '1w 2d', '1w 5d', '2w 1d']);
+  });
+
   it('restarts the countdown on reset, only from its own channel', () => {
     const onFire = vi.fn();
     const reminders = createReminders(onFire);
