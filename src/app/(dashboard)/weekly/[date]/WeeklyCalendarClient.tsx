@@ -385,16 +385,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
 
       {/* Navigation Header */}
       <div className="h-14 md:h-16 border-b border-border flex items-center justify-between px-3 md:px-6 gap-2 shrink-0 glass-panel">
-        <div className="flex items-center gap-1.5 md:gap-3">
-          <button
-            onClick={() => {
-              saveScroll();
-              navigateTo(prevWeekStr);
-            }}
-            className="p-1.5 md:p-2 rounded-lg bg-secondary hover:bg-muted text-foreground transition cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4 md:h-5 md:w-5" />
-          </button>
+        <div className="flex items-center gap-1 md:gap-1.5">
           <button
             onClick={() => {
               saveScroll();
@@ -406,22 +397,33 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                 .toLocaleDateString('en-CA');
               navigateTo(todayWeekStart, `/weekly/${todayStr}?scrollToday=${Date.now()}`);
             }}
-            className="px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-semibold rounded-lg bg-secondary hover:bg-muted text-foreground transition cursor-pointer"
+            className="px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-medium rounded-lg bg-card border border-border hover:bg-secondary text-foreground transition cursor-pointer"
           >
             Today
           </button>
           <button
             onClick={() => {
               saveScroll();
+              navigateTo(prevWeekStr);
+            }}
+            aria-label="Previous week"
+            className="p-1.5 md:p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4 md:h-5 md:w-5" />
+          </button>
+          <button
+            onClick={() => {
+              saveScroll();
               navigateTo(nextWeekStr);
             }}
-            className="p-1.5 md:p-2 rounded-lg bg-secondary hover:bg-muted text-foreground transition cursor-pointer"
+            aria-label="Next week"
+            className="p-1.5 md:p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
           >
             <ChevronRight className="h-4 w-4 md:h-5 md:w-5" />
           </button>
         </div>
 
-        <h1 className="text-sm md:text-xl font-bold tracking-tight truncate min-w-0">
+        <h1 className="flex-1 text-sm md:text-xl font-semibold tracking-tight truncate min-w-0 md:ml-2">
           <span className="md:hidden">{weekStartCompact} – {weekEndCompact}</span>
           <span className="hidden md:inline">{weekStartStr} – {weekEndStr}</span>
         </h1>
