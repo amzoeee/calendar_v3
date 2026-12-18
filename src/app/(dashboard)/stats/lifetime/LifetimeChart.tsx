@@ -18,8 +18,6 @@ const HIT_SLOP_Y = 4;
 const MIN_BAR_HEIGHT = 1.5;
 
 const GRID = 'rgba(255, 255, 255, 0.06)';
-const LABEL = '#888888';
-const OUTLINE = '#f0f0f0';
 // Alpha per match level while something is focused.
 const ALPHA_DIM = 0.1;
 const ALPHA_RELATED = 0.55;
@@ -145,6 +143,10 @@ export default function LifetimeChart({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    // Canvas can't use CSS variables directly, so read them from the theme.
+    const css = getComputedStyle(canvas);
+    const labelColor = css.getPropertyValue('--muted-foreground').trim();
+    const textColor = css.getPropertyValue('--foreground').trim();
 
     const plotBottom = MARGIN.top + MINUTES_PER_DAY * pxPerMin;
     const xOf = (day: number) => MARGIN.left + (day - firstDay - v.start) * colW;
@@ -152,7 +154,7 @@ export default function LifetimeChart({
     const lastVisible = firstDay + Math.ceil(v.end);
 
     // Hour grid, every 4 hours.
-    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = `11px ${css.fontFamily}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     for (let h = 0; h <= 24; h += 4) {
@@ -161,7 +163,7 @@ export default function LifetimeChart({
       ctx.fillRect(MARGIN.left, y, plotW, 1);
       const hour = (DAY_START_HOUR + h) % 24;
       const label = hour === 0 ? '12am' : hour === 12 ? 'noon' : hour < 12 ? `${hour}am` : `${hour - 12}pm`;
-      ctx.fillStyle = LABEL;
+      ctx.fillStyle = labelColor;
       ctx.fillText(label, MARGIN.left - 6, y);
     }
 
@@ -190,7 +192,7 @@ export default function LifetimeChart({
       if (x < MARGIN.left + 12 || x > MARGIN.left + plotW - 12) continue;
       ctx.fillStyle = GRID;
       ctx.fillRect(x, MARGIN.top, 1, plotBottom - MARGIN.top);
-      ctx.fillStyle = dom === 1 ? '#bbbbbb' : LABEL;
+      ctx.fillStyle = dom === 1 ? textColor : labelColor;
       ctx.fillText(label, x, plotBottom + 6);
     }
 
@@ -222,7 +224,7 @@ export default function LifetimeChart({
     ctx.globalAlpha = 1;
 
     // Outline the hovered and pinned events across all their segments.
-    ctx.strokeStyle = OUTLINE;
+    ctx.strokeStyle = textColor;
     ctx.lineWidth = 1;
     for (const target of [pinned, hovered]) {
       if (target === null) continue;
