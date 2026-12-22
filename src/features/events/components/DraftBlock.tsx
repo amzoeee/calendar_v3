@@ -1,13 +1,8 @@
 'use client';
 
+import { clockRangeLabel } from '@/lib/clockLabel';
 import type { MinuteRange } from '../dragCreate';
 import { contrastTextClass } from '../positionEvents';
-
-const clock = (min: number) => {
-  const h = Math.floor(min / 60) % 24;
-  const m = String(min % 60).padStart(2, '0');
-  return `${String(h % 12 || 12).padStart(2, '0')}:${m} ${h < 12 ? 'AM' : 'PM'}`;
-};
 
 /** The placeholder for an event being swept out or drafted, before it's saved. */
 export default function DraftBlock({
@@ -37,7 +32,7 @@ export default function DraftBlock({
         {title || '(no title)'}
       </div>
       <div className={`truncate text-[10px] font-bold opacity-90 ${heightPx < 30 ? 'inline ml-1' : 'block'}`}>
-        {clock(range.startMin)} - {clock(range.endMin)}
+        {clockRangeLabel(range.startMin, range.endMin)}
       </div>
     </div>
   );

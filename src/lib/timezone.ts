@@ -1,3 +1,5 @@
+import { clockLabel, clockRangeLabel } from '@/lib/clockLabel';
+
 // The server (and the DB) always stores/interprets wall-clock strings as Pacific time.
 // Browsers can be in any timezone, so form input needs to be converted from the
 // browser's timezone to Pacific before it's treated as the app's "local" time.
@@ -168,25 +170,33 @@ export function formatTimeInputValue(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// "09:30 AM" in the host's local timezone. Locale is pinned so server and
-// client render identical text during hydration.
+const minuteOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+// "9:30am" in the host's local timezone.
 export function formatClockTime(d: Date): string {
-  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  return clockLabel(minuteOfDay(d));
+}
+
+// "9:30 – 11am". Both ends keep their am/pm when the range crosses midnight,
+// so "1pm – 2pm" the next day doesn't read as one hour.
+export function formatClockRange(start: Date, end: Date): string {
+  if (start.toDateString() !== end.toDateString()) return `${formatClockTime(start)} – ${formatClockTime(end)}`;
+  return clockRangeLabel(minuteOfDay(start), minuteOfDay(end));
 }
 
 // Human label for an event's time range, as observed in the host's local
-// timezone. Same-day events read "10:00 PM - 11:30 PM"; events that cross
-// midnight carry a date on each end ("Aug 12 10:00 PM - Aug 13 07:00 AM") so
+// timezone. Same-day events read "10 – 11:30pm"; events that cross
+// midnight carry a date on each end ("Aug 12 10pm – Aug 13 7am") so
 // a copy of the event rendered on each day it spans is still unambiguous
 // about when it actually starts and ends. No weekday — the agenda row already
 // sits under a day header, so it would only cost width.
 export function formatEventTimeRange(start: Date, end: Date): string {
   const time = formatClockTime;
   if (start.toDateString() === end.toDateString()) {
-    return `${time(start)} - ${time(end)}`;
+    return formatClockRange(start, end);
   }
   const dateLabel = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return `${dateLabel(start)} ${time(start)} - ${dateLabel(end)} ${time(end)}`;
+  return `${dateLabel(start)} ${time(start)} – ${dateLabel(end)} ${time(end)}`;
 }
 
 // Add N hours to a "YYYY-MM-DD HH:MM:SS" DB string (plain wall-clock arithmetic,

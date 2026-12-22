@@ -1,5 +1,6 @@
 import { calculateOverlapColumns, type PositionedEvent } from '@/lib/overlap';
 import {
+  formatClockRange,
   formatClockTime,
   formatDateInputValue,
   formatEventTimeRange,
@@ -68,6 +69,7 @@ export function positionEventsForDay(
       duration_minutes: duration,
       start_time: formatClockTime(startDt),
       end_time: formatClockTime(endDt),
+      clock_range: formatClockRange(startDt, endDt),
       time_range: formatEventTimeRange(startDt, endDt),
       start_datetime_local: `${formatDateInputValue(startDt)}T${formatTimeInputValue(startDt)}`,
       end_datetime_local: `${formatDateInputValue(endDt)}T${formatTimeInputValue(endDt)}`,

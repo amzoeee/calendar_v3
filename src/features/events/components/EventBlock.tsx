@@ -66,7 +66,7 @@ export default function EventBlock({
             </span>
           )}
           <span className={`font-extrabold ${d.time} block mt-0.5 ${subtextClass}`}>
-            {ev.start_time} - {ev.end_time}
+            {ev.clock_range}
           </span>
         </div>
       )}

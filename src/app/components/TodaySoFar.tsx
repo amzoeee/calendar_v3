@@ -1,5 +1,6 @@
 'use client';
 
+import { clockLabel } from '@/lib/clockLabel';
 import { useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { positionEventsForDay, type EventRowLike } from '@/features/events/positionEvents';
@@ -8,14 +9,6 @@ import { useMinuteClock } from '@/lib/useMinuteClock';
 import type { SubtagDisplay } from '@/lib/tags';
 
 const DAY_MIN = 24 * 60;
-
-// "2:30pm", "9am".
-function shortTime(min: number): string {
-  const h = Math.floor(min / 60) % 24;
-  const m = min % 60;
-  const h12 = ((h + 11) % 12) + 1;
-  return `${h12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
-}
 
 /** Today's logged time as one 24-hour strip, with a shortcut to log the gap up to now. */
 export default function TodaySoFar({
@@ -80,7 +73,7 @@ export default function TodaySoFar({
           onClick={logGap}
           className="w-full h-9 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary transition cursor-pointer"
         >
-          Log {shortTime(gapStart)} to now
+          Log {clockLabel(gapStart)} to now
         </button>
       )}
     </section>

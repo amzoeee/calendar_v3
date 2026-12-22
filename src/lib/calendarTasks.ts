@@ -38,6 +38,8 @@ export function bucketCalendarTasks(
   { from, to, today, timeZone }: { from: string; to: string; today: string; timeZone: string }
 ): CalendarTasksByDay {
   const timeFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone });
+  // "1:00 AM" → "1am", like the event times around it.
+  const shortTime = (ms: number) => timeFmt.format(ms).replace(':00', '').replace(/\s/, '').toLowerCase();
   const sorted: { day: string; key: number; task: CalendarTask }[] = [];
 
   for (const r of rows) {
@@ -66,7 +68,7 @@ export function bucketCalendarTasks(
         title: displayTitle(r.title, r.counterValue),
         done,
         asap: r.dueAsap === 1,
-        time: timed ? timeFmt.format(ms) : null,
+        time: timed ? shortTime(ms) : null,
         openSubtasks: r.openSubtasks,
         color: r.color,
       },
