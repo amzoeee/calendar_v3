@@ -90,7 +90,5 @@ export function contrastTextClass(hexColor: string): 'text-black' | 'text-white'
 
 /** "12 AM", "1 PM" for an hour of the day. */
 export function hourLabel(hour: number): string {
-  if (hour === 0) return '12 AM';
-  if (hour === 12) return '12 PM';
-  return hour > 12 ? `${hour - 12} PM` : `${hour} AM`;
+  return `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`;
 }

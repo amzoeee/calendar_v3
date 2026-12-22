@@ -200,12 +200,12 @@ describe('contrastTextClass', () => {
 
 describe('hourLabel', () => {
   it.each([
-    [0, '12 AM'],
-    [1, '1 AM'],
-    [11, '11 AM'],
-    [12, '12 PM'],
-    [13, '1 PM'],
-    [23, '11 PM'],
+    [0, '12 am'],
+    [1, '1 am'],
+    [11, '11 am'],
+    [12, '12 pm'],
+    [13, '1 pm'],
+    [23, '11 pm'],
   ])('hourLabel(%i) is %s', (hour, label) => {
     expect(hourLabel(hour)).toBe(label);
   });

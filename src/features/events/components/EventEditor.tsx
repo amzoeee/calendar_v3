@@ -170,7 +170,7 @@ export default function EventEditor({
         className="hidden md:block fixed bg-card border border-border rounded-lg shadow-2xl p-4 w-72 space-y-3 z-50 text-left"
       >
         <div className="flex items-center justify-between border-b border-border pb-2">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{heading}</h4>
+          <h4 className="text-sm font-semibold text-foreground">{heading}</h4>
           <button
             onClick={editor.close}
             className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"

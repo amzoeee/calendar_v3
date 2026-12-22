@@ -250,7 +250,7 @@ export default function PendingReview() {
             return (
               <React.Fragment key={r.id}>
                 {header && (
-                  <div className="px-4 pt-3 pb-1 text-[11px] font-semibold uppercase text-muted-foreground">{header}</div>
+                  <div className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">{header}</div>
                 )}
                 <button
                   onClick={(e) => toggle(r.id, e.shiftKey)}

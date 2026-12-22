@@ -502,7 +502,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
             <div key={idx} className="px-4 py-3" {...(isToday ? { 'data-today-section': true } : {})}>
               <div className="flex items-center gap-2 mb-2">
                 <span
-                  className={`text-xs font-bold uppercase tracking-wider ${
+                  className={`text-xs font-medium ${
                     isToday ? 'text-primary' : 'text-muted-foreground'
                   }`}
                 >
@@ -577,7 +577,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                       isToday ? 'bg-primary/5' : ''
                     }`}
                   >
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground leading-none">
+                    <p className="text-[10px] font-medium text-muted-foreground leading-none">
                       {day.toLocaleDateString('en-US', { weekday: 'short' })}
                     </p>
                     <p
@@ -694,7 +694,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                   isToday ? 'bg-primary/5' : ''
                 }`}
               >
-                <p className="text-[10px] uppercase font-bold text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   {day.toLocaleDateString('en-US', { weekday: 'short' })}
                 </p>
                 <p className={`text-sm font-extrabold mt-0.5 inline-flex items-center justify-center h-6 w-6 rounded-full ${
@@ -711,7 +711,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
       {/* Tasks due each day, under the day headers — desktop only */}
       {weekDates.some((d) => tasksByDay[d.toLocaleDateString('en-CA')]?.length) && (
         <div className="hidden md:flex shrink-0 border-b border-border bg-background">
-          <div className="w-16 shrink-0 border-r border-border flex items-start justify-end pr-3 pt-1.5 text-[10px] font-bold text-muted-foreground select-none">
+          <div className="w-16 shrink-0 border-r border-border flex items-start justify-end pr-3 pt-1.5 text-[11px] text-muted-foreground select-none">
             Tasks
           </div>
           <div className="flex-1 grid grid-cols-7">
@@ -746,7 +746,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
               return (
                 <div
                   key={hour}
-                  className="absolute right-3 text-[10px] font-bold text-muted-foreground"
+                  className="absolute right-3 text-[11px] text-muted-foreground"
                   style={{ top: `${hour * zoomLevel}px`, transform: 'translateY(-50%)' }}
                 >
                   {hourLabel(hour)}
