@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReactNode, RefObject } from 'react';
-import { X } from 'lucide-react';
 import DateInput from '@/app/components/DateInput';
 import TagSelect from '@/app/components/TagSelect';
 import TimeInput from '@/app/components/TimeInput';
@@ -17,7 +16,8 @@ interface Tag {
 
 const SIZES = {
   popover: { row: 'grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3', label: 'pt-2', text: 'text-[13px]', height: 'h-8.5', date: 'w-24', time: 'w-20' },
-  sheet: { row: 'space-y-1.5', label: 'block', text: 'text-sm', height: 'h-10', date: 'w-27', time: 'w-22' },
+  // Phones go without the labels; every field says what it is.
+  sheet: { row: '', label: 'sr-only', text: 'text-sm', height: 'h-10.5', date: 'flex-[1.3] min-w-0', time: 'flex-1 min-w-0' },
 };
 
 const FIELD =
@@ -131,14 +131,14 @@ function EditorFields({ editor, tags, size }: { editor: EventEditorState; tags: 
         <button
           type="button"
           onClick={editor.close}
-          className={`${BUTTON} ${s.height} ml-auto px-3.5 border border-border text-foreground hover:bg-muted`}
+          className={`${BUTTON} ${s.height} max-md:hidden ml-auto px-3.5 border border-border text-foreground hover:bg-muted`}
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={editor.save}
-          className={`${BUTTON} ${s.height} px-4 font-semibold bg-primary text-primary-foreground hover:brightness-110`}
+          className={`${BUTTON} ${s.height} max-md:ml-auto px-7 md:px-4 font-semibold bg-primary text-primary-foreground hover:brightness-110`}
         >
           Save
         </button>
@@ -182,20 +182,9 @@ export default function EventEditor({
           role="dialog"
           aria-label={heading}
           data-event-editor
-          className="relative w-full max-h-[85vh] overflow-y-auto bg-popover border-t border-border rounded-t-2xl p-5 pb-8 space-y-4"
+          className="relative w-full max-h-[85vh] overflow-y-auto bg-popover border-t border-border rounded-t-2xl px-4 pt-2.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] space-y-3.5"
         >
           <div className="w-9 h-1 rounded-full bg-muted mx-auto" />
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">{heading}</h2>
-            <button
-              type="button"
-              onClick={editor.close}
-              className="p-1 rounded text-muted-foreground hover:text-foreground cursor-pointer"
-              aria-label="Close"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
           <EditorFields editor={editor} tags={tags} size="sheet" />
         </div>
       </div>
