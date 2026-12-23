@@ -19,6 +19,7 @@ export default async function SettingsPage() {
 
   return (
     <SettingsClient
+      username={session.username}
       initialTags={dbTags}
       buildInfo={getBuildInfo()}
       weekStart={await getWeekStart()}
