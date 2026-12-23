@@ -62,8 +62,7 @@ export default function CategoryNav({
   const jump = (id: string) => {
     setActive(id);
     clicked.current = true;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+    document.getElementById(id)?.scrollIntoView();
   };
 
   return (
