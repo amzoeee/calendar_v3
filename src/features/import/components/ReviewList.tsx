@@ -21,14 +21,17 @@ function Row({ row, on, color, onToggle }: { row: ReviewRow; on: boolean; color?
       role="checkbox"
       aria-checked={on}
       onClick={(e) => onToggle(e.shiftKey)}
-      className={`w-full min-h-10 flex items-center gap-3 px-5 text-left text-foreground select-none cursor-pointer ${
+      className={`w-full min-h-13.5 md:min-h-10 flex items-center gap-3 px-5 text-left text-foreground select-none cursor-pointer ${
         on ? 'bg-primary/10' : 'hover:bg-secondary/60'
       }`}
     >
       <Box on={on} />
-      <span className="shrink-0 w-[6.5rem] text-[13px] text-muted-foreground whitespace-nowrap">{row.time}</span>
-      <span className="flex-1 min-w-0 truncate text-sm">{row.title}</span>
-      <span className="shrink-0 max-w-[35%] flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <span className="hidden md:block shrink-0 w-[6.5rem] text-[13px] text-muted-foreground whitespace-nowrap">{row.time}</span>
+      <span className="flex-1 min-w-0 text-[13px] md:text-sm">
+        <span className="block truncate">{row.title}</span>
+        <span className="md:hidden block mt-0.5 text-xs text-muted-foreground">{row.time}</span>
+      </span>
+      <span className="shrink-0 max-w-[45%] md:max-w-[35%] flex items-center gap-1.5 text-xs md:text-[13px] text-muted-foreground">
         <span
           className="shrink-0 w-2.5 h-2.5 rounded-[3px] border-[1.5px] border-muted-foreground/50"
           style={color ? { backgroundColor: color, borderColor: color } : undefined}
