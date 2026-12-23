@@ -20,6 +20,7 @@ import PendingBanner from '@/app/components/PendingBanner';
 import CalendarOnly from '@/app/components/CalendarOnly';
 import TodaySoFar from '@/app/components/TodaySoFar';
 import ImportLogPanel from '@/app/components/ImportLogPanel';
+import WeekdaysOnlyToggle from '@/features/stats/components/WeekdaysOnlyToggle';
 import { getEventsOverlapping } from '@/features/events/server/queries';
 import { getTags } from '@/features/tags/server/queries';
 import { getSubtagDisplay } from '@/lib/server-tags';
@@ -114,6 +115,8 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
 
           {/* Mini month calendar for quick day navigation */}
           <MiniCalendar weekStart={weekStart} />
+
+          <WeekdaysOnlyToggle className="mx-5 mt-4" />
 
           <CalendarOnly>
             <div className="mx-3 mt-5 pt-5 pb-6 border-t border-border space-y-6">

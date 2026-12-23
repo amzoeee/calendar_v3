@@ -33,7 +33,9 @@ export default function MiniCalendar({ weekStart = DEFAULT_WEEK_START }: { weekS
 
   const handleDayClick = (dateStr: string) => {
     track('nav.mini_calendar');
-    router.push(`/${view}/${dateStr}`);
+    // Stats keeps its period and weekday filter.
+    const query = view === 'stats' && DATE_RE.test(segments[1] ?? '') ? window.location.search : '';
+    router.push(`/${view}/${dateStr}${query}`);
   };
 
   return (
