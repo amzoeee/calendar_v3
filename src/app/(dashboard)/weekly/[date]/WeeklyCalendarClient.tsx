@@ -690,14 +690,14 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
             return (
               <div
                 key={colIdx}
-                className={`border-r border-border/40 p-2 text-center select-none ${
+                className={`border-r border-border/40 h-14 px-3 flex items-center gap-2 select-none ${
                   isToday ? 'bg-primary/5' : ''
                 }`}
               >
-                <p className="text-xs font-medium text-muted-foreground">
+                <p className={`text-[13px] ${isToday ? 'text-foreground' : 'text-muted-foreground'}`}>
                   {day.toLocaleDateString('en-US', { weekday: 'short' })}
                 </p>
-                <p className={`text-sm font-extrabold mt-0.5 inline-flex items-center justify-center h-6 w-6 rounded-full ${
+                <p className={`text-[17px] font-semibold flex items-center justify-center h-7.5 min-w-7.5 rounded-full ${
                   isToday ? 'bg-primary text-primary-foreground' : 'text-foreground'
                 }`}>
                   {day.getDate()}
@@ -793,7 +793,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                   {/* Event Blocks Container */}
                   <div className="absolute inset-0 pointer-events-none">
                     {dayEvents.map((ev) => (
-                      <EventBlock key={ev.id} ev={ev} zoomLevel={zoomLevel} density="week" onOpen={handleOpenEditOverlay} />
+                      <EventBlock key={ev.id} ev={ev} zoomLevel={zoomLevel} density="week" selected={editor.event?.id === ev.id} onOpen={handleOpenEditOverlay} />
                     ))}
                     {draftRange && (
                       <DraftBlock
