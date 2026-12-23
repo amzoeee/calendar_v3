@@ -40,8 +40,8 @@ export default function MonthTitle({
             `${short} ${day.getFullYear()}`
           ) : (
             <>
-              <span className={narrow ? 'min-[430px]:hidden' : 'min-[375px]:hidden'}>{short}</span>
-              <span className={narrow ? 'max-[429px]:hidden' : 'max-[374px]:hidden'}>
+              <span className={narrow ? 'min-[390px]:hidden' : 'min-[375px]:hidden'}>{short}</span>
+              <span className={narrow ? 'max-[389px]:hidden' : 'max-[374px]:hidden'}>
                 {day.toLocaleDateString('en-US', { month: 'long' })}
               </span>
             </>
