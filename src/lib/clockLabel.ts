@@ -13,6 +13,8 @@ export function clockLabel(min: number): string {
 
 /** "9:30 – 11am", or "11:30am – 1pm" when the two ends differ. */
 export function clockRangeLabel(startMin: number, endMin: number): string {
-  const start = suffix(startMin) === suffix(endMin) ? clockDigits(startMin) : clockLabel(startMin);
+  // Midnight at the end of a day is the next morning.
+  const shared = suffix(startMin) === suffix(endMin) && endMin < 1440;
+  const start = shared ? clockDigits(startMin) : clockLabel(startMin);
   return `${start} – ${clockLabel(endMin)}`;
 }

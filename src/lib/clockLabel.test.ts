@@ -19,5 +19,6 @@ describe('clockRangeLabel', () => {
   it('says both when they differ, including at midnight', () => {
     expect(clockRangeLabel(690, 840)).toBe('11:30am – 2pm');
     expect(clockRangeLabel(1380, 1440)).toBe('11pm – 12am');
+    expect(clockRangeLabel(540, 1440)).toBe('9am – 12am');
   });
 });
