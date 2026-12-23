@@ -8,6 +8,8 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import MiniCalendar from '@/app/components/MiniCalendar';
 import SidebarNav from '@/app/components/SidebarNav';
+import SidebarShell from '@/app/components/SidebarShell';
+import { isSidebarCollapsed, SIDEBAR_COOKIE } from '@/app/components/sidebarState';
 import { CALENDAR_VIEW_COOKIE, parseCalendarView } from '@/app/components/calendarView';
 import MobileTabBar from '@/app/components/MobileTabBar';
 import MobileProfileMenu from '@/app/components/MobileProfileMenu';
@@ -104,15 +106,34 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       <PageViewTracker />
       <PendingSync count={pendingCount} />
       {/* Sidebar (desktop only — MobileTabBar covers navigation on small screens) */}
-      <aside className="hidden md:flex w-66 bg-sidebar border-r border-border flex-col shrink-0">
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          <div className="h-16 flex items-center px-6">
-            <span className="text-lg font-semibold tracking-tight text-foreground">trackurtime</span>
+      <SidebarShell
+        initialCollapsed={isSidebarCollapsed((await cookies()).get(SIDEBAR_COOKIE)?.value)}
+        footer={
+          <div className="shrink-0 h-16 px-4 border-t border-border flex items-center gap-1 group-data-[collapsed=true]/sidebar:h-auto group-data-[collapsed=true]/sidebar:py-3 group-data-[collapsed=true]/sidebar:flex-col">
+            <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold uppercase shrink-0">
+              {session.username[0]}
+            </div>
+            <p className="flex-1 min-w-0 ml-2 text-sm font-medium truncate group-data-[collapsed=true]/sidebar:hidden">{session.username}</p>
+            {isAdmin(session.username) && (
+              <Link href="/admin" aria-label="Admin" title="Admin" className={PROFILE_BUTTON}>
+                <Shield className="h-[18px] w-[18px]" />
+              </Link>
+            )}
+            <Link href="/settings" aria-label="Settings" title="Settings" className={PROFILE_BUTTON}>
+              <Settings className="h-[18px] w-[18px]" />
+            </Link>
+            <form action={logoutAction}>
+              <button type="submit" aria-label="Sign out" title="Sign out" className={`${PROFILE_BUTTON} cursor-pointer`}>
+                <LogOut className="h-[18px] w-[18px]" />
+              </button>
+            </form>
           </div>
+        }
+      >
+        {/* Navigation (preserves the currently-viewed date across views) */}
+        <SidebarNav todayStr={todayStr} calendarView={calendarView} dueCount={dueCount} />
 
-          {/* Navigation (preserves the currently-viewed date across views) */}
-          <SidebarNav todayStr={todayStr} calendarView={calendarView} dueCount={dueCount} />
-
+        <div className="group-data-[collapsed=true]/sidebar:hidden">
           {/* Mini month calendar for quick day navigation */}
           <MiniCalendar weekStart={weekStart} />
 
@@ -125,28 +146,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
             </div>
           </CalendarOnly>
         </div>
-
-        {/* Profile, settings and sign out */}
-        <div className="shrink-0 h-16 px-4 border-t border-border flex items-center gap-1">
-          <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold uppercase shrink-0">
-            {session.username[0]}
-          </div>
-          <p className="flex-1 min-w-0 ml-2 text-sm font-medium truncate">{session.username}</p>
-          {isAdmin(session.username) && (
-            <Link href="/admin" aria-label="Admin" title="Admin" className={PROFILE_BUTTON}>
-              <Shield className="h-[18px] w-[18px]" />
-            </Link>
-          )}
-          <Link href="/settings" aria-label="Settings" title="Settings" className={PROFILE_BUTTON}>
-            <Settings className="h-[18px] w-[18px]" />
-          </Link>
-          <form action={logoutAction}>
-            <button type="submit" aria-label="Sign out" title="Sign out" className={`${PROFILE_BUTTON} cursor-pointer`}>
-              <LogOut className="h-[18px] w-[18px]" />
-            </button>
-          </form>
-        </div>
-      </aside>
+      </SidebarShell>
 
       {/* Main Content Pane */}
       <UndoProvider>

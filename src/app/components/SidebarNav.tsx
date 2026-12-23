@@ -37,17 +37,18 @@ export default function SidebarNav({
           <Link
             key={key}
             href={hrefs[key]}
+            title={label}
             aria-current={active ? 'page' : undefined}
-            className={`h-10 flex items-center gap-3 px-3 rounded-lg text-[15px] font-medium transition-colors ${
+            className={`h-10 flex items-center gap-3 px-3 group-data-[collapsed=true]/sidebar:justify-center rounded-lg text-[15px] font-medium transition-colors ${
               active
                 ? 'bg-secondary text-foreground'
                 : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
             }`}
           >
             <Icon className={`h-[18px] w-[18px] ${active ? 'text-primary' : ''}`} />
-            <span className="flex-1">{label}</span>
+            <span className="flex-1 group-data-[collapsed=true]/sidebar:sr-only">{label}</span>
             {key === 'tasks' && dueCount > 0 && (
-              <span aria-label={`${dueCount} due`} className="text-[13px] text-muted-foreground">
+              <span aria-label={`${dueCount} due`} className="text-[13px] text-muted-foreground group-data-[collapsed=true]/sidebar:hidden">
                 {dueCount}
               </span>
             )}
