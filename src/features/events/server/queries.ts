@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { events as eventsTable } from '@/db/schema';
-import { eq, and, or, gte, lt, like, desc } from 'drizzle-orm';
+import { eq, and, or, gte, lt, like, desc, inArray, sql } from 'drizzle-orm';
 
 /** Every event, pending included, that touches [startStr, endStr). */
 export async function getEventsOverlapping(userId: number, startStr: string, endStr: string) {
@@ -57,20 +57,27 @@ export async function getApprovedEvents(userId: number, tag?: string | null) {
     );
 }
 
-/** Newest first; matches `q` in the title, description or tag, optionally starting within [from, to). */
-export async function searchEvents(
-  userId: number,
-  q: string,
-  limit: number,
-  offset: number,
-  range?: { from?: string; to?: string },
-) {
-  const pattern = `%${q}%`;
+interface EventFilter {
+  /** Text in the title or description. */
+  text?: string;
+  /** Whether `text` may match the tag's name too. */
+  matchTagNames?: boolean;
+  /** Only events with one of these tags. */
+  tags?: string[];
+  /** Only events starting within [from, to). */
+  from?: string;
+  to?: string;
+}
+
+/** Newest first. */
+export async function searchEvents(userId: number, filter: EventFilter, limit: number, offset: number) {
+  const pattern = `%${filter.text}%`;
 
   return db
     .select({
       id: eventsTable.id,
       title: eventsTable.title,
+      description: eventsTable.description,
       startDatetime: eventsTable.startDatetime,
       endDatetime: eventsTable.endDatetime,
       tag: eventsTable.tag,
@@ -80,18 +87,31 @@ export async function searchEvents(
       and(
         eq(eventsTable.userId, userId),
         eq(eventsTable.isPending, 0),
-        range?.from ? gte(eventsTable.startDatetime, range.from) : undefined,
-        range?.to ? lt(eventsTable.startDatetime, range.to) : undefined,
-        or(
-          like(eventsTable.title, pattern),
-          like(eventsTable.description, pattern),
-          like(eventsTable.tag, pattern)
-        )
+        filter.from ? gte(eventsTable.startDatetime, filter.from) : undefined,
+        filter.to ? lt(eventsTable.startDatetime, filter.to) : undefined,
+        filter.tags ? inArray(eventsTable.tag, filter.tags) : undefined,
+        filter.text
+          ? or(
+              like(eventsTable.title, pattern),
+              like(eventsTable.description, pattern),
+              filter.matchTagNames ? like(eventsTable.tag, pattern) : undefined
+            )
+          : undefined
       )
     )
     .orderBy(desc(eventsTable.startDatetime))
     .limit(limit)
     .offset(offset);
+}
+
+/** How many non-pending events carry each tag. */
+export async function countEventsByTag(userId: number): Promise<Map<string | null, number>> {
+  const rows = await db
+    .select({ tag: eventsTable.tag, count: sql<number>`count(*)` })
+    .from(eventsTable)
+    .where(and(eq(eventsTable.userId, userId), eq(eventsTable.isPending, 0)))
+    .groupBy(eventsTable.tag);
+  return new Map(rows.map((r) => [r.tag, r.count]));
 }
 
 export async function insertApprovedEvent(

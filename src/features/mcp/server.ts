@@ -226,7 +226,7 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     'search_events',
     {
       description:
-        'Finds events whose title, description or tag contains `query` (case-insensitive substring, the same as the app\'s search box). Newest first.',
+        'Finds events whose title, description or tag contains `query` (case-insensitive substring). Newest first.',
       inputSchema: {
         query: z.string().min(1),
         start: z.string().optional().describe(`Only events starting at or after this. ${TIME_HELP}`),
@@ -238,10 +238,12 @@ export function buildMcpServer(caller: McpCaller): McpServer {
     },
     run('mcp.search_events', async (args: { query: string; start?: string; end?: string; limit?: number; offset?: number }) => {
       const limit = args.limit ?? 25;
-      const rows = await searchEvents(userId, args.query.trim(), limit + 1, args.offset ?? 0, {
+      const rows = await searchEvents(userId, {
+        text: args.query.trim(),
+        matchTagNames: true,
         from: args.start ? parseToolTime(args.start, caller.timeZone) : undefined,
         to: args.end ? parseToolTime(args.end, caller.timeZone) : undefined,
-      });
+      }, limit + 1, args.offset ?? 0);
       return { events: rows.slice(0, limit).map((r) => eventOut(r, caller.timeZone)), more: rows.length > limit };
     }),
   );
