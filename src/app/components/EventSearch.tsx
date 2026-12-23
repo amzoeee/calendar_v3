@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Search, X } from 'lucide-react';
 import { pacificDbStringToDate, formatDateInputValue, formatClockTime } from '@/lib/timezone';
 import { track } from '@/lib/track';
+import { isInsideModal } from '@/app/components/ConfirmDialog';
 
 interface Tag {
   id: number;
@@ -112,6 +113,19 @@ export default function EventSearch({ tags }: { tags: Tag[] }) {
       loadMore();
     }
   };
+
+  // "/" jumps to the search box, as in Gmail and GitHub.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const target = e.target as HTMLElement;
+      if (target.closest('input, textarea, select, [contenteditable], [data-select]') || isInsideModal(target)) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
 
   // Track the anchor rect so the fixed dropdown stays under the input as the
   // page scrolls or resizes.
@@ -252,7 +266,7 @@ export default function EventSearch({ tags }: { tags: Tag[] }) {
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="flex items-center gap-2 bg-secondary border border-border rounded-lg px-2.5 h-9 w-36 sm:w-44 md:w-52 focus-within:ring-1 focus-within:ring-primary">
+      <div className="flex items-center gap-2 group bg-card border border-border rounded-lg px-2.5 h-9 w-36 sm:w-44 md:w-52 focus-within:ring-1 focus-within:ring-primary">
         <Search className="h-4 w-4 text-muted-foreground shrink-0" />
         <input
           ref={inputRef}
@@ -263,9 +277,15 @@ export default function EventSearch({ tags }: { tags: Tag[] }) {
             if (results.length) setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Search events..."
+          placeholder="Search events"
+          aria-label="Search events"
           className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none w-full"
         />
+        {!query && (
+          <kbd className="hidden md:block group-focus-within:hidden shrink-0 rounded border border-border px-1.5 font-sans text-xs text-muted-foreground">
+            /
+          </kbd>
+        )}
         {query && (
           <button
             onClick={clear}
