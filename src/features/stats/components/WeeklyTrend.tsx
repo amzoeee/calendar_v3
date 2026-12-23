@@ -42,7 +42,7 @@ export default function WeeklyTrend({
     track('stats.trend_weeks', { weeks: next });
   };
 
-  const shown = weeks.slice(-count).map((w) => ({ ...w, total: sumHours(w.hours) }));
+  const shown = weeks.slice(-count);
   const max = Math.max(...shown.map((w) => w.total), 1);
   const labelEvery = count <= 8 ? 1 : count <= 12 ? 2 : 4;
 
@@ -70,7 +70,7 @@ export default function WeeklyTrend({
                     key={tag}
                     {...tipProps(`${tag}, ${formatHours(h)}`)}
                     className="border-t border-background group-hover:brightness-110"
-                    style={{ height: `${(h / max) * BAR_HEIGHT}px`, backgroundColor: style.colorOf(tag) }}
+                    style={{ height: `${(h / sumHours(w.hours)) * (w.total / max) * BAR_HEIGHT}px`, backgroundColor: style.colorOf(tag) }}
                   />
                 ))}
               </span>

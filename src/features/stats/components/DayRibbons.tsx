@@ -1,6 +1,7 @@
 'use client';
 
 import { clockRangeLabel } from '@/lib/clockLabel';
+import { coveredMinutes } from '@/lib/coveredMinutes';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { formatHours, type DaySegment } from '../dayHours';
 import { parseDateStr } from '../period';
@@ -47,7 +48,7 @@ export default function DayRibbons({
         <div className="w-11 md:w-16 shrink-0" />
       </div>
       {days.map(({ date, segments }) => {
-        const minutes = segments.reduce((sum, s) => sum + s.endMin - s.startMin, 0);
+        const minutes = coveredMinutes(segments);
         const d = parseDateStr(date);
         return (
           <PeriodRow

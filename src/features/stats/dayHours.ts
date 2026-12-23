@@ -1,3 +1,4 @@
+import { coveredMinutes } from '@/lib/coveredMinutes';
 import { dayStrOfInstant, dbStringToUtcMillis, shiftDateStr } from '@/lib/timezone';
 
 export const UNTAGGED = 'Untagged';
@@ -58,6 +59,11 @@ export function segmentsByDay(
 }
 
 export const sumHours = (hours: Hours) => Object.values(hours).reduce((a, b) => a + b, 0);
+
+/** Hours with anything logged across `days`. Unlike the sum of tags, overlaps count once. */
+export function loggedHours(byDay: Record<string, DaySegment[]>, days: string[]): number {
+  return days.reduce((sum, day) => sum + coveredMinutes(byDay[day] ?? []), 0) / 60;
+}
 
 /** Hours per tag across `days`. */
 export function hoursByTag(byDay: Record<string, DaySegment[]>, days: string[]): Hours {

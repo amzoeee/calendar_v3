@@ -23,13 +23,12 @@ export default function SpanBars({
   style: TagStyle;
   tipProps: TipProps;
 }) {
-  const totals = spans.map((s) => sumHours(s.hours));
-  const max = Math.max(...totals, 1);
+  const max = Math.max(...spans.map((s) => s.total), 1);
   const currentStart = spans.findLast((s) => s.start <= today)?.start;
 
   return (
     <div className="space-y-2.5">
-      {spans.map((span, i) => (
+      {spans.map((span) => (
         <PeriodRow
           key={span.start}
           href={hrefOf(span.start)}
@@ -37,16 +36,16 @@ export default function SpanBars({
             'en-US',
             unit === 'week' ? { month: 'short', day: 'numeric' } : { month: 'short' },
           )}
-          total={totals[i] ? formatHours(Math.round(totals[i])) : ''}
+          total={span.total ? formatHours(Math.round(span.total)) : ''}
           current={span.start === currentStart}
         >
-          <div className="flex h-full" style={{ width: `${(totals[i] / max) * 100}%` }}>
+          <div className="flex h-full" style={{ width: `${(span.total / max) * 100}%` }}>
             {style.stack(span.hours).map(([tag, h]) => (
               <span
                 key={tag}
                 {...tipProps(`${tag}, ${formatHours(h)}`)}
                 className="h-full border-r border-background hover:brightness-115"
-                style={{ width: `${(h / totals[i]) * 100}%`, backgroundColor: style.colorOf(tag) }}
+                style={{ width: `${(h / sumHours(span.hours)) * 100}%`, backgroundColor: style.colorOf(tag) }}
               />
             ))}
           </div>

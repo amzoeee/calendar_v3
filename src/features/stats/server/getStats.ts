@@ -3,7 +3,7 @@ import { db } from '@/db';
 import { events } from '@/db/schema';
 import { shiftDateStr } from '@/lib/timezone';
 import type { WeekStart } from '@/lib/week';
-import { hoursByTag, segmentsByDay, sumHours, type DaySegment, type Hours } from '../dayHours';
+import { hoursByTag, loggedHours, segmentsByDay, type DaySegment, type Hours } from '../dayHours';
 import { datesIn, isWeekend, periodRange, shiftPeriod, type DateRange, type Period } from '../period';
 import { MAX_TREND_WEEKS } from '../trend';
 
@@ -11,6 +11,8 @@ import { MAX_TREND_WEEKS } from '../trend';
 export interface HoursSpan {
   start: string;
   hours: Hours;
+  /** Hours logged, overlaps counted once. */
+  total: number;
 }
 
 export interface StatsData {
@@ -74,6 +76,12 @@ export async function getStats({
   const visible = (r: DateRange) => datesIn(r).filter((d) => !weekdaysOnly || !isWeekend(d));
   const dates = visible(range);
 
+  const span = (start: string, days: string[]): HoursSpan => ({
+    start,
+    hours: hoursByTag(byDay, days),
+    total: loggedHours(byDay, days),
+  });
+
   // Groups the period's days by the week or month they fall in.
   const spansBy = (unit: Period): HoursSpan[] => {
     const groups = new Map<string, string[]>();
@@ -81,7 +89,7 @@ export async function getStats({
       const key = periodRange(d, unit, weekStart).start;
       groups.set(key, [...(groups.get(key) ?? []), d]);
     }
-    return [...groups.values()].map((days) => ({ start: days[0], hours: hoursByTag(byDay, days) }));
+    return [...groups.values()].map((days) => span(days[0], days));
   };
 
   return {
@@ -92,10 +100,10 @@ export async function getStats({
         : null,
     spans: period === 'quarter' ? spansBy('week') : period === 'year' ? spansBy('month') : null,
     hours: hoursByTag(byDay, dates),
-    loggedDays: dates.filter((d) => sumHours(hoursByTag(byDay, [d])) > 0).length,
+    loggedDays: dates.filter((d) => byDay[d]).length,
     weeks: Array.from({ length: MAX_TREND_WEEKS }, (_, i) => {
       const start = shiftPeriod(firstWeekStart, 'week', i);
-      return { start, hours: hoursByTag(byDay, visible(periodRange(start, 'week', weekStart))) };
+      return span(start, visible(periodRange(start, 'week', weekStart)));
     }),
   };
 }

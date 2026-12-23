@@ -1,3 +1,5 @@
+import { coveredMinutes } from '@/lib/coveredMinutes';
+
 export interface DaySpan {
   startMin: number;
   endMin: number;
@@ -20,14 +22,9 @@ export function summarizeDay(spans: DaySpan[], nowMin: number): DaySummary {
     .map((s) => ({ ...s, endMin: Math.min(s.endMin, nowMin) }))
     .sort((a, b) => a.startMin - b.startMin);
 
-  let loggedMin = 0;
-  let reach = 0;
-  let lastEndMin: number | null = null;
-  for (const s of clipped) {
-    const from = Math.max(s.startMin, reach);
-    if (s.endMin > from) loggedMin += s.endMin - from;
-    reach = Math.max(reach, s.endMin);
-    lastEndMin = Math.max(lastEndMin ?? 0, s.endMin);
-  }
-  return { spans: clipped, loggedMin, lastEndMin };
+  return {
+    spans: clipped,
+    loggedMin: coveredMinutes(clipped),
+    lastEndMin: clipped.length ? Math.max(...clipped.map((s) => s.endMin)) : null,
+  };
 }

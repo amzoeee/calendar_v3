@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatHours, hoursByTag, segmentsByDay, UNTAGGED } from './dayHours';
+import { formatHours, hoursByTag, loggedHours, segmentsByDay, UNTAGGED } from './dayHours';
 
 const LA = 'America/Los_Angeles';
 const ev = (startDatetime: string, endDatetime: string, tag: string | null = 'sleep') => ({
@@ -41,6 +41,16 @@ it('hoursByTag adds up tags and names untagged time', () => {
   );
   expect(hoursByTag(byDay, ['2026-12-16', '2026-12-17'])).toEqual({ sleep: 8.5, [UNTAGGED]: 1 });
   expect(hoursByTag(byDay, ['2026-12-16'])).toEqual({ sleep: 7.5 });
+});
+
+it('loggedHours counts overlapping events once', () => {
+  const byDay = segmentsByDay(
+    [ev('2026-12-16 09:00:00', '2026-12-16 12:00:00'), ev('2026-12-16 10:00:00', '2026-12-16 11:00:00'), ev('2026-12-16 11:30:00', '2026-12-16 13:00:00')],
+    '2026-12-16',
+    '2026-12-16',
+    LA,
+  );
+  expect(loggedHours(byDay, ['2026-12-16', '2026-12-17'])).toBe(4);
 });
 
 it('formatHours drops a trailing .0', () => {
