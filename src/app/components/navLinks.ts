@@ -2,8 +2,7 @@ import { calendarHref, type CalendarView } from './calendarView';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Calendar covers both Day and Week; the sidebar shows it, the mobile tab bar
-// shows Day and Week separately.
+// Calendar covers both Day and Week.
 export type NavKey = 'calendar' | 'day' | 'week' | 'stats' | 'lifetime' | 'tasks' | 'settings';
 
 function currentKey(segments: string[]): NavKey | null {

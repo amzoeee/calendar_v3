@@ -12,7 +12,8 @@ import SidebarShell from '@/app/components/SidebarShell';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '@/app/components/sidebarState';
 import { CALENDAR_VIEW_COOKIE, parseCalendarView } from '@/app/components/calendarView';
 import MobileTabBar from '@/app/components/MobileTabBar';
-import MobileProfileMenu from '@/app/components/MobileProfileMenu';
+import PhoneShell from '@/app/components/phone/PhoneShell';
+import PhoneTopBar from '@/app/components/phone/PhoneTopBar';
 import TimezoneSync from '@/app/components/TimezoneSync';
 import PageViewTracker from '@/app/components/PageViewTracker';
 import { ConfirmProvider } from '@/app/components/ConfirmDialog';
@@ -149,24 +150,22 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       </SidebarShell>
 
       {/* Main Content Pane */}
-      <UndoProvider>
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          {/* Mobile top bar (desktop uses the sidebar logo instead) */}
-          <div className="md:hidden h-14 flex items-center justify-between px-4 border-b border-border shrink-0 glass-panel">
-            <span className="text-base font-semibold tracking-tight text-foreground">trackurtime</span>
-            <MobileProfileMenu username={session.username} isAdmin={isAdmin(session.username)} logoutAction={logoutAction} />
+      <PhoneShell username={session.username} todayStr={todayStr} weekStart={weekStart} pendingCount={pendingCount}>
+        <UndoProvider>
+          <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+            <PhoneTopBar />
+
+            {pendingCount > 0 && <PendingBanner count={pendingCount} todayStr={todayStr} />}
+
+            {/* Page Content */}
+            <main className="flex-1 overflow-y-auto relative flex flex-col min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+              <ConfirmProvider>{children}</ConfirmProvider>
+            </main>
           </div>
+        </UndoProvider>
+      </PhoneShell>
 
-          {pendingCount > 0 && <PendingBanner count={pendingCount} todayStr={todayStr} />}
-
-          {/* Page Content */}
-          <main className="flex-1 overflow-y-auto relative flex flex-col min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
-            <ConfirmProvider>{children}</ConfirmProvider>
-          </main>
-        </div>
-      </UndoProvider>
-
-      <MobileTabBar todayStr={todayStr} dueCount={dueCount} />
+      <MobileTabBar todayStr={todayStr} calendarView={calendarView} dueCount={dueCount} />
     </div>
   );
 }

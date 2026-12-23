@@ -1,72 +1,47 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import {
-  Calendar as CalendarIcon,
-  LayoutGrid,
-  TrendingUp,
-  ListChecks,
-} from 'lucide-react';
-import { getNavLinks, type NavKey } from './navLinks';
+import type { CalendarView } from './calendarView';
+import { NAV_ITEMS } from './navItems';
+import { useNavLinks } from './useNavLinks';
 
-const ICONS: Partial<Record<NavKey, typeof CalendarIcon>> = {
-  day: CalendarIcon,
-  week: LayoutGrid,
-  tasks: ListChecks,
-  stats: TrendingUp,
-};
-
-// Five tabs are too many for a phone. Settings is somewhere you go on purpose
-// rather than mid-flow, so it lives in the profile menu in the top bar and
-// Tasks takes the slot it used to occupy.
-const MOBILE_KEYS: NavKey[] = ['day', 'week', 'tasks', 'stats'];
-
-const SHORT_LABELS: Partial<Record<NavKey, string>> = {
-  day: 'Day',
-  week: 'Week',
-  tasks: 'Tasks',
-  stats: 'Stats',
-};
-
+/** The sidebar's pages as tabs, on phones. Settings is the initial in each header. */
 export default function MobileTabBar({
   todayStr,
+  calendarView,
   dueCount = 0,
 }: {
   todayStr: string;
+  calendarView: CalendarView;
   dueCount?: number;
 }) {
-  const pathname = usePathname();
-  const { hrefs, isActive } = getNavLinks(pathname, todayStr);
+  const { hrefs, isActive } = useNavLinks(todayStr, calendarView);
 
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border flex items-stretch justify-around pb-[env(safe-area-inset-bottom)]">
-      {MOBILE_KEYS.map((key) => {
-        const href = hrefs[key];
-        const Icon = ICONS[key]!;
-        // Lifetime has no tab of its own; it sits under Stats.
-        const active = isActive(key) || (key === 'stats' && isActive('lifetime'));
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[calc(3.5rem+env(safe-area-inset-bottom))] bg-sidebar border-t border-border flex pb-[env(safe-area-inset-bottom)]">
+      {NAV_ITEMS.map(({ key, label, Icon }) => {
+        const active = isActive(key);
         return (
           <Link
             key={key}
-            href={href}
+            href={hrefs[key]}
             aria-current={active ? 'page' : undefined}
-            className={`flex-1 flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium transition-colors ${
+            className={`flex-1 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
               active ? 'text-foreground' : 'text-muted-foreground'
             }`}
           >
             <span className="relative">
-              <Icon className="h-5 w-5" />
+              <Icon className={`h-5 w-5 ${active ? 'text-primary' : ''}`} />
               {key === 'tasks' && dueCount > 0 && (
                 <span
                   aria-label={`${dueCount} due`}
-                  className="absolute -top-1 -right-2 min-w-[1rem] px-1 rounded-full bg-amber-500 text-black text-[9px] font-bold leading-4 text-center"
+                  className="absolute left-3 -top-1.5 min-w-4 h-4 px-1 rounded-full bg-muted text-foreground text-[10px] font-semibold leading-4 text-center"
                 >
                   {dueCount}
                 </span>
               )}
             </span>
-            {SHORT_LABELS[key]}
+            {label}
           </Link>
         );
       })}

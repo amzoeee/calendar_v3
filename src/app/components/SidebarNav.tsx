@@ -1,17 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Calendar as CalendarIcon, ChartColumn, History, ListChecks } from 'lucide-react';
-import { getNavLinks, type NavKey } from './navLinks';
 import type { CalendarView } from './calendarView';
-
-const ITEMS: { key: NavKey; label: string; Icon: typeof CalendarIcon }[] = [
-  { key: 'calendar', label: 'Calendar', Icon: CalendarIcon },
-  { key: 'stats', label: 'Stats', Icon: ChartColumn },
-  { key: 'lifetime', label: 'Lifetime', Icon: History },
-  { key: 'tasks', label: 'Tasks', Icon: ListChecks },
-];
+import { NAV_ITEMS } from './navItems';
+import { useNavLinks } from './useNavLinks';
 
 /**
  * Sidebar navigation. Date-bearing links keep the date you're looking at, and
@@ -26,12 +18,11 @@ export default function SidebarNav({
   calendarView: CalendarView;
   dueCount?: number;
 }) {
-  const pathname = usePathname();
-  const { hrefs, isActive } = getNavLinks(pathname, todayStr, calendarView);
+  const { hrefs, isActive } = useNavLinks(todayStr, calendarView);
 
   return (
     <nav className="px-3 space-y-0.5">
-      {ITEMS.map(({ key, label, Icon }) => {
+      {NAV_ITEMS.map(({ key, label, Icon }) => {
         const active = isActive(key);
         return (
           <Link

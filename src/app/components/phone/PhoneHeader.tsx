@@ -1,0 +1,32 @@
+'use client';
+
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { usePhoneShell } from './PhoneShell';
+
+export const PHONE_ICON_BUTTON =
+  'shrink-0 h-10 w-10 grid place-items-center rounded-lg text-foreground active:bg-secondary cursor-pointer';
+
+/** The top row on phones: a title, the page's own controls, and the way to Settings. */
+export default function PhoneHeader({ title, children }: { title: ReactNode; children?: ReactNode }) {
+  const { username } = usePhoneShell();
+  return (
+    <div className="md:hidden shrink-0 h-13 flex items-center gap-0.5 pl-2 pr-3">
+      <div className="flex-1 min-w-0 flex items-center">
+        {typeof title === 'string' ? (
+          <h1 className="pl-2 text-lg font-semibold tracking-tight truncate">{title}</h1>
+        ) : (
+          title
+        )}
+      </div>
+      {children}
+      <Link
+        href="/settings"
+        aria-label="Settings"
+        className="shrink-0 ml-1 h-8 w-8 rounded-full bg-muted grid place-items-center text-[13px] font-semibold uppercase"
+      >
+        {username[0]}
+      </Link>
+    </div>
+  );
+}
