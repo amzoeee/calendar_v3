@@ -205,7 +205,7 @@ export default function TagsSection({ initialTags }: { initialTags: SettingsTag[
         )}
         <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
         <Dot color={tag.color} />
-        <span className="text-[15px] truncate">{tag.name}</span>
+        <span className="text-sm lg:text-[15px] truncate">{tag.name}</span>
         {tag.scope !== 'both' && (
           <span className="shrink-0 text-[13px] text-muted-foreground first-letter:uppercase">
             {TAG_SCOPE_BADGES[tag.scope as keyof typeof TAG_SCOPE_BADGES]}
@@ -259,7 +259,7 @@ export default function TagsSection({ initialTags }: { initialTags: SettingsTag[
 
       {archivedTags.length > 0 && (
         <details className="group">
-          <summary className="h-11.5 flex items-center gap-2 text-[15px] text-muted-foreground hover:text-foreground cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+          <summary className="h-11.5 flex items-center gap-2 text-sm lg:text-[15px] text-muted-foreground hover:text-foreground cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
             Archived tags
           </summary>
@@ -267,7 +267,7 @@ export default function TagsSection({ initialTags }: { initialTags: SettingsTag[
             {archivedTags.map((tag) => (
               <div key={tag.id} className="flex items-center gap-3 h-11.5 pl-8.5 border-b border-border">
                 <Dot color={tag.color} />
-                <span className="text-[15px] text-muted-foreground truncate">{tag.name}</span>
+                <span className="text-sm lg:text-[15px] text-muted-foreground truncate">{tag.name}</span>
                 <div className="ml-auto shrink-0 flex">
                   <IconButton label={`Unarchive ${tag.name}`} Icon={ArchiveRestore} onClick={() => handleUnarchive(tag.id)} />
                   <IconButton label={`Delete ${tag.name}`} Icon={Trash2} onClick={() => handleDeleteTag(tag.id, tag.name)} />
