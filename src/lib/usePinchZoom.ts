@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { track } from '@/lib/track';
 
-const MIN_ZOOM = 30;
-const MAX_ZOOM = 300;
+const DEFAULT_BOUNDS = { min: 30, max: 300 };
 
 /**
  * Two-finger pinch on a vertical timeline changes its zoom (px per hour),
@@ -13,6 +12,7 @@ export function usePinchZoom(
   containerRef: RefObject<HTMLElement | null>,
   zoomLevel: number,
   setZoomLevel: Dispatch<SetStateAction<number>>,
+  { min, max } = DEFAULT_BOUNDS,
 ) {
   const zoomLevelRef = useRef(zoomLevel);
   useEffect(() => {
@@ -59,7 +59,7 @@ export function usePinchZoom(
       if (e.touches.length !== 2 || !pinchAnchorRef.current || startDist === 0) return;
       e.preventDefault(); // stop the page itself from pinch-zooming
       const scale = touchDist(e.touches) / startDist;
-      const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(startZoom * scale)));
+      const newZoom = Math.max(min, Math.min(max, Math.round(startZoom * scale)));
       pinchAnchorRef.current.centerClientY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
       setZoomLevel(newZoom);
     };
@@ -82,5 +82,5 @@ export function usePinchZoom(
       container.removeEventListener('touchend', onTouchEnd);
       container.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [containerRef, setZoomLevel]);
+  }, [containerRef, setZoomLevel, min, max]);
 }
