@@ -35,9 +35,10 @@ export default function TagSelect({ tags, value, onChange, className, name, empt
       }
       options={[
         { value: '', label: emptyLabel },
-        // Events only: a tag scoped to tasks is deliberately absent here.
+        // Events only: a tag scoped to tasks is deliberately absent here. The
+        // current tag always shows, archived or not.
         ...tags
-          .filter((t) => !t.isArchived && scopeAllows(t.scope, 'event'))
+          .filter((t) => t.name === value || (!t.isArchived && scopeAllows(t.scope, 'event')))
           .map((t) => ({ value: t.name, label: t.name })),
       ]}
     />
