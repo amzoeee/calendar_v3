@@ -14,6 +14,8 @@ import {
 const MARGIN = { top: 8, right: 8, bottom: 24, left: 44 };
 // Hit slop around tiny bars, in CSS pixels.
 const HIT_SLOP_X = 3;
+// A finger is less exact, and a day can be under a pixel wide on a phone.
+const TOUCH_SLOP_X = 6;
 const HIT_SLOP_Y = 4;
 const MIN_BAR_HEIGHT = 1.5;
 
@@ -67,7 +69,7 @@ interface LifetimeChartProps {
   lastDay: number;
   tagColors: string[];
   untaggedColor: string;
-  hiddenTags: Set<number>;
+  hiddenTags: ReadonlySet<number>;
   // Match level per event, or null when nothing is focused.
   eventLevels: Uint8Array | null;
   hovered: number | null;
@@ -225,14 +227,18 @@ export default function LifetimeChart({
 
     // Outline the hovered and pinned events across all their segments.
     ctx.strokeStyle = textColor;
-    ctx.lineWidth = 1;
     for (const target of [pinned, hovered]) {
       if (target === null) continue;
+      // The pinned one stands clear of its bar, which can be a pixel wide.
+      const gap = target === pinned ? 4 : 1.5;
+      ctx.lineWidth = target === pinned ? 2 : 1;
       for (let s = 0; s < segments.length; s++) {
         if (segments.event[s] !== target) continue;
         const y = MARGIN.top + segments.y0[s] * pxPerMin;
         const h = Math.max((segments.y1[s] - segments.y0[s]) * pxPerMin, MIN_BAR_HEIGHT);
-        ctx.strokeRect(barX(segments.day[s]) - 1.5, y - 1.5, barW + 3, h + 3);
+        ctx.beginPath();
+        ctx.roundRect(barX(segments.day[s]) - gap, y - gap, barW + gap * 2, h + gap * 2, target === pinned ? 4 : 0);
+        ctx.stroke();
       }
     }
     ctx.restore();
@@ -354,7 +360,7 @@ export default function LifetimeChart({
   const endPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
     if (!pointersRef.current.delete(e.pointerId)) return;
     const g = gestureRef.current;
-    if (!cancelled && g?.kind === 'pan' && !g.moved) onSelect(hitTest(e.clientX, e.clientY));
+    if (!cancelled && g?.kind === 'pan' && !g.moved) onSelect(hitTest(e.clientX, e.clientY, e.pointerType === 'mouse' ? HIT_SLOP_X : TOUCH_SLOP_X));
     // Lifting one finger of a pinch ends the gesture rather than turning the
     // remaining finger into a pan that would jump.
     if (pointersRef.current.size === 0 || g?.kind === 'pinch') {
@@ -363,7 +369,7 @@ export default function LifetimeChart({
     }
   };
 
-  const hitTest = (clientX: number, clientY: number): number | null => {
+  const hitTest = (clientX: number, clientY: number, slopX = HIT_SLOP_X): number | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
@@ -372,7 +378,7 @@ export default function LifetimeChart({
     if (colW <= 0) return null;
     if (x < MARGIN.left || x > MARGIN.left + plotW) return null;
     const col = Math.floor((x - MARGIN.left) / colW + v.start);
-    const reach = Math.ceil(HIT_SLOP_X / colW);
+    const reach = Math.ceil(slopX / colW);
     const minute = (y - MARGIN.top) / pxPerMin;
 
     let best: number | null = null;
@@ -390,7 +396,7 @@ export default function LifetimeChart({
             : minute > y1
               ? (minute - y1) * pxPerMin
               : 0;
-        if (dx > HIT_SLOP_X || dy > HIT_SLOP_Y) continue;
+        if (dx > slopX || dy > HIT_SLOP_Y) continue;
         // Prefer the closest bar, then the shorter one, so a brief event
         // sitting on top of a long one stays reachable.
         const score = dx + dy + (segments.y1[s] - segments.y0[s]) * 1e-4;

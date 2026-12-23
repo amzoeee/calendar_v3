@@ -119,9 +119,9 @@ export default function BulkEdit({ target, tags, onApplied, onClose }: BulkEditP
     'w-full rounded bg-secondary border border-border px-2.5 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
 
   return (
-    <div className="border border-border rounded-lg p-3 space-y-3 bg-secondary/30">
+    <div className="border border-border rounded-[10px] p-3.5 space-y-3 bg-card">
       {hasRelated && (
-        <div className="space-y-1 text-xs">
+        <div className="space-y-1.5 text-[13px]">
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="radio" checked={!includeRelated} onChange={() => setIncludeRelated(false)} />
             Same name only ({target.exactIds.length.toLocaleString()})
@@ -134,7 +134,7 @@ export default function BulkEdit({ target, tags, onApplied, onClose }: BulkEditP
       )}
 
       <div>
-        <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+        <label className="block text-xs text-muted-foreground mb-1">
           Rename
         </label>
         <input
@@ -145,17 +145,14 @@ export default function BulkEdit({ target, tags, onApplied, onClose }: BulkEditP
           }}
           className={fieldClass}
         />
-        <p className="text-[10px] text-muted-foreground mt-1">
-          {target.renameFrom
-            ? `Replaces “${target.renameFrom}” inside each title.`
-            : includeRelated
-              ? 'Renames same-name events only; the others are just retagged.'
-              : 'Replaces the whole title.'}
-        </p>
+        {/* The one case that isn't a plain rename. */}
+        {!target.renameFrom && includeRelated && (
+          <p className="text-xs text-muted-foreground mt-1">Only same-name events are renamed</p>
+        )}
       </div>
 
       <div>
-        <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+        <label className="block text-xs text-muted-foreground mb-1">
           Tag
         </label>
         <Select
@@ -177,14 +174,14 @@ export default function BulkEdit({ target, tags, onApplied, onClose }: BulkEditP
       <div className="flex justify-end gap-2">
         <button
           onClick={onClose}
-          className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-secondary hover:bg-muted text-foreground transition cursor-pointer"
+          className="px-3 py-1.5 text-[13px] font-medium rounded-lg bg-secondary hover:bg-muted text-foreground transition cursor-pointer"
         >
           Cancel
         </button>
         <button
           onClick={apply}
           disabled={busy || !(renaming || retagging)}
-          className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-3 py-1.5 text-[13px] font-medium rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {busy ? 'Applying…' : 'Apply'}
         </button>

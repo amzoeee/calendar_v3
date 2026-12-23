@@ -143,8 +143,7 @@ export async function timeStats(
     focus = {
       kind: 'tag',
       tag: at(tag.id),
-      subtags: tags.filter((t) => t.parentId === tag.id).map((t) => at(t.id)),
-      withSubtags: opts.includeSubtags,
+      subtags: opts.includeSubtags ? tags.filter((t) => t.parentId === tag.id).map((t) => at(t.id)) : [],
     };
   } else {
     focus = { kind: 'query', q: opts.query ?? '' };
