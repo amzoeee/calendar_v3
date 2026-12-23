@@ -17,7 +17,7 @@ import type { PositionedEvent } from '@/lib/overlap';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
-import EventSearch from '@/app/components/EventSearch';
+import EventSearch from '@/features/search/EventSearch';
 import CalendarViewSwitch from '@/app/components/CalendarViewSwitch';
 import { shiftDateStr } from '@/lib/timezone';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
@@ -435,7 +435,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
           {/* Mobile: agenda list vs. the blocks-only week grid. Two buttons
               rather than one that flips, so which mode you're in is readable
               without first working out what the icon is offering. */}
-          <EventSearch tags={tags} />
+          <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
         </div>
       </div>
 

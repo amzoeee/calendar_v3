@@ -11,7 +11,7 @@ import type { PositionedEvent } from '@/lib/overlap';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
-import EventSearch from '@/app/components/EventSearch';
+import EventSearch from '@/features/search/EventSearch';
 import CalendarViewSwitch from '@/app/components/CalendarViewSwitch';
 import { shiftDateStr } from '@/lib/timezone';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
@@ -273,7 +273,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
           <div className="flex items-center gap-3 shrink-0">
             <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
             <CalendarViewSwitch active="day" date={activeDate} />
-            <EventSearch tags={tags} />
+            <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
           </div>
         </div>
 
