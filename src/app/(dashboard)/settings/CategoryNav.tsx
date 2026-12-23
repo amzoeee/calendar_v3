@@ -69,7 +69,7 @@ export default function CategoryNav({
     <nav
       ref={navRef}
       aria-label="Settings categories"
-      className="sticky top-0 z-10 -mx-4 px-4 py-2 flex gap-1 overflow-x-auto bg-background border-b border-border lg:border-0 lg:top-9 lg:mx-0 lg:p-0 lg:w-46 lg:shrink-0 lg:self-start lg:flex-col lg:gap-0.5 lg:overflow-visible"
+      className="sticky top-0 z-10 -mx-4 px-4 py-2 flex gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden bg-background border-b border-border lg:border-0 lg:top-9 lg:mx-0 lg:p-0 lg:w-46 lg:shrink-0 lg:self-start lg:flex-col lg:gap-0.5 lg:overflow-visible"
     >
       {categories.map(({ id, label }) => (
         <button

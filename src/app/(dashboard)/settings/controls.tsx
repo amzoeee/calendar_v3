@@ -67,7 +67,7 @@ export function FieldRow({ children }: { children: ReactNode }) {
 
 export function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="flex-1 min-w-0 space-y-1.5">
+    <div className="flex-1 min-w-0 flex flex-col gap-1.5">
       <label className="block text-[13px] text-muted-foreground" htmlFor={htmlFor}>
         {label}
       </label>
