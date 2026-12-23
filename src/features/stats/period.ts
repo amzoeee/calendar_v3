@@ -1,4 +1,4 @@
-import { startOfWeek, type WeekStart } from '@/lib/week';
+import { startOfWeek, weekTitle, type WeekStart } from '@/lib/week';
 
 export const PERIODS = ['week', 'month', 'quarter', 'year'] as const;
 export type Period = (typeof PERIODS)[number];
@@ -49,19 +49,15 @@ export function shiftPeriod(date: string, period: Period, n: number): string {
   return toDateStr(new Date(d.getFullYear(), month, Math.min(d.getDate(), lastDay)));
 }
 
-/** "December 13 – 19, 2026", "December 2026", "Oct – Dec 2026", "2026". */
-export function periodTitle({ start, end }: DateRange, period: Period): string {
+/** "December 13 – 19, 2026", "December 2026", "Oct – Dec 2026", "2026". `short` fits a week on a phone. */
+export function periodTitle({ start, end }: DateRange, period: Period, short = false): string {
   const a = parseDateStr(start);
   const b = parseDateStr(end);
   const fmt = (d: Date, options: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-US', options);
-  const year = b.getFullYear();
-  if (period === 'year') return String(year);
+  if (period === 'week') return weekTitle(a, b, short);
   if (period === 'month') return fmt(a, { month: 'long', year: 'numeric' });
-  if (period === 'quarter') return `${fmt(a, { month: 'short' })} – ${fmt(b, { month: 'short' })} ${year}`;
-  if (a.getMonth() === b.getMonth()) return `${fmt(a, { month: 'long', day: 'numeric' })} – ${b.getDate()}, ${year}`;
-  const short = { month: 'short', day: 'numeric' } as const;
-  const startYear = a.getFullYear() === year ? '' : `, ${a.getFullYear()}`;
-  return `${fmt(a, short)}${startYear} – ${fmt(b, short)}, ${year}`;
+  if (period === 'quarter') return `${fmt(a, { month: 'short' })} – ${fmt(b, { month: 'short', year: 'numeric' })}`;
+  return String(b.getFullYear());
 }
 
 /** Every date in the range, in order. */

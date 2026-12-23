@@ -36,6 +36,11 @@ describe('periodTitle', () => {
     expect(title('2026-12-17', 'year')).toBe('2026');
   });
 
+  it('shortens a week for phones', () => {
+    expect(periodTitle(periodRange('2026-12-17', 'week', 0), 'week', true)).toBe('Dec 13 – 19');
+    expect(periodTitle(periodRange('2026-12-31', 'week', 0), 'week', true)).toBe('Dec 27 – Jan 2');
+  });
+
   it('spells out both ends of a week that crosses a month or year', () => {
     expect(title('2026-12-01', 'week')).toBe('Nov 29 – Dec 5, 2026');
     expect(title('2026-12-31', 'week')).toBe('Dec 27, 2026 – Jan 2, 2027');

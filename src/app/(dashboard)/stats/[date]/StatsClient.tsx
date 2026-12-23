@@ -51,6 +51,7 @@ export default function StatsClient({
 }: StatsClientProps) {
   // `active` runs ahead of the rendered page while paging is debounced.
   const { active, navigateTo } = useDateNavigation(date, (d) => statsHref(d, period, weekdaysOnly));
+  const range = periodRange(active, period, weekStart);
   const page = (n: number) => navigateTo(shiftPeriod(active, period, n));
 
   const changePeriod = (next: Period) => {
@@ -103,7 +104,8 @@ export default function StatsClient({
           <ChevronRight className="h-5 w-5" />
         </button>
         <h1 className="flex-1 min-w-0 truncate md:ml-2 text-base md:text-xl font-semibold tracking-tight">
-          {periodTitle(periodRange(active, period, weekStart), period)}
+          <span className="md:hidden">{periodTitle(range, period, true)}</span>
+          <span className="hidden md:inline">{periodTitle(range, period)}</span>
         </h1>
         <StatsViewSwitch active="range" rangeHref={statsHref(active, period, weekdaysOnly)} />
         <div className="w-full md:w-auto flex items-center justify-between gap-3">

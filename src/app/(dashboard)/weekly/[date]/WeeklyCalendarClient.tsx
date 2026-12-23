@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { selectStateOf } from '@/app/components/Select';
-import { startOfWeek, type WeekStart } from '@/lib/week';
+import { startOfWeek, weekTitle, type WeekStart } from '@/lib/week';
 import {
   ChevronLeft,
   ChevronRight,
@@ -127,8 +127,6 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   const prevWeekStr = shiftDateStr(activeWeekStart, -7);
   const nextWeekStr = shiftDateStr(activeWeekStart, 7);
   const titleWeekDates = useMemo(() => getWeekDates(activeWeekStart), [activeWeekStart]);
-  const weekStartStr = titleWeekDates[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const weekEndStr = titleWeekDates[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   // Compact form for the mobile header — "8/2 - 8/8" instead of "Aug 2 - Aug 8, 2026".
   const weekStartCompact = titleWeekDates[0].toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
   const weekEndCompact = titleWeekDates[6].toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
@@ -427,7 +425,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
 
         <h1 className="flex-1 text-sm md:text-xl font-semibold tracking-tight truncate min-w-0 md:ml-2">
           <span className="md:hidden">{weekStartCompact} – {weekEndCompact}</span>
-          <span className="hidden md:inline">{weekStartStr} – {weekEndStr}</span>
+          <span className="hidden md:inline">{weekTitle(titleWeekDates[0], titleWeekDates[6])}</span>
         </h1>
 
         <div className="flex items-center gap-3 md:gap-4 shrink-0">
