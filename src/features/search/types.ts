@@ -19,3 +19,11 @@ export interface SearchPage {
   tags: TagMatch[];
   hasMore: boolean;
 }
+
+/** What search needs from a tag to color its events. */
+export interface SearchTag {
+  id: number;
+  name: string;
+  color: string;
+  parentId: number | null;
+}

@@ -70,7 +70,7 @@ export default function SearchResults({ id, sections, text, at, onHover, onPick,
     <div id={id} role="listbox" aria-label="Search results">
       {sections.map((s) => (
         <div key={s.label} role="group" aria-label={s.label}>
-          <div className="sticky top-0 z-[1] bg-secondary px-2.5 pt-3.5 pb-1.5 text-[13px] font-semibold text-muted-foreground">
+          <div className="sticky top-0 z-[1] bg-(--results-bg,var(--secondary)) px-2.5 pt-3.5 pb-1.5 text-[13px] font-semibold text-muted-foreground">
             {s.label}
           </div>
           {s.rows.map((row, i) => {
@@ -87,7 +87,7 @@ export default function SearchResults({ id, sections, text, at, onHover, onPick,
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseMove={() => n !== at && onHover(n)}
                 onClick={() => onPick(row)}
-                className={`block w-full scroll-mt-10 px-2.5 py-2 rounded-lg text-left text-foreground cursor-pointer ${
+                className={`block w-full scroll-mt-10 min-h-11 md:min-h-0 px-2.5 py-2 rounded-lg text-left text-foreground cursor-pointer ${
                   n === at ? 'bg-primary/15' : ''
                 }`}
               >

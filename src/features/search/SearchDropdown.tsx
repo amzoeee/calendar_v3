@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { nearEnd } from './nearEnd';
 
 const WIDTH = 460;
 const MARGIN = 8;
@@ -43,10 +44,7 @@ export default function SearchDropdown({ anchor, onClose, onNearEnd, children }:
   return createPortal(
     <div
       ref={ref}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) onNearEnd();
-      }}
+      onScroll={(e) => nearEnd(e.currentTarget) && onNearEnd()}
       onWheel={(e) => e.stopPropagation()}
       style={{
         top,
