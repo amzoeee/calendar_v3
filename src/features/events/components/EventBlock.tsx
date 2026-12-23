@@ -28,7 +28,7 @@ export default function EventBlock({
   const topPx = ((ev.top_position || 0) / 60) * zoomLevel;
   const heightPx = ((ev.height || 0) / 60) * zoomLevel;
   const oneLine = heightPx < ONE_LINE_PX;
-  // The day view is wide enough for the time beside the title.
+  // On desktop the day view is wide enough for the time beside the title.
   const inline = density === 'day' && !oneLine;
 
   const color = ev.tag_color || UNTAGGED_COLOR;
@@ -39,8 +39,8 @@ export default function EventBlock({
     <div
       data-event-id={ev.id}
       className={`absolute rounded-[7px] pointer-events-auto select-none cursor-pointer overflow-hidden event-card-clickable text-xs hover:brightness-105 ${text} ${
-        density === 'day' ? 'px-3' : 'px-2'
-      } ${oneLine ? 'flex items-center leading-none' : 'py-1.5 leading-snug'} ${
+        density === 'day' ? 'px-2 md:px-3' : 'px-2'
+      } ${oneLine ? 'flex items-center leading-none' : 'py-1 md:py-1.5 leading-snug'} ${
         highlighted ? 'ring-2 ring-white z-20' : selected ? 'outline-2 outline-offset-2 outline-primary z-20' : ''
       }`}
       style={{
@@ -61,7 +61,7 @@ export default function EventBlock({
           <span className="opacity-85">, {ev.start_time}</span>
         </div>
       ) : (
-        <div className={inline ? 'flex items-baseline gap-2.5' : ''}>
+        <div className={inline ? 'md:flex md:items-baseline md:gap-2.5' : ''}>
           <div className="font-semibold truncate">
             {ev.title}
             {density === 'day' && ev.recurrenceId && (
@@ -70,7 +70,7 @@ export default function EventBlock({
               </span>
             )}
           </div>
-          <div className={`opacity-85 truncate ${inline ? 'shrink-0' : ''}`}>{ev.clock_range}</div>
+          <div className={`opacity-85 truncate text-[11px] md:text-xs ${inline ? 'md:shrink-0' : ''}`}>{ev.clock_range}</div>
         </div>
       )}
     </div>

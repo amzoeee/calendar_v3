@@ -1,6 +1,8 @@
+import { cookies } from 'next/headers';
 import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import WeeklyCalendarClient from './WeeklyCalendarClient';
+import { PHONE_WEEK_COOKIE, parsePhoneWeekLayout } from '@/features/calendar/phoneWeekCookie';
 import { todayForViewer } from '@/lib/server-timezone';
 import { previewPendingMerge } from '@/lib/merge-pending';
 import { shiftDateStr } from '@/lib/timezone';
@@ -67,6 +69,7 @@ export default async function WeeklyPage({ params }: PageProps) {
       tags={dbTags}
       tasksByDay={tasksByDay}
       subtagDisplay={await getSubtagDisplay()}
+      initialPhoneLayout={parsePhoneWeekLayout((await cookies()).get(PHONE_WEEK_COOKIE)?.value)}
     />
   );
 }

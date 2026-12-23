@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef } from 'react';
 import { selectStateOf } from '@/app/components/Select';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,6 +12,12 @@ import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import EventSearch from '@/features/search/EventSearch';
+import PhoneSearch from '@/features/search/PhoneSearch';
+import PhoneCalendarHeader from '@/features/calendar/PhoneCalendarHeader';
+import { savePhoneWeekLayout, type PhoneView } from '@/features/calendar/phoneView';
+import LogButton from '@/features/today/LogButton';
+import { useToday } from '@/app/components/phone/PhoneShell';
+import { startOfWeek, type WeekStart } from '@/lib/week';
 import CalendarViewSwitch from '@/app/components/CalendarViewSwitch';
 import { shiftDateStr } from '@/lib/timezone';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
@@ -21,6 +27,7 @@ import EventEditor from '@/features/events/components/EventEditor';
 import EventBlock from '@/features/events/components/EventBlock';
 import DraftBlock from '@/features/events/components/DraftBlock';
 import NewEventButton from '@/features/events/components/NewEventButton';
+import NowLine from '@/features/events/components/NowLine';
 import ZoomControls from '@/features/events/components/ZoomControls';
 import { useStartNewEvent } from '@/features/events/useStartNewEvent';
 import { useLogGapRequest } from '@/features/events/useLogGapRequest';
@@ -43,17 +50,28 @@ interface Tag {
 
 interface DailyCalendarClientProps {
   date: string;
+  /** 0 = Sunday. */
+  weekStart: WeekStart;
   initialEvents: any[];
   tags: Tag[];
   tasks: CalendarTask[];
   subtagDisplay: SubtagDisplay;
 }
 
-export default function DailyCalendarClient({ date, initialEvents, tags, tasks, subtagDisplay }: DailyCalendarClientProps) {
+// 7am at the default zoom.
+const PHONE_FIRST_SCROLL = 7 * 60 - 10;
+
+export default function DailyCalendarClient({ date, weekStart, initialEvents, tags, tasks, subtagDisplay }: DailyCalendarClientProps) {
   // --- Scroll Restoration ---
   const timelineContainerRef = useRef<HTMLDivElement>(null);
   const { zoomLevel, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
   const editorPopoverRef = useRef<HTMLDivElement>(null);
+
+  const saveScroll = () => {
+    if (timelineContainerRef.current) {
+      localStorage.setItem('calendarScrollPos', String(timelineContainerRef.current.scrollTop));
+    }
+  };
 
   // --- Date navigation ---
   // Paging is debounced: `activeDate` is the day the user has paged to, which
@@ -64,19 +82,24 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
   const { active: activeDate, navigateTo } = useDateNavigation(date, (d) => `/calendar/${d}`);
   const prevDayStr = shiftDateStr(activeDate, -1);
   const nextDayStr = shiftDateStr(activeDate, 1);
+  const today = useToday();
+  const router = useRouter();
+  const goTo = (day: string) => {
+    saveScroll();
+    navigateTo(day);
+  };
+  const changePhoneView = (view: PhoneView) => {
+    if (view === 'day') return;
+    saveScroll();
+    savePhoneWeekLayout(view);
+    router.push(`/weekly/${activeDate}`);
+  };
   const displayDate = new Date(activeDate + 'T00:00:00').toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
   });
-  // Compact form for the mobile header — "Wed 8/5" instead of "Wednesday, August 5, 2026".
-  const displayDateCompact = new Date(activeDate + 'T00:00:00').toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'numeric',
-    day: 'numeric',
-  });
-
   // Restore the timeline's scroll position
   useEffect(() => {
     // Skip scroll restore on a search deep link — the deep-link handler owns the
@@ -84,9 +107,11 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     const isDeepLink =
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('event');
+    // Phones start in the morning; a whole screen of empty night isn't useful.
+    const firstScroll = window.matchMedia('(max-width: 767px)').matches ? PHONE_FIRST_SCROLL : 0;
     const savedScroll = localStorage.getItem('calendarScrollPos');
-    if (!isDeepLink && savedScroll && timelineContainerRef.current) {
-      timelineContainerRef.current.scrollTop = parseInt(savedScroll, 10);
+    if (!isDeepLink && timelineContainerRef.current) {
+      timelineContainerRef.current.scrollTop = savedScroll ? parseInt(savedScroll, 10) : firstScroll;
     }
   }, []);
 
@@ -120,12 +145,6 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [navigateTo, prevDayStr, nextDayStr]);
-
-  const saveScroll = () => {
-    if (timelineContainerRef.current) {
-      localStorage.setItem('calendarScrollPos', String(timelineContainerRef.current.scrollTop));
-    }
-  };
 
   // Positions are in minutes, not pixels, so zooming doesn't recompute them.
   const positionedEvents = useMemo(
@@ -211,14 +230,8 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
   // arrow-key shortcuts above. Suspended while an editor is open so a gesture
   // inside a sheet or modal can't page the day out from under it.
   const swipeRef = useSwipeNavigation<HTMLDivElement>({
-    onSwipeLeft: () => {
-      saveScroll();
-      navigateTo(nextDayStr);
-    },
-    onSwipeRight: () => {
-      saveScroll();
-      navigateTo(prevDayStr);
-    },
+    onSwipeLeft: () => goTo(nextDayStr),
+    onSwipeRight: () => goTo(prevDayStr),
     // Off mid-sweep too, so dragging a held touch sideways can't change the day.
     enabled:
       !editor.isOpen && !dragPreview,
@@ -228,47 +241,46 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
     <div ref={swipeRef} className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
       {/* Main Timeline View */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+        {date === today && <LogButton events={initialEvents} tags={tags} subtagDisplay={subtagDisplay} onLog={startNewEvent} />}
         <NewEventButton onClick={() => startNewEvent(date)} />
 
-        {/* Navigation Header */}
-        <div className="h-14 md:h-16 border-b border-border flex items-center justify-between px-3 md:px-6 gap-2 shrink-0 glass-panel">
-          <div className="flex items-center gap-1 md:gap-1.5">
+        <PhoneCalendarHeader
+          view="day"
+          week={startOfWeek(new Date(activeDate + 'T00:00:00'), weekStart).toLocaleDateString('en-CA')}
+          selected={activeDate}
+          search={<PhoneSearch tags={tags} subtagDisplay={subtagDisplay} />}
+          onView={changePhoneView}
+          onPick={goTo}
+          onPickInStrip={goTo}
+          onTurn={(weeks) => goTo(shiftDateStr(activeDate, weeks * 7))}
+        />
+
+        {/* Desktop header */}
+        <div className="hidden md:flex h-16 border-b border-border items-center justify-between px-6 gap-2 shrink-0 glass-panel">
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={() => {
-                saveScroll();
-                const today = new Date().toLocaleDateString('en-CA');
-                navigateTo(today);
-              }}
-              className="px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-medium rounded-lg bg-card border border-border hover:bg-secondary text-foreground transition cursor-pointer"
+              onClick={() => goTo(new Date().toLocaleDateString('en-CA'))}
+              className="px-3 py-2 text-sm font-medium rounded-lg bg-card border border-border hover:bg-secondary text-foreground transition cursor-pointer"
             >
               Today
             </button>
             <button
-              onClick={() => {
-                saveScroll();
-                navigateTo(prevDayStr);
-              }}
+              onClick={() => goTo(prevDayStr)}
               aria-label="Previous day"
-            className="p-1.5 md:p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
+              className="p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
             >
-              <ChevronLeft className="h-4 w-4 md:h-5 md:w-5" />
+              <ChevronLeft className="h-5 w-5" />
             </button>
             <button
-              onClick={() => {
-                saveScroll();
-                navigateTo(nextDayStr);
-              }}
+              onClick={() => goTo(nextDayStr)}
               aria-label="Next day"
-            className="p-1.5 md:p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
+              className="p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
             >
-              <ChevronRight className="h-4 w-4 md:h-5 md:w-5" />
+              <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
-          <h1 className="flex-1 text-sm md:text-xl font-semibold tracking-tight truncate min-w-0 md:ml-2">
-            <span className="md:hidden">{displayDateCompact}</span>
-            <span className="hidden md:inline">{displayDate}</span>
-          </h1>
+          <h1 className="flex-1 text-xl font-semibold tracking-tight truncate min-w-0 ml-2">{displayDate}</h1>
 
           <div className="flex items-center gap-3 shrink-0">
             <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
@@ -280,7 +292,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
         {/* Tasks due this day, lined up with the events below: the reserved
             scrollbar gutter and 3px match the timeline and EventBlock. */}
         {tasks.length > 0 && (
-          <div className="shrink-0 flex border-b border-border overflow-hidden [scrollbar-gutter:stable]">
+          <div className="hidden md:flex shrink-0 border-b border-border overflow-hidden [scrollbar-gutter:stable]">
             <div className="w-16 shrink-0 border-r border-border flex items-start justify-end pr-3 pt-1.5 text-[11px] text-muted-foreground select-none">
               Tasks
             </div>
@@ -290,22 +302,28 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
           </div>
         )}
 
+        {tasks.length > 0 && (
+          <div className="md:hidden shrink-0 border-b border-border">
+            <CalendarDayTasks date={date} tasks={tasks} plain />
+          </div>
+        )}
+
         {/* Scrollable Timeline Grid */}
         <div
           ref={timelineContainerRef}
-          className="flex-1 overflow-y-auto relative timeline-container"
+          className="flex-1 overflow-y-auto relative timeline-container pb-20 md:pb-0"
           id="timeline-container"
         >
           {/* Timeline Wrapper (24 hours * zoomLevel) */}
           <div className="relative w-full" style={{ height: `${zoomLevel * 24}px` }}>
             
             {/* Hour Labels */}
-            <div className="absolute left-0 top-0 w-16 h-full border-r border-border bg-card/30 flex flex-col z-10 select-none">
+            <div className="absolute left-0 top-0 w-13 md:w-16 h-full border-r border-border bg-card/30 flex flex-col z-10 select-none">
               {Array.from({ length: 24 }).map((_, hour) => {
                 return (
                   <div
                     key={hour}
-                    className="absolute right-3 text-[11px] text-muted-foreground"
+                    className="absolute right-2 md:right-3 whitespace-nowrap text-[11px] text-muted-foreground"
                     style={{ top: `${hour * zoomLevel}px`, transform: 'translateY(-50%)' }}
                   >
                     {hourLabel(hour)}
@@ -318,7 +336,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
             <div
               ref={attachTouch}
               data-day-column={date}
-              className="absolute left-16 right-0 top-0 h-full select-none [-webkit-touch-callout:none]"
+              className="absolute left-13 md:left-16 right-0 top-0 h-full select-none [-webkit-touch-callout:none]"
               {...bindDragCreate(date)}
             >
               {Array.from({ length: 24 }).map((_, hour) => (
@@ -347,7 +365,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
             </div>
 
             {/* Positioned Events Container */}
-            <div className="absolute left-16 right-0 top-0 h-full pointer-events-none">
+            <div className="absolute left-13 right-2 md:left-16 md:right-0 top-0 h-full pointer-events-none">
               {positionedEvents.map((ev) => (
                 <EventBlock
                   key={ev.id}
@@ -359,6 +377,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
                   onOpen={handleOpenEditOverlay}
                 />
               ))}
+              {date === today && <NowLine zoomLevel={zoomLevel} />}
               {draftRange && (
                 <DraftBlock
                   range={draftRange}
