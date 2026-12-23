@@ -5,10 +5,10 @@ import DateInput from '@/app/components/DateInput';
 import { overridePendingDateAction } from '@/features/import/server/actions';
 import { BANNER_OUTLINE } from './bannerButtons';
 
-/** Sits above every page while imported events wait for review. */
+/** Sits above every page while imported events wait for review. Phones get PhoneImportBanner. */
 export default function PendingBanner({ count, todayStr }: { count: number; todayStr: string }) {
   return (
-    <div className="shrink-0 bg-primary/10 border-b border-border px-4 md:px-5 py-2.5 flex flex-col md:flex-row md:items-center gap-3">
+    <div className="shrink-0 bg-primary/10 border-b border-border px-5 py-2.5 hidden md:flex items-center gap-3">
       <div className="flex-1 min-w-0 flex items-center gap-3">
         <Inbox className="h-[18px] w-[18px] text-primary shrink-0" aria-hidden="true" />
         <p className="text-sm text-foreground">
