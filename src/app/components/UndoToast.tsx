@@ -77,14 +77,14 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           // Mobile clears the tab bar; desktop has none.
-          className="fixed left-1/2 -translate-x-1/2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-[70] flex items-center gap-4 px-4 py-3 rounded-lg bg-card border border-border shadow-2xl max-w-[calc(100vw-2rem)]"
+          className="fixed inset-x-4 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-[70] h-12 flex items-center gap-4 px-4 rounded-lg bg-card border border-border shadow-2xl md:max-w-[calc(100vw-2rem)]"
         >
-          <span className="text-sm text-foreground truncate">{toast.message}</span>
+          <span className="flex-1 min-w-0 text-[13px] md:text-sm text-foreground truncate">{toast.message}</span>
           {toast.undo && (
             <button
               onClick={runUndo}
               disabled={busy}
-              className="text-sm font-semibold text-foreground underline underline-offset-2 hover:opacity-80 shrink-0 cursor-pointer disabled:opacity-50"
+              className="text-[13px] md:text-sm font-semibold text-foreground underline underline-offset-2 hover:opacity-80 shrink-0 cursor-pointer disabled:opacity-50"
             >
               {busy ? 'Undoing…' : 'Undo'}
             </button>
