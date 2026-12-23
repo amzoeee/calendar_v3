@@ -1,6 +1,6 @@
 import { Inbox } from 'lucide-react';
-import PendingReview from '@/app/components/PendingReview';
-import ImportActions from '@/app/components/ImportActions';
+import ReviewButton from './ReviewButton';
+import ImportActions from './ImportActions';
 import DateInput from '@/app/components/DateInput';
 import { overridePendingDateAction } from '@/features/import/server/actions';
 import { BANNER_OUTLINE } from './bannerButtons';
@@ -16,7 +16,7 @@ export default function PendingBanner({ count, todayStr }: { count: number; toda
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <PendingReview />
+        <ReviewButton />
         <form action={overridePendingDateAction} className="flex items-center gap-1.5">
           <DateInput
             name="newDate"
