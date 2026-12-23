@@ -18,6 +18,8 @@ interface SelectProps<T extends string | number> {
   className?: string;
   /** For a trigger styled as a heading, whose font size wouldn't suit a list of options. */
   menuFontSize?: string;
+  /** Shown while `value` isn't one of the options. */
+  placeholder?: string;
   id?: string;
   /** Submits the value with a surrounding form. */
   name?: string;
@@ -55,6 +57,7 @@ export default function Select<T extends string | number>({
   onChange,
   className = '',
   menuFontSize,
+  placeholder = '',
   id,
   name,
   disabled,
@@ -283,7 +286,7 @@ export default function Select<T extends string | number>({
         onBlur={close}
         className={`flex items-center justify-between gap-1.5 text-left ${className}`}
       >
-        <span className="truncate">{selected?.label ?? ''}</span>
+        <span className="truncate">{selected?.label ?? placeholder}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`}
         />
