@@ -184,6 +184,7 @@ describe('contrastTextClass', () => {
     expect(contrastTextClass('#ffffff')).toBe('text-black');
     expect(contrastTextClass('#fde68a')).toBe('text-black');
     expect(contrastTextClass('#ffff00')).toBe('text-black');
+    expect(contrastTextClass('#27ae60')).toBe('text-black');
   });
 
   it('accepts a hex without the leading #', () => {

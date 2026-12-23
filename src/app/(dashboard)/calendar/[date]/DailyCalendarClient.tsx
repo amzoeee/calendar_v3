@@ -355,6 +355,7 @@ export default function DailyCalendarClient({ date, initialEvents, tags, tasks, 
                   zoomLevel={zoomLevel}
                   density="day"
                   highlighted={highlightEventId === ev.id}
+                  selected={editor.event?.id === ev.id}
                   onOpen={handleOpenEditOverlay}
                 />
               ))}

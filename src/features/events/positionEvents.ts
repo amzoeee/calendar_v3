@@ -84,10 +84,12 @@ export function positionEventsForDay(
 export function contrastTextClass(hexColor: string): 'text-black' | 'text-white' {
   const hex = hexColor.replace('#', '');
   if (hex.length !== 6) return 'text-white';
-  const r = parseInt(hex.substring(0, 2), 16);
-  const g = parseInt(hex.substring(2, 4), 16);
-  const b = parseInt(hex.substring(4, 6), 16);
-  return (r * 299 + g * 587 + b * 114) / 1000 >= 128 ? 'text-black' : 'text-white';
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(hex.substring(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  // WCAG relative luminance; above 0.179 black has the higher contrast.
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? 'text-black' : 'text-white';
 }
 
 /** "12 AM", "1 PM" for an hour of the day. */
