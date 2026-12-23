@@ -15,9 +15,10 @@ const MAX_LINES = 2;
 
 /**
  * A day's tasks as chips: a checkbox to tick one off and a title that opens
- * it on its board. The overflow line opens the full list.
+ * it on its board. The overflow line opens the full list. `plain` drops the
+ * chips for full-width rows, on the phone day view.
  */
-export default function CalendarDayTasks({ date, tasks }: { date: string; tasks: CalendarTask[] }) {
+export default function CalendarDayTasks({ date, tasks, plain = false }: { date: string; tasks: CalendarTask[]; plain?: boolean }) {
   const router = useRouter();
   const { confirm } = useConfirm();
   const { raiseUndo } = useUndo();
@@ -73,12 +74,12 @@ export default function CalendarDayTasks({ date, tasks }: { date: string; tasks:
 
   const isDone = (task: CalendarTask) => overrides[task.id] ?? task.done;
   const chip = (task: CalendarTask) => (
-    <TaskChip key={task.id} task={task} done={isDone(task)} onToggle={() => toggle(task, !isDone(task))} />
+    <TaskChip key={task.id} task={task} done={isDone(task)} plain={plain} onToggle={() => toggle(task, !isDone(task))} />
   );
   const collapsed = tasks.length > MAX_LINES;
 
   return (
-    <div className="space-y-0.5">
+    <div className={plain ? '' : 'space-y-0.5'}>
       {(collapsed ? tasks.slice(0, MAX_LINES - 1) : tasks).map(chip)}
       {collapsed && (
         <button
@@ -88,7 +89,7 @@ export default function CalendarDayTasks({ date, tasks }: { date: string; tasks:
             const r = e.currentTarget.getBoundingClientRect();
             setListAt({ x: r.left, y: r.bottom + 4 });
           }}
-          className="block w-full truncate rounded px-1.5 py-0.5 text-left text-xs text-muted-foreground hover:bg-secondary/70 hover:text-foreground transition-colors cursor-pointer"
+          className={`block w-full truncate text-left text-muted-foreground ${plain ? 'h-9.5 px-4 text-[13px]' : 'rounded px-1.5 py-0.5 text-xs'} hover:bg-secondary/70 hover:text-foreground transition-colors cursor-pointer`}
         >
           … and {tasks.length - (MAX_LINES - 1)} others
         </button>
@@ -107,25 +108,27 @@ export default function CalendarDayTasks({ date, tasks }: { date: string; tasks:
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="space-y-0.5">{tasks.map(chip)}</div>
+          <div className={plain ? '-mx-4' : 'space-y-0.5'}>{tasks.map(chip)}</div>
         </EditTaskDialog>
       )}
     </div>
   );
 }
 
-function TaskChip({ task, done, onToggle }: { task: CalendarTask; done: boolean; onToggle: () => void }) {
+function TaskChip({ task, done, plain, onToggle }: { task: CalendarTask; done: boolean; plain: boolean; onToggle: () => void }) {
   return (
     <div
       data-calendar-task={task.id}
-      className="flex w-full items-center gap-1 min-w-0 rounded bg-secondary/70 border-l-2 pl-1 pr-1.5 py-0.5 text-xs"
-      style={{ borderLeftColor: task.color ?? 'var(--color-muted-foreground)' }}
+      className={`flex w-full items-center min-w-0 ${
+        plain ? 'h-9.5 gap-2.5 px-4 text-[13px]' : 'gap-1 rounded bg-secondary/70 border-l-2 pl-1 pr-1.5 py-0.5 text-xs'
+      }`}
+      style={plain ? undefined : { borderLeftColor: task.color ?? 'var(--color-muted-foreground)' }}
     >
       <button
         type="button"
         onClick={onToggle}
         aria-label={done ? `Mark “${task.title}” not done` : `Complete “${task.title}”`}
-        className={`shrink-0 h-4 w-4 md:h-3.5 md:w-3.5 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+        className={`shrink-0 ${plain ? 'h-4.5 w-4.5' : 'h-4 w-4 md:h-3.5 md:w-3.5'} rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
           done ? 'bg-muted-foreground border-muted-foreground text-background' : 'border-muted-foreground hover:border-foreground'
         }`}
       >
