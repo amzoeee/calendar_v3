@@ -16,7 +16,7 @@ interface Tag {
 }
 
 const SIZES = {
-  popover: { row: 'grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3', label: 'pt-2', text: 'text-[13px]', height: 'h-8.5', date: 'w-23', time: 'w-20' },
+  popover: { row: 'grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3', label: 'pt-2', text: 'text-[13px]', height: 'h-8.5', date: 'w-24', time: 'w-20' },
   sheet: { row: 'space-y-1.5', label: 'block', text: 'text-sm', height: 'h-10', date: 'w-27', time: 'w-22' },
 };
 
@@ -28,7 +28,7 @@ function EditorFields({ editor, tags, size }: { editor: EventEditorState; tags: 
   const s = SIZES[size];
   const { fields, setField, setWhen } = editor;
   const tagColor = tags.find((t) => t.name === fields.tag)?.color;
-  const small = `${FIELD} ${s.height} px-2 text-center`;
+  const small = `${FIELD} ${s.height} px-1.5 text-center`;
 
   const row = (label: string, control: ReactNode) => (
     <div className={s.row}>
