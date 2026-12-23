@@ -1,5 +1,6 @@
 import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import { isAdmin } from '@/lib/admin';
 import { getBuildInfo } from '@/lib/version';
 import SettingsClient from './SettingsClient';
 import { getWeekStart } from '@/lib/server-week';
@@ -20,6 +21,7 @@ export default async function SettingsPage() {
   return (
     <SettingsClient
       username={session.username}
+      isAdmin={isAdmin(session.username)}
       initialTags={dbTags}
       buildInfo={getBuildInfo()}
       weekStart={await getWeekStart()}

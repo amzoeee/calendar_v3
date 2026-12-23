@@ -17,7 +17,7 @@ export function Section({ id, title, action, children }: { id: string; title: st
   return (
     <section id={id} data-settings-section className="scroll-mt-16 lg:scroll-mt-8">
       <div className="flex items-center justify-between min-h-9.5 mb-3.5">
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-[17px] lg:text-xl font-semibold tracking-tight">{title}</h2>
         {action}
       </div>
       {children}
@@ -40,7 +40,7 @@ export function Group({
   return (
     <div ref={ref} className="border-t border-border pt-5 pb-6 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3 className="text-[15px] font-semibold">{title}</h3>
+        <h3 className="text-sm lg:text-[15px] font-semibold">{title}</h3>
         {action}
       </div>
       {children}
@@ -51,8 +51,8 @@ export function Group({
 /** A label on the left and its control on the right. */
 export function SettingRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="border-t border-border min-h-15 py-2.5 flex items-center justify-between gap-6">
-      <label className="text-[15px]" htmlFor={htmlFor}>
+    <div className="border-t border-border min-h-15 py-2.5 flex items-center justify-between gap-4 lg:gap-6">
+      <label className="text-sm lg:text-[15px]" htmlFor={htmlFor}>
         {label}
       </label>
       {children}
@@ -80,8 +80,10 @@ export function Field({ label, htmlFor, children }: { label: string; htmlFor?: s
 export function ConnectionRow({ name, detail, children }: { name: string; detail?: string; children: ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 min-h-13 py-2 pl-3.5 pr-1.5 rounded-[10px] bg-card">
-      <span className="text-sm font-medium break-all">{name}</span>
-      {detail && <span className="text-[13px] text-muted-foreground">{detail}</span>}
+      <span className="min-w-0 max-sm:flex-1 flex flex-col sm:flex-row sm:items-center gap-x-3">
+        <span className="text-sm font-medium wrap-anywhere">{name}</span>
+        {detail && <span className="text-xs sm:text-[13px] text-muted-foreground">{detail}</span>}
+      </span>
       <div className="ml-auto flex items-center gap-1">{children}</div>
     </li>
   );

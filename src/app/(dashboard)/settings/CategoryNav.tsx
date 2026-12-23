@@ -69,7 +69,7 @@ export default function CategoryNav({
     <nav
       ref={navRef}
       aria-label="Settings categories"
-      className="sticky top-0 z-10 -mx-4 px-4 py-2 flex gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden bg-background border-b border-border lg:border-0 lg:top-9 lg:mx-0 lg:p-0 lg:w-46 lg:shrink-0 lg:self-start lg:flex-col lg:gap-0.5 lg:overflow-visible"
+      className="sticky top-0 z-10 -mx-4 px-2 md:-mx-6 md:px-4 pb-2 md:pt-2 flex gap-0.5 overflow-x-auto [&::-webkit-scrollbar]:hidden bg-background border-b border-border lg:border-0 lg:top-9 lg:mx-0 lg:p-0 lg:w-46 lg:shrink-0 lg:self-start lg:flex-col lg:gap-0.5 lg:overflow-visible"
     >
       {categories.map(({ id, label }) => (
         <button
@@ -77,7 +77,7 @@ export default function CategoryNav({
           type="button"
           onClick={() => jump(id)}
           aria-current={active === id ? 'true' : undefined}
-          className={`shrink-0 h-9.5 px-3 rounded-lg text-left text-sm lg:text-[15px] font-medium transition cursor-pointer ${
+          className={`shrink-0 h-9 lg:h-9.5 px-3 rounded-lg text-left text-[13px] lg:text-[15px] font-medium transition cursor-pointer ${
             active === id
               ? 'bg-secondary text-foreground'
               : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'

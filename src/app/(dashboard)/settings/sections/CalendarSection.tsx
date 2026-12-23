@@ -23,7 +23,7 @@ export default function CalendarSection({ weekStart, subtagDisplay }: { weekStar
   return (
     <Section id="calendar" title="Calendar">
       <SettingRow label="Week starts on" htmlFor="week-start">
-        <div className="w-40 sm:w-50 shrink-0">
+        <div className="w-34 sm:w-50 shrink-0">
           <Select<WeekStart>
             id="week-start"
             value={weekStart}
@@ -34,7 +34,7 @@ export default function CalendarSection({ weekStart, subtagDisplay }: { weekStar
         </div>
       </SettingRow>
       <SettingRow label="Color subtagged events by" htmlFor="subtag-display">
-        <div className="w-40 sm:w-50 shrink-0">
+        <div className="w-34 sm:w-50 shrink-0">
           <Select<SubtagDisplay>
             id="subtag-display"
             value={subtagDisplay}

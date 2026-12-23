@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { changePasswordAction, logoutAction } from '@/features/auth/server/actions';
 import type { BuildInfo } from '@/lib/version';
 import { BUTTON, ErrorText, FIELD, Field, FieldRow, Group, Section, SettingRow } from '../controls';
@@ -82,7 +83,7 @@ function PasswordForm() {
   );
 }
 
-export default function AccountSection({ username, buildInfo }: { username: string; buildInfo: BuildInfo }) {
+export default function AccountSection({ username, isAdmin, buildInfo }: { username: string; isAdmin: boolean; buildInfo: BuildInfo }) {
   return (
     <Section id="account" title="Account">
       <PasswordForm />
@@ -93,6 +94,16 @@ export default function AccountSection({ username, buildInfo }: { username: stri
           </button>
         </form>
       </SettingRow>
+      {/* The sidebar has this on desktop. */}
+      {isAdmin && (
+        <div className="md:hidden">
+          <SettingRow label="Admin">
+            <Link href="/admin" className={`${BUTTON} inline-flex items-center`}>
+              Open
+            </Link>
+          </SettingRow>
+        </div>
+      )}
       <p className="mt-7 text-[13px] text-muted-foreground">
         Version{' '}
         {buildInfo.commitUrl && buildInfo.shortCommit ? (
