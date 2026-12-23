@@ -15,17 +15,14 @@ import { isInsideModal, useConfirm } from '@/app/components/ConfirmDialog';
 import { selectStateOf } from '@/app/components/Select';
 import { useUndo } from '@/app/components/UndoToast';
 import type { PositionedEvent } from '@/lib/overlap';
+import { changeWhen, isOvernight, type WhenFields } from './whenFields';
 import { formatDateInputValue, formatTimeInputValue, getBrowserTimeZone, pacificDbStringToDate } from '@/lib/timezone';
 import { deletedEventsMessage } from '@/lib/undoMessages';
 
-export interface EditFields {
+export interface EditFields extends WhenFields {
   title: string;
   tag: string;
   desc: string;
-  startDate: string;
-  startTime: string;
-  endDate: string;
-  endTime: string;
 }
 
 const EMPTY: EditFields = { title: '', tag: '', desc: '', startDate: '', startTime: '', endDate: '', endTime: '' };
@@ -44,7 +41,8 @@ export function useEventEditor({ beforeMutate }: { beforeMutate?: () => void } =
   const { raiseUndo } = useUndo();
   const [event, setEvent] = useState<PositionedEvent | null>(null);
   const [isNew, setIsNew] = useState(false);
-  const [fields, setFields] = useState<EditFields>(EMPTY);
+  const [{ fields }, setForm] = useState({ fields: EMPTY, overnight: false });
+  const setFields = (next: EditFields) => setForm({ fields: next, overnight: isOvernight(next) });
 
   const open = (ev: PositionedEvent) => {
     const start = pacificDbStringToDate(ev.startDatetime);
@@ -63,7 +61,7 @@ export function useEventEditor({ beforeMutate }: { beforeMutate?: () => void } =
   };
 
   /** Opens a blank draft over a browser-local range. */
-  const openNew = (range: Pick<EditFields, 'startDate' | 'startTime' | 'endDate' | 'endTime'>) => {
+  const openNew = (range: WhenFields) => {
     setEvent(null);
     setIsNew(true);
     setFields({ ...EMPTY, ...range });
@@ -74,8 +72,11 @@ export function useEventEditor({ beforeMutate }: { beforeMutate?: () => void } =
     setIsNew(false);
   };
 
-  const setField = <K extends keyof EditFields>(key: K, value: EditFields[K]) =>
-    setFields((f) => ({ ...f, [key]: value }));
+  const setField = (key: 'title' | 'tag' | 'desc', value: string) =>
+    setForm((f) => ({ ...f, fields: { ...f.fields, [key]: value } }));
+
+  const setWhen = (key: keyof WhenFields, value: string) =>
+    setForm((f) => changeWhen(f.fields, f.overnight, key, value));
 
   const restore = async (deleted: DeletedEvents) => {
     beforeMutate?.();
@@ -202,7 +203,7 @@ export function useEventEditor({ beforeMutate }: { beforeMutate?: () => void } =
     };
   }, [isOpen]);
 
-  return { event, isNew, isOpen, fields, setField, open, openNew, close, save, remove, copy };
+  return { event, isNew, isOpen, fields, setField, setWhen, open, openNew, close, save, remove, copy };
 }
 
 export type EventEditorState = ReturnType<typeof useEventEditor>;
