@@ -1,54 +1,25 @@
 'use client';
 
-import { clockLabel } from '@/lib/clockLabel';
-import { useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { positionEventsForDay, type EventRowLike } from '@/features/events/positionEvents';
-import { summarizeDay } from '@/features/today/summarizeDay';
-import { useMinuteClock } from '@/lib/useMinuteClock';
+import type { EventRowLike } from '@/features/events/positionEvents';
+import { useTodaySummary, type TagRows } from '@/features/today/useTodaySummary';
+import { clockLabel } from '@/lib/clockLabel';
 import type { SubtagDisplay } from '@/lib/tags';
 
 const DAY_MIN = 24 * 60;
+const pct = (min: number) => `${(min / DAY_MIN) * 100}%`;
 
 /** Today's logged time as one 24-hour strip, with a shortcut to log the gap up to now. */
-export default function TodaySoFar({
-  events,
-  tags,
-  subtagDisplay,
-}: {
-  events: EventRowLike[];
-  tags: Parameters<typeof positionEventsForDay>[2];
-  subtagDisplay: SubtagDisplay;
-}) {
-  const now = useMinuteClock();
+export default function TodaySoFar({ events, tags, subtagDisplay }: { events: EventRowLike[]; tags: TagRows; subtagDisplay: SubtagDisplay }) {
+  const summary = useTodaySummary(events, tags, subtagDisplay);
   const router = useRouter();
   const pathname = usePathname();
+  if (!summary) return null;
+  const { gap } = summary;
 
-  const summary = useMemo(() => {
-    if (!now) return null;
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const spans = positionEventsForDay(
-      events.filter((e) => !e.isPending),
-      day,
-      tags,
-      subtagDisplay,
-    ).map((e) => ({
-      startMin: e.top_position ?? 0,
-      endMin: (e.top_position ?? 0) + (e.height ?? 0),
-      color: e.tag_color ?? '',
-    }));
-    return summarizeDay(spans, now.getHours() * 60 + now.getMinutes());
-  }, [now, events, tags, subtagDisplay]);
-
-  if (!now || !summary) return null;
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const gapStart = summary.lastEndMin ?? 0;
-  const pct = (min: number) => `${(min / DAY_MIN) * 100}%`;
-
-  const logGap = () => {
+  const logGap = (startMin: number) => {
     const view = pathname.startsWith('/weekly') ? 'weekly' : 'calendar';
-    const today = now.toLocaleDateString('en-CA');
-    router.push(`/${view}/${today}?log=${gapStart}&at=${Date.now()}`);
+    router.push(`/${view}/${summary.today}?log=${startMin}&at=${Date.now()}`);
   };
 
   return (
@@ -65,15 +36,15 @@ export default function TodaySoFar({
             style={{ left: pct(s.startMin), width: pct(s.endMin - s.startMin), backgroundColor: s.color }}
           />
         ))}
-        <div className="absolute -inset-y-0.5 w-0.5 bg-primary" style={{ left: pct(nowMin) }} />
+        <div className="absolute -inset-y-0.5 w-0.5 bg-primary" style={{ left: pct(summary.nowMin) }} />
       </div>
-      {nowMin - gapStart >= 5 && (
+      {gap && (
         <button
           type="button"
-          onClick={logGap}
+          onClick={() => logGap(gap.startMin)}
           className="w-full h-9 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary transition cursor-pointer"
         >
-          Log {clockLabel(gapStart)} to now
+          Log {clockLabel(gap.startMin)} to now
         </button>
       )}
     </section>
