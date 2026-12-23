@@ -18,11 +18,11 @@ export default function PeriodRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 md:gap-4">
+    <div className="flex items-center gap-2.5 md:gap-4">
       <Link
         href={href}
         className={`w-12 md:w-18 shrink-0 whitespace-nowrap hover:text-foreground hover:underline underline-offset-4 ${
-          compact ? 'text-xs' : 'text-[13px]'
+          compact ? 'text-xs' : 'text-xs md:text-[13px]'
         } ${current ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}
       >
         {label}
@@ -30,7 +30,7 @@ export default function PeriodRow({
       <div className={`relative flex-1 min-w-0 bg-card overflow-hidden ${compact ? 'h-4 rounded' : 'h-8.5 rounded-md'}`}>
         {children}
       </div>
-      <span className={`w-11 md:w-16 shrink-0 text-right font-semibold ${compact ? 'text-xs' : 'text-sm'}`}>{total}</span>
+      <span className={`w-11 md:w-16 shrink-0 text-right font-semibold ${compact ? 'text-xs' : 'text-[13px] md:text-sm'}`}>{total}</span>
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
 import SegmentedControl from '@/app/components/SegmentedControl';
-import StatsViewSwitch from '@/app/components/StatsViewSwitch';
+import PhoneHeader, { PHONE_ICON_BUTTON } from '@/app/components/phone/PhoneHeader';
+import PhoneTodayButton from '@/app/components/phone/PhoneTodayButton';
 import DayRibbons from '@/features/stats/components/DayRibbons';
 import HoursByTag from '@/features/stats/components/HoursByTag';
 import SpanBars from '@/features/stats/components/SpanBars';
@@ -89,7 +90,22 @@ export default function StatsClient({
 
   return (
     <div ref={swipeRef} className="flex-1 min-h-0 flex flex-col">
-      <header className="shrink-0 border-b border-border px-3 md:px-6 py-3 flex flex-wrap items-center gap-x-1 gap-y-3">
+      <header className="md:hidden shrink-0 border-b border-border pb-3">
+        <PhoneHeader title={periodTitle(range, period, true)}>
+          {(today < range.start || today > range.end) && <PhoneTodayButton today={today} onClick={() => navigateTo(today)} />}
+          <button type="button" onClick={() => page(-1)} aria-label={`Previous ${period}`} className={PHONE_ICON_BUTTON}>
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button type="button" onClick={() => page(1)} aria-label={`Next ${period}`} className={PHONE_ICON_BUTTON}>
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </PhoneHeader>
+        <div className="px-4">
+          <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={changePeriod} stretch />
+        </div>
+      </header>
+
+      <header className="hidden md:flex shrink-0 border-b border-border px-6 py-3 items-center gap-1">
         <button
           type="button"
           onClick={() => navigateTo(today)}
@@ -103,23 +119,19 @@ export default function StatsClient({
         <button type="button" onClick={() => page(1)} aria-label={`Next ${period}`} className={ARROW}>
           <ChevronRight className="h-5 w-5" />
         </button>
-        <h1 className="flex-1 min-w-0 truncate md:ml-2 text-base md:text-xl font-semibold tracking-tight">
-          <span className="md:hidden">{periodTitle(range, period, true)}</span>
-          <span className="hidden md:inline">{periodTitle(range, period)}</span>
-        </h1>
-        <StatsViewSwitch active="range" rangeHref={statsHref(active, period, weekdaysOnly)} />
-        <div className="w-full md:w-auto flex items-center justify-between gap-3">
-          <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={changePeriod} />
-          {/* The sidebar has this on desktop. */}
-          <WeekdaysOnlyToggle className="md:hidden text-[13px] gap-1.5!" />
-        </div>
+        <h1 className="flex-1 min-w-0 truncate ml-2 text-xl font-semibold tracking-tight">{periodTitle(range, period)}</h1>
+        <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={changePeriod} />
       </header>
 
       {/* `min-h-0` keeps the scroll here rather than on <main>, whose scrollbar phones draw themselves. */}
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
-        <div className="px-4 py-6 md:px-9 md:py-8 space-y-12">
+        <div className="px-4 py-6 md:px-9 md:py-8 space-y-10 md:space-y-12">
           <section className="space-y-4.5">
-            <h2 className="text-lg font-semibold">Your {period}</h2>
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-base md:text-lg font-semibold">Your {period}</h2>
+              {/* The sidebar has this on desktop. */}
+              <WeekdaysOnlyToggle className="md:hidden text-xs gap-1.5! text-muted-foreground" />
+            </div>
             {stats.days && (
               <DayRibbons days={stats.days} today={today} compact={period === 'month'} style={style} tipProps={tipProps} />
             )}

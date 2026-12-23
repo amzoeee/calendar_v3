@@ -17,7 +17,7 @@ let lastMode: HoursMode | undefined;
 
 function Row({ name, color, hours, share, nested }: { name: string; color: string; hours: number; share: number; nested: boolean }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_5rem_3.5rem] sm:grid-cols-[12.5rem_minmax(0,1fr)_4.5rem] items-center gap-3 sm:gap-5 h-10 border-b border-border text-sm">
+    <div className="grid grid-cols-[minmax(0,1fr)_5rem_3.5rem] sm:grid-cols-[12.5rem_minmax(0,1fr)_4.5rem] items-center gap-3 sm:gap-5 h-10 border-b border-border text-[13px] sm:text-sm">
       <span className={`flex items-center gap-2.5 min-w-0 ${nested ? 'pl-5 text-muted-foreground' : ''}`}>
         <span className="h-2.5 w-2.5 rounded-[3px] shrink-0" style={{ backgroundColor: color }} />
         <span className="truncate">{name}</span>
@@ -65,7 +65,7 @@ export default function HoursByTag({
   return (
     <section className="space-y-3.5">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">Hours by tag</h2>
+        <h2 className="text-base md:text-lg font-semibold">Hours by tag</h2>
         <SegmentedControl label="Hours by tag" options={MODES} value={mode} onChange={changeMode} />
       </div>
       {groups.length === 0 ? (

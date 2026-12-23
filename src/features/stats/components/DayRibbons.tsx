@@ -36,9 +36,9 @@ export default function DayRibbons({
 
   return (
     <div className={compact ? 'space-y-1' : 'space-y-2.5'}>
-      <div className="flex gap-3 md:gap-4" aria-hidden="true">
+      <div className="flex gap-2.5 md:gap-4" aria-hidden="true">
         <div className="w-12 md:w-18 shrink-0" />
-        <div className="relative flex-1 h-4 text-xs text-muted-foreground">
+        <div className="relative flex-1 h-4 text-[11px] md:text-xs text-muted-foreground">
           {TICKS.map((t) => (
             <span key={t.at} className="absolute" style={{ left: pct(t.at * 60), transform: `translateX(${t.shift})` }}>
               {t.label}

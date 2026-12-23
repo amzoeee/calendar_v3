@@ -49,7 +49,7 @@ export default function WeeklyTrend({
   return (
     <section className="space-y-4.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h2 className="text-lg font-semibold">Last {trendLabel(count)}</h2>
+        <h2 className="text-base md:text-lg font-semibold">Last {trendLabel(count)}</h2>
         <SegmentedControl label="Weeks shown" options={OPTIONS} value={count} onChange={changeCount} />
       </div>
       <div className={`flex items-end ${count <= 12 ? 'gap-1.5 md:gap-4' : 'gap-0.5 md:gap-1.5'}`}>
