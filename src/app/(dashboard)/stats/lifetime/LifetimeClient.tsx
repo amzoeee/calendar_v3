@@ -174,7 +174,10 @@ export default function LifetimeClient({ data: allData, tags, todayStr, weekStar
     }
     const ps = index.parts[focus.title];
     const from = focus.part ?? (ps.length === 1 ? ps[0] : null);
-    return { label: from ?? data.titles[focus.title], exactIds, relatedIds, renameFrom: from, renameMode: 'word' };
+    const title = data.titles[focus.title];
+    // `from` is lowercase; when it's the whole title, start from how it's written.
+    const label = from === null || from === index.keys[focus.title] ? title : from;
+    return { label, exactIds, relatedIds, renameFrom: from, renameMode: 'word' };
   }, [focus, levels, index, data]);
 
   const { raiseUndo } = useUndo();
