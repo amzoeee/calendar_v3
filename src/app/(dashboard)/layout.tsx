@@ -102,7 +102,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
   const subtagDisplay = await getSubtagDisplay();
 
   return (
-    <div className="flex h-dvh bg-background text-foreground overflow-hidden">
+    <div data-app-shell className="flex h-dvh bg-background text-foreground overflow-hidden">
       <TimezoneSync />
       <PageViewTracker />
       <PendingSync count={pendingCount} />
