@@ -1,30 +1,27 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { startTransition, useOptimistic } from 'react';
+import { useRouter } from 'next/navigation';
 import { track } from '@/lib/track';
-import { WEEKDAYS_ONLY_PARAM } from '../href';
+import { WEEKDAYS_ONLY_COOKIE } from '../weekdaysOnly';
 
-const STATS_DATE_PAGE = /^\/stats\/\d{4}-/;
-
-/** Leaves weekends out of the stats. Shows only on the Stats page. */
-export default function WeekdaysOnlyToggle({ className = '' }: { className?: string }) {
+/** Leaves weekends out of the stats. */
+export default function WeekdaysOnlyToggle({ on }: { on: boolean }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  if (!STATS_DATE_PAGE.test(pathname)) return null;
+  const [checked, setChecked] = useOptimistic(on);
 
-  const on = params.get(WEEKDAYS_ONLY_PARAM) === 'true';
-  const toggle = () => {
-    track('stats.weekdays_only', { on: !on });
-    const next = new URLSearchParams(params);
-    if (on) next.delete(WEEKDAYS_ONLY_PARAM);
-    else next.set(WEEKDAYS_ONLY_PARAM, 'true');
-    router.push(`${pathname}?${next}`);
-  };
+  const toggle = () =>
+    startTransition(() => {
+      const next = !checked;
+      track('stats.weekdays_only', { on: next });
+      setChecked(next);
+      document.cookie = `${WEEKDAYS_ONLY_COOKIE}=${next ? 1 : 0}; path=/; max-age=31536000; SameSite=Lax`;
+      router.refresh();
+    });
 
   return (
-    <label className={`flex items-center gap-2.5 text-sm cursor-pointer select-none ${className}`}>
-      <input type="checkbox" checked={on} onChange={toggle} className="h-4 w-4 accent-primary cursor-pointer" />
+    <label className="flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-muted-foreground cursor-pointer select-none">
+      <input type="checkbox" checked={checked} onChange={toggle} className="h-4 w-4 accent-primary cursor-pointer" />
       Weekdays only
     </label>
   );

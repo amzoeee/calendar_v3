@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { parsePeriod, parseDateStr } from '@/features/stats/period';
 import { getStats } from '@/features/stats/server/getStats';
 import { parseTrendWeeks, TREND_WEEKS_COOKIE } from '@/features/stats/trend';
+import { parseWeekdaysOnly, WEEKDAYS_ONLY_COOKIE } from '@/features/stats/weekdaysOnly';
 import { getTags } from '@/features/tags/server/queries';
 import { getSession, SIGNED_OUT_PATH } from '@/lib/auth';
 import { getViewerTimeZone, todayForViewer } from '@/lib/server-timezone';
@@ -12,7 +13,7 @@ import StatsClient from './StatsClient';
 
 interface PageProps {
   params: Promise<{ date: string }>;
-  searchParams: Promise<{ weekdays_only?: string; period?: string }>;
+  searchParams: Promise<{ period?: string }>;
 }
 
 const isRealDate = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(parseDateStr(date).getTime());
@@ -27,9 +28,9 @@ export default async function StatsPage({ params, searchParams }: PageProps) {
   if (!isRealDate(date)) redirect(`/stats/${today}`);
 
   const period = parsePeriod(search.period);
-  const weekdaysOnly = search.weekdays_only === 'true';
   const weekStart = await getWeekStart();
   const cookieStore = await cookies();
+  const weekdaysOnly = parseWeekdaysOnly(cookieStore.get(WEEKDAYS_ONLY_COOKIE)?.value);
 
   const stats = await getStats({
     userId: session.userId,

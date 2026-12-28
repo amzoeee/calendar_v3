@@ -53,13 +53,13 @@ export default function StatsClient({
   initialTrendWeeks,
 }: StatsClientProps) {
   // `active` runs ahead of the rendered page while paging is debounced.
-  const { active, navigateTo } = useDateNavigation(date, (d) => statsHref(d, period, weekdaysOnly));
+  const { active, navigateTo } = useDateNavigation(date, (d) => statsHref(d, period));
   const range = periodRange(active, period, weekStart);
   const page = (n: number) => navigateTo(shiftPeriod(active, period, n));
 
   const changePeriod = (next: Period) => {
     track('stats.preset', { preset: next });
-    navigateTo(active, statsHref(active, next, weekdaysOnly));
+    navigateTo(active, statsHref(active, next));
   };
 
   useEffect(() => {
@@ -84,7 +84,7 @@ export default function StatsClient({
 
   const style = useTagStyle(tags);
   const { tipProps, tip } = useHoverTip();
-  const weekHref = (start: string) => statsHref(start, 'week', weekdaysOnly);
+  const weekHref = (start: string) => statsHref(start, 'week');
 
   // One week shows its own total; longer periods show an average week.
   const perDay = stats.loggedDays ? 1 / stats.loggedDays : 0;
@@ -117,8 +117,7 @@ export default function StatsClient({
           <section className="space-y-4.5">
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-base md:text-lg font-semibold">Your {period}</h2>
-              {/* The sidebar has this on desktop. */}
-              <WeekdaysOnlyToggle className="md:hidden text-xs gap-1.5! text-muted-foreground" />
+              <WeekdaysOnlyToggle on={weekdaysOnly} />
             </div>
             {stats.days && (
               <DayRibbons days={stats.days} today={today} compact={period === 'month'} style={style} tipProps={tipProps} />
@@ -128,7 +127,7 @@ export default function StatsClient({
                 spans={stats.spans}
                 unit={period === 'year' ? 'month' : 'week'}
                 today={today}
-                hrefOf={(start) => statsHref(start, period === 'year' ? 'month' : 'week', weekdaysOnly)}
+                hrefOf={(start) => statsHref(start, period === 'year' ? 'month' : 'week')}
                 style={style}
                 tipProps={tipProps}
               />
