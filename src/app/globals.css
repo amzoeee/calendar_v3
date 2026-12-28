@@ -42,14 +42,6 @@
   }
 }
 
-/* The app fills the screen, so on tablets dragging the sidebar or a header
-   would bounce the whole page. Phones keep pull-to-refresh. */
-@media (width >= 48rem) {
-  html:has([data-app-shell]) {
-    overscroll-behavior: none;
-  }
-}
-
 body {
   background-color: var(--background);
   color: var(--foreground);
