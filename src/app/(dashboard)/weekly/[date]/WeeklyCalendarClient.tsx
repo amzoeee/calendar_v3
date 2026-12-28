@@ -360,7 +360,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
       {/* Scrollable timeline area — desktop only */}
       <div
         ref={timelineContainerRef}
-        className="hidden md:block flex-1 overflow-y-auto overscroll-y-none relative timeline-container"
+        className="hidden md:block flex-1 overflow-y-auto relative timeline-container"
         id="timeline-container"
       >
         {/* Weekly grid wrapper */}

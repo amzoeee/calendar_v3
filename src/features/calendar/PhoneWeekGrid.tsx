@@ -99,7 +99,7 @@ export default function PhoneWeekGrid({
   useEffect(() => onSweepChange(sweeping), [sweeping, onSweepChange]);
 
   return (
-    <div ref={gridRef} {...gridProps} data-phone-week-grid className="md:hidden flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-none">
+    <div ref={gridRef} {...gridProps} data-phone-week-grid className="md:hidden flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
       <div className="relative flex" style={{ height: zoom * 24 }}>
         <div className="relative w-9 shrink-0 border-r border-border select-none">
           {HOURS.slice(1).map((h) => (
