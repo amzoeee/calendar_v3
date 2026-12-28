@@ -20,7 +20,6 @@ function formatLastUsed(iso: string | null): string {
 }
 
 const subscribeNever = () => () => {};
-const subscribeNever = () => () => { };
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
