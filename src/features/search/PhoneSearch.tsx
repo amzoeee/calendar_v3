@@ -16,32 +16,31 @@ interface Props {
   subtagDisplay: SubtagDisplay;
 }
 
-function SearchScreen({ tags, subtagDisplay, onClose }: Props & { onClose: () => void }) {
+function SearchPopup({ tags, subtagDisplay, onClose }: Props & { onClose: () => void }) {
   const box = useSearchBox({ onClose });
   return (
     <Overlay
       variant="none"
       onClose={onClose}
       aria-label="Search events"
-      className="relative w-full flex flex-col bg-background [--results-bg:var(--background)]"
+      layerClassName="items-start"
+      // Short enough that the results end above the keyboard.
+      className="relative mt-2 mx-2 w-full max-h-[54dvh] flex flex-col rounded-xl bg-secondary border border-border shadow-2xl overflow-hidden"
     >
-      <div className="shrink-0 h-14 flex items-center gap-1 pl-4 pr-1.5">
-        <SearchField box={box} shown={box.active} autoFocus className="flex-1 min-w-0 h-10" />
-        <button type="button" onClick={onClose} className="shrink-0 h-10 px-2.5 text-[13px] font-medium cursor-pointer">
-          Cancel
-        </button>
-      </div>
-      <div
-        onScroll={(e) => nearEnd(e.currentTarget) && box.loadMore()}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-1.5 pb-6"
-      >
-        {box.active && <SearchBody box={box} tags={tags} subtagDisplay={subtagDisplay} />}
-      </div>
+      <SearchField box={box} shown={box.active} autoFocus className="shrink-0 h-11 m-2" />
+      {box.active && (
+        <div
+          onScroll={(e) => nearEnd(e.currentTarget) && box.loadMore()}
+          className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2"
+        >
+          <SearchBody box={box} tags={tags} subtagDisplay={subtagDisplay} />
+        </div>
+      )}
     </Overlay>
   );
 }
 
-/** Event search on phones: an icon that opens it full screen. */
+/** Event search on phones: an icon that opens it in a popup. */
 export default function PhoneSearch(props: Props) {
   const [open, setOpen] = useState(false);
   return (
@@ -49,7 +48,7 @@ export default function PhoneSearch(props: Props) {
       <button type="button" onClick={() => setOpen(true)} aria-label="Search events" className={PHONE_ICON_BUTTON}>
         <Search className="h-5 w-5" />
       </button>
-      {open && <SearchScreen {...props} onClose={() => setOpen(false)} />}
+      {open && <SearchPopup {...props} onClose={() => setOpen(false)} />}
     </>
   );
 }
