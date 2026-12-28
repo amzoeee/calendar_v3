@@ -12,7 +12,6 @@ import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import EventSearch from '@/features/search/EventSearch';
-import PhoneSearch from '@/features/search/PhoneSearch';
 import PhoneCalendarHeader from '@/features/calendar/PhoneCalendarHeader';
 import { savePhoneWeekLayout, type PhoneView } from '@/features/calendar/phoneView';
 import LogButton from '@/features/today/LogButton';
@@ -253,7 +252,6 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
           view="day"
           week={startOfWeek(new Date(activeDate + 'T00:00:00'), weekStart).toLocaleDateString('en-CA')}
           selected={activeDate}
-          search={<PhoneSearch tags={tags} subtagDisplay={subtagDisplay} />}
           onView={changePhoneView}
           onPick={goTo}
           onPickInStrip={goTo}

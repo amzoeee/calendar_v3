@@ -13,7 +13,6 @@ import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import EventSearch from '@/features/search/EventSearch';
-import PhoneSearch from '@/features/search/PhoneSearch';
 import PhoneCalendarHeader from '@/features/calendar/PhoneCalendarHeader';
 import PhoneWeekGrid from '@/features/calendar/PhoneWeekGrid';
 import PhoneWeekList from '@/features/calendar/PhoneWeekList';
@@ -261,7 +260,6 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
         view={phoneLayout}
         week={activeWeekStart}
         selected={settled ? listDay.day : null}
-        search={<PhoneSearch tags={tags} subtagDisplay={subtagDisplay} />}
         onView={changePhoneView}
         onPick={(day) => (settled && dayStrs.includes(day) ? setListDay({ day }) : goToWeekOf(day))}
         onPickInStrip={(day) => {

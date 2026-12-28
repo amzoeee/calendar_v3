@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { PHONE_ICON_BUTTON } from '@/app/components/phone/PhoneHeader';
+import { PHONE_ICON_BUTTON } from '@/app/components/phone/phoneIconButton';
 
 /** Settings has no tab of its own on phones, so this goes back to where it was opened. */
 export default function PhoneSettingsHeader() {

@@ -150,7 +150,14 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       </SidebarShell>
 
       {/* Main Content Pane */}
-      <PhoneShell username={session.username} todayStr={todayStr} weekStart={weekStart} pendingCount={pendingCount}>
+      <PhoneShell
+        username={session.username}
+        todayStr={todayStr}
+        weekStart={weekStart}
+        pendingCount={pendingCount}
+        tags={tags}
+        subtagDisplay={subtagDisplay}
+      >
         <UndoProvider>
           <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
             <PhoneTopBar />

@@ -2,14 +2,20 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import PhoneSearch from '@/features/search/PhoneSearch';
 import { usePhoneShell } from './PhoneShell';
 
-export const PHONE_ICON_BUTTON =
-  'shrink-0 h-10 w-9.5 grid place-items-center rounded-lg text-foreground active:bg-secondary cursor-pointer';
-
-/** The top row on phones: a title, the page's own controls, and the way to Settings. */
-export default function PhoneHeader({ title, children }: { title: ReactNode; children?: ReactNode }) {
-  const { username } = usePhoneShell();
+/** The top row on phones: a title, the page's own controls, event search, and the way to Settings. */
+export default function PhoneHeader({
+  title,
+  search = true,
+  children,
+}: {
+  title: ReactNode;
+  search?: boolean;
+  children?: ReactNode;
+}) {
+  const { username, tags, subtagDisplay } = usePhoneShell();
   return (
     <div className="md:hidden shrink-0 h-13 flex items-center gap-0.5 pl-2 pr-3">
       <div className="flex-1 min-w-0 flex items-center">
@@ -20,6 +26,7 @@ export default function PhoneHeader({ title, children }: { title: ReactNode; chi
         )}
       </div>
       {children}
+      {search && <PhoneSearch tags={tags} subtagDisplay={subtagDisplay} />}
       <Link
         href="/settings"
         aria-label="Settings"

@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import PhoneHeader from '@/app/components/phone/PhoneHeader';
 import { useToday } from '@/app/components/phone/PhoneShell';
 import PhoneTodayButton from '@/app/components/phone/PhoneTodayButton';
@@ -16,7 +15,6 @@ export default function PhoneCalendarHeader({
   view,
   week,
   selected,
-  search,
   onView,
   onPick,
   onPickInStrip,
@@ -27,7 +25,6 @@ export default function PhoneCalendarHeader({
   week: string;
   /** The day on screen, when there is one. */
   selected: string | null;
-  search: ReactNode;
   onView: (view: PhoneView) => void;
   /** From the date picker or the Today button. */
   onPick: (day: string) => void;
@@ -52,7 +49,6 @@ export default function PhoneCalendarHeader({
       >
         {!onToday && <PhoneTodayButton today={today} onClick={() => onPick(today)} />}
         <PhoneViewSwitch view={view} onChange={onView} />
-        {search}
       </PhoneHeader>
       <div className="border-b border-border">
         <WeekStrip first={week} selected={view === 'week' ? null : selected} onPick={onPickInStrip} onTurn={onTurn} gutter={view === 'week'} />

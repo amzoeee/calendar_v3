@@ -11,7 +11,7 @@ export default function PhoneTopBar() {
   const title = TITLES[usePathname().split('/')[1]];
   return title ? (
     <div className="md:hidden border-b border-border">
-      <PhoneHeader title={title} />
+      <PhoneHeader title={title} search={false} />
     </div>
   ) : null;
 }
