@@ -58,7 +58,7 @@ export default function SettingsClient({
       <div ref={scrollerRef} className="flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 md:px-6 pb-10 lg:p-9 lg:flex lg:gap-14">
           <CategoryNav categories={CATEGORIES} scrollerRef={scrollerRef} />
-          <div className="flex-1 min-w-0 max-w-180 pt-6 lg:pt-0 space-y-14">
+          <div className="flex-1 min-w-0 max-w-180 pt-6 lg:pt-0 space-y-10">
             <CalendarSection weekStart={weekStart} subtagDisplay={subtagDisplay} />
             <TagsSection initialTags={initialTags} />
             <ImportExportSection tags={initialTags} />

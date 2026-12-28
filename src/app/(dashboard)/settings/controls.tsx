@@ -38,7 +38,7 @@ export function Group({
   ref?: Ref<HTMLDivElement>;
 }) {
   return (
-    <div ref={ref} className="border-t border-border pt-5 pb-6 space-y-3.5">
+    <div ref={ref} className="border-t border-border pt-5 pb-6 last:pb-0 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h3 className="text-sm lg:text-[15px] font-semibold">{title}</h3>
         {action}
