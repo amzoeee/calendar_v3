@@ -28,12 +28,13 @@ export default function EventSearch({ tags, subtagDisplay }: { tags: SearchTag[]
   const shown = open && box.active;
 
   return (
-    <div ref={anchor}>
+    // Fills the rest of its row once PageHeader stacks.
+    <div ref={anchor} className="@max-4xl/header:flex-1 min-w-0">
       <SearchField
         box={box}
         shown={shown}
         onFocus={() => setOpen(true)}
-        className={`h-9 ${box.tag ? 'w-72' : 'w-52'}`}
+        className={`h-9 @max-4xl/header:w-full ${box.tag ? 'w-72' : 'w-52'}`}
         hint={
           <kbd className="group-focus-within:hidden shrink-0 rounded border border-border px-1.5 font-sans text-xs text-muted-foreground">
             /

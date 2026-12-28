@@ -269,6 +269,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
       />
 
       <PageHeader
+        stacks
         title={weekTitle(titleWeekDates[0], titleWeekDates[6])}
         nav={
           <DateNav

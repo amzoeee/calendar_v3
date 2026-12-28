@@ -258,6 +258,7 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
 
         {/* Desktop header */}
         <PageHeader
+          stacks
           title={displayDate}
           nav={
             <DateNav
