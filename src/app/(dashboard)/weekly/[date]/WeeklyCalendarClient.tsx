@@ -300,7 +300,14 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
       </div>
 
       {phoneLayout === 'list' ? (
-        <PhoneWeekList days={phoneDays} tasksByDay={tasksByDay} selected={listDay} onOpen={handleOpenEditMobile} />
+        <PhoneWeekList
+          days={phoneDays}
+          tasksByDay={tasksByDay}
+          selected={listDay}
+          onOpen={handleOpenEditMobile}
+          // Going back, the week's last day is the one in view.
+          onTurn={(weeks) => goToWeekOf(shiftDateStr(weekStartDate, weeks === 1 ? 7 : -1))}
+        />
       ) : (
         <PhoneWeekGrid days={phoneDays} today={today} onOpen={handleOpenEditMobile} />
       )}
