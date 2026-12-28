@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { PHONE_ICON_BUTTON } from '@/app/components/phone/phoneIconButton';
+import { PHONE_ICON_BUTTON, PHONE_TITLE } from '@/app/components/phone/styles';
 
 /** Settings has no tab of its own on phones, so this goes back to where it was opened. */
 export default function PhoneSettingsHeader() {
@@ -13,7 +13,7 @@ export default function PhoneSettingsHeader() {
       <button type="button" onClick={back} aria-label="Back" className={PHONE_ICON_BUTTON}>
         <ArrowLeft className="h-5 w-5" />
       </button>
-      <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
+      <h1 className={PHONE_TITLE}>Settings</h1>
     </header>
   );
 }

@@ -7,7 +7,7 @@ import DateNav from '@/app/components/DateNav';
 import PageHeader from '@/app/components/PageHeader';
 import SegmentedControl from '@/app/components/SegmentedControl';
 import PhoneHeader from '@/app/components/phone/PhoneHeader';
-import { PHONE_ICON_BUTTON } from '@/app/components/phone/phoneIconButton';
+import { PHONE_ICON_BUTTON } from '@/app/components/phone/styles';
 import PhoneTodayButton from '@/app/components/phone/PhoneTodayButton';
 import DayRibbons from '@/features/stats/components/DayRibbons';
 import HoursByTag from '@/features/stats/components/HoursByTag';

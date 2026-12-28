@@ -1,4 +1,4 @@
-import { PHONE_ICON_BUTTON } from './phoneIconButton';
+import { PHONE_ICON_BUTTON } from './styles';
 
 /** A calendar page showing today's date, as in Google Calendar. */
 export default function PhoneTodayButton({ today, onClick }: { today: string; onClick: () => void }) {

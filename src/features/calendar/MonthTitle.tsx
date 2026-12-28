@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import CalendarMonth from '@/app/components/CalendarMonth';
 import Overlay from '@/app/components/Overlay';
 import { usePhoneShell } from '@/app/components/phone/PhoneShell';
+import { PHONE_TITLE } from '@/app/components/phone/styles';
 
 /** The month on screen; tapping it opens a calendar to jump to another day. */
 export default function MonthTitle({
@@ -33,7 +34,7 @@ export default function MonthTitle({
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label="Pick a date"
-        className="min-w-0 h-10 flex items-center gap-0.5 px-2 rounded-lg text-[17px] font-semibold tracking-tight active:bg-secondary cursor-pointer"
+        className={`min-w-0 h-10 flex items-center gap-0.5 px-2 rounded-lg active:bg-secondary cursor-pointer ${PHONE_TITLE}`}
       >
         <h1 className="truncate">
           {otherYear ? (

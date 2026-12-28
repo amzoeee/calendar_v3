@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import Overlay from '@/app/components/Overlay';
-import { PHONE_ICON_BUTTON } from '@/app/components/phone/phoneIconButton';
+import { PHONE_ICON_BUTTON } from '@/app/components/phone/styles';
 import type { SubtagDisplay } from '@/lib/tags';
 import SearchBody from './SearchBody';
 import SearchField from './SearchField';

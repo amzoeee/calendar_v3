@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import PhoneSearch from '@/features/search/PhoneSearch';
 import { usePhoneShell } from './PhoneShell';
+import { PHONE_TITLE } from './styles';
 
 /** The top row on phones: a title, the page's own controls, event search, and the way to Settings. */
 export default function PhoneHeader({
@@ -20,7 +21,7 @@ export default function PhoneHeader({
     <div className="md:hidden shrink-0 h-13 flex items-center gap-0.5 pl-2 pr-3">
       <div className="flex-1 min-w-0 flex items-center">
         {typeof title === 'string' ? (
-          <h1 className="pl-2 text-lg font-semibold tracking-tight truncate">{title}</h1>
+          <h1 className={`pl-2 truncate ${PHONE_TITLE}`}>{title}</h1>
         ) : (
           title
         )}
