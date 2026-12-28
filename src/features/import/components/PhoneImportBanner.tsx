@@ -18,7 +18,7 @@ export default function PhoneImportBanner() {
         {count} imported event{count === 1 ? '' : 's'}
       </span>
       <button type="button" onClick={approve} disabled={busy} className={BANNER_OUTLINE}>
-        Accept
+        Approve
       </button>
       <ReviewButton />
     </div>
