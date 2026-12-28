@@ -10,7 +10,7 @@ import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import DateNav from '@/app/components/DateNav';
 import PageHeader from '@/app/components/PageHeader';
-import EventSearch from '@/features/search/EventSearch';
+import HeaderSearch from '@/features/search/HeaderSearch';
 import PhoneCalendarHeader from '@/features/calendar/PhoneCalendarHeader';
 import PhoneWeekGrid from '@/features/calendar/PhoneWeekGrid';
 import PhoneWeekList from '@/features/calendar/PhoneWeekList';
@@ -269,8 +269,8 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
       />
 
       <PageHeader
-        stacks
         title={weekTitle(titleWeekDates[0], titleWeekDates[6])}
+        shortTitle={weekTitle(titleWeekDates[0], titleWeekDates[6], true)}
         nav={
           <DateNav
             unit="week"
@@ -279,10 +279,12 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
           />
         }
       >
-        <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
+        <div className="@max-4xl/header:hidden">
+          <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
+        </div>
         {/* Day view opens on the date you came in with, until you page to another week. */}
         <CalendarViewSwitch active="week" date={activeWeekStart === weekStartDate ? date : activeWeekStart} />
-        <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
+        <HeaderSearch tags={tags} subtagDisplay={subtagDisplay} />
       </PageHeader>
 
       {phoneLayout === 'list' ? (

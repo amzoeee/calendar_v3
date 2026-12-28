@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import PhoneSearch from '@/features/search/PhoneSearch';
+import SearchButton from '@/features/search/SearchButton';
 import { usePhoneShell } from './PhoneShell';
 import { PHONE_TITLE } from './styles';
 
@@ -27,7 +27,7 @@ export default function PhoneHeader({
         )}
       </div>
       {children}
-      {search && <PhoneSearch tags={tags} subtagDisplay={subtagDisplay} />}
+      {search && <SearchButton tags={tags} subtagDisplay={subtagDisplay} />}
       <Link
         href="/settings"
         aria-label="Settings"

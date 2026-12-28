@@ -7,7 +7,7 @@ import SearchDropdown from './SearchDropdown';
 import SearchField from './SearchField';
 import type { SearchTag } from './types';
 import { useSearchBox } from './useSearchBox';
-import { useSlashFocus } from './useSlashFocus';
+import { useSlashKey } from './useSlashKey';
 
 /**
  * Search box for the calendar headers. Text matches titles and notes. Tags with
@@ -24,17 +24,16 @@ export default function EventSearch({ tags, subtagDisplay }: { tags: SearchTag[]
       box.inputRef.current?.blur();
     },
   });
-  useSlashFocus(box.inputRef);
+  useSlashKey(box.inputRef, () => box.inputRef.current?.focus());
   const shown = open && box.active;
 
   return (
-    // Fills the rest of its row once PageHeader stacks.
-    <div ref={anchor} className="@max-4xl/header:flex-1 min-w-0">
+    <div ref={anchor}>
       <SearchField
         box={box}
         shown={shown}
         onFocus={() => setOpen(true)}
-        className={`h-9 @max-4xl/header:w-full ${box.tag ? 'w-72' : 'w-52'}`}
+        className={`h-9 ${box.tag ? 'w-72' : 'w-52'}`}
         hint={
           <kbd className="group-focus-within:hidden shrink-0 rounded border border-border px-1.5 font-sans text-xs text-muted-foreground">
             /

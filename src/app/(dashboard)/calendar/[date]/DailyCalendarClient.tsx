@@ -9,7 +9,7 @@ import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
 import DateNav from '@/app/components/DateNav';
 import PageHeader from '@/app/components/PageHeader';
-import EventSearch from '@/features/search/EventSearch';
+import HeaderSearch from '@/features/search/HeaderSearch';
 import PhoneCalendarHeader from '@/features/calendar/PhoneCalendarHeader';
 import { savePhoneWeekLayout, type PhoneView } from '@/features/calendar/phoneView';
 import LogButton from '@/features/today/LogButton';
@@ -96,6 +96,11 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
     month: 'long',
     day: 'numeric',
     year: 'numeric',
+  });
+  const shortDate = new Date(activeDate + 'T00:00:00').toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
   });
   // Restore the timeline's scroll position
   useEffect(() => {
@@ -258,8 +263,8 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
 
         {/* Desktop header */}
         <PageHeader
-          stacks
           title={displayDate}
+          shortTitle={shortDate}
           nav={
             <DateNav
               unit="day"
@@ -268,9 +273,11 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
             />
           }
         >
-          <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
+          <div className="@max-4xl/header:hidden">
+            <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
+          </div>
           <CalendarViewSwitch active="day" date={activeDate} />
-          <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
+          <HeaderSearch tags={tags} subtagDisplay={subtagDisplay} />
         </PageHeader>
 
         {/* Tasks due this day, lined up with the events below: the reserved
