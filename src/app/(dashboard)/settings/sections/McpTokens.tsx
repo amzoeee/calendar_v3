@@ -20,6 +20,7 @@ function formatLastUsed(iso: string | null): string {
 }
 
 const subscribeNever = () => () => {};
+const subscribeNever = () => () => { };
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -98,7 +99,7 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
 
   return (
     <Group
-      title="Claude and other apps"
+      title="MCP server tokens"
       action={
         <div className="flex items-center gap-1 text-[13px] text-muted-foreground">
           <span className="break-all">{endpoint}</span>

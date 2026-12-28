@@ -82,7 +82,7 @@ export default function DiscordBot({ links }: { links: DiscordLinkView[] }) {
   );
 
   return (
-    <Group ref={groupRef} title="Discord bot">
+    <Group ref={groupRef} title="trackurtime Discord bot">
       {linked && (
         <ResultBanner
           kind="success"
