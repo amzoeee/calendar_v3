@@ -231,12 +231,17 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   };
 
   // Mobile paging: swipe the agenda sideways to change weeks, mirroring the
-  // arrow-key shortcuts above. Suspended while an editor is open so a gesture
-  // inside a sheet or modal can't page the week out from under it.
+  // arrow-key shortcuts above. Closes an open editor, as a tap outside it does;
+  // swipes inside the editor don't count (it's a data-swipe-area).
   const swipeRef = useSwipeNavigation<HTMLDivElement>({
-    onSwipeLeft: () => goToWeekOf(nextWeekStr),
-    onSwipeRight: () => goToWeekOf(prevWeekStr),
-    enabled: !editor.isOpen,
+    onSwipeLeft: () => {
+      editor.close();
+      goToWeekOf(nextWeekStr);
+    },
+    onSwipeRight: () => {
+      editor.close();
+      goToWeekOf(prevWeekStr);
+    },
   });
 
   return (

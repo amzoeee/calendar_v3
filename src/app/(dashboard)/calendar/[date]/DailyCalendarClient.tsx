@@ -227,14 +227,19 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
   }, [searchParams]);
 
   // Mobile paging: swipe the timeline sideways to change days, mirroring the
-  // arrow-key shortcuts above. Suspended while an editor is open so a gesture
-  // inside a sheet or modal can't page the day out from under it.
+  // arrow-key shortcuts above. Closes an open editor, as a tap outside it does;
+  // swipes inside the editor don't count (it's a data-swipe-area).
   const swipeRef = useSwipeNavigation<HTMLDivElement>({
-    onSwipeLeft: () => goTo(nextDayStr),
-    onSwipeRight: () => goTo(prevDayStr),
-    // Off mid-sweep too, so dragging a held touch sideways can't change the day.
-    enabled:
-      !editor.isOpen && !dragPreview,
+    onSwipeLeft: () => {
+      editor.close();
+      goTo(nextDayStr);
+    },
+    onSwipeRight: () => {
+      editor.close();
+      goTo(prevDayStr);
+    },
+    // Off mid-sweep, so dragging a held touch sideways can't change the day.
+    enabled: !dragPreview,
   });
 
   return (
