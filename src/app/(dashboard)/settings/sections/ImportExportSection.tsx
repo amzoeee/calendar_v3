@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DateInput from '@/app/components/DateInput';
 import TagSelect from '@/app/components/TagSelect';
-import { stageLogAction } from '@/features/import/server/actions';
+import { useLogImport } from '@/features/import/useLogImport';
 import { getBrowserTimeZone } from '@/lib/timezone';
 import { BUTTON, ErrorText, FIELD, Field, FieldRow, Group, QUIET_BUTTON, ResultBanner, Section, SELECT } from '../controls';
 import type { SettingsTag } from '../types';
@@ -155,30 +155,14 @@ function IcsExport({ tags }: { tags: SettingsTag[] }) {
 
 function LogImport() {
   const router = useRouter();
-  const [text, setText] = useState('');
-  const [date, setDate] = useState('');
-  const [error, setError] = useState('');
-  const [isSending, setIsSending] = useState(false);
-
-  const handleSend = async () => {
-    setError('');
-    setIsSending(true);
-    try {
-      const res = await stageLogAction(text, date || null, getBrowserTimeZone());
-      if (res?.success && res.dateUsed) return router.push(`/calendar/${res.dateUsed}`);
-      setError(res?.error ?? 'Could not import that log.');
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'Could not import that log.');
-    }
-    setIsSending(false);
-  };
+  const log = useLogImport((day) => day && router.push(`/calendar/${day}`));
 
   return (
     <Group title="Discord log">
       <textarea
         aria-label="Discord log"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
+        value={log.text}
+        onChange={(e) => log.setText(e.target.value)}
         placeholder="Paste a Discord log"
         rows={5}
         className={`${FIELD} h-auto py-2.5 leading-normal resize-y`}
@@ -186,14 +170,14 @@ function LogImport() {
       <div className="flex items-end justify-between gap-3">
         <div className="flex w-50">
           <Field label="Date (optional)" htmlFor="log-date">
-            <DateInput id="log-date" value={date} onChange={setDate} className={FIELD} />
+            <DateInput id="log-date" value={log.date} onChange={log.setDate} className={FIELD} />
           </Field>
         </div>
-        <button type="button" onClick={handleSend} disabled={isSending || !text.trim()} className={BUTTON}>
-          {isSending ? 'Sending…' : 'Send to review'}
+        <button type="button" onClick={log.send} disabled={!log.canSend} className={BUTTON}>
+          {log.busy ? 'Sending…' : 'Send to review'}
         </button>
       </div>
-      <ErrorText>{error}</ErrorText>
+      <ErrorText>{log.error}</ErrorText>
     </Group>
   );
 }
