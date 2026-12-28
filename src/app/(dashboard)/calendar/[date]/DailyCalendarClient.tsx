@@ -311,7 +311,7 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
         {/* Scrollable Timeline Grid */}
         <div
           ref={timelineContainerRef}
-          className="flex-1 overflow-y-auto relative timeline-container pb-20 md:pb-0"
+          className="flex-1 overflow-y-auto relative timeline-container"
           id="timeline-container"
         >
           {/* Timeline Wrapper (24 hours * zoomLevel) */}
