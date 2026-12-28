@@ -162,9 +162,11 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
     zoomLevel,
   });
 
-  const dragCreate = useDragCreate({
+  // Destructured: `attachTouch` goes in a ref prop, which would otherwise mark the whole object a ref.
+  const { bind: bindDragCreate, preview: dragPreview, attachTouch } = useDragCreate({
     zoomLevel,
     suspended: editor.isOpen,
+    touchHold: true,
     scroller: () => timelineContainerRef.current,
     onCreate: (day, range, e) => {
       saveScroll();
@@ -173,9 +175,9 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
     },
   });
   const draftRangeFor = (dayStr: string) =>
-    dragCreate.preview
-      ? dragCreate.preview.date === dayStr
-        ? dragCreate.preview
+    dragPreview
+      ? dragPreview.date === dayStr
+        ? dragPreview
         : null
       : editor.isNew
         ? fieldsToRange(dayStr, editor.fields)
@@ -205,6 +207,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   // --- Phones ---
   const router = useRouter();
   const [phoneLayout, setPhoneLayout] = usePhoneWeekLayout(initialPhoneLayout);
+  const [phoneSweeping, setPhoneSweeping] = useState(false);
   // The day the list is scrolled to. A new object scrolls there again.
   const [listDay, setListDay] = useState({ day: date });
   const phoneDays = dayStrs.map((day, i) => ({ day, events: positionedEventsByDay[i] }));
@@ -242,6 +245,8 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
       editor.close();
       goToWeekOf(prevWeekStr);
     },
+    // Off mid-sweep, so dragging a held touch sideways can't change the week.
+    enabled: !dragPreview && !phoneSweeping,
   });
 
   return (
@@ -314,7 +319,15 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
           onTurn={(weeks) => goToWeekOf(shiftDateStr(weekStartDate, weeks === 1 ? 7 : -1))}
         />
       ) : (
-        <PhoneWeekGrid days={phoneDays} today={today} onOpen={handleOpenEditMobile} />
+        <PhoneWeekGrid
+          days={phoneDays}
+          today={today}
+          onOpen={handleOpenEditMobile}
+          editing={editor.isOpen}
+          draftFor={draftRangeFor}
+          onCreate={(day, range) => editor.openNew(rangeToFields(day, range))}
+          onSweepChange={setPhoneSweeping}
+        />
       )}
 
       {/* Frozen day-header row (outside scroll) — desktop only */}
@@ -394,7 +407,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
           </div>
 
           {/* 7 Columns Grid */}
-          <div className="flex-1 grid grid-cols-7 h-full relative">
+          <div ref={attachTouch} className="flex-1 grid grid-cols-7 h-full relative [-webkit-touch-callout:none]">
             {weekDates.map((day, colIdx) => {
               const isToday = day.toDateString() === new Date().toDateString();
               const dayEvents = positionedEventsByDay[colIdx];
@@ -408,7 +421,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                     isToday ? 'bg-primary/5' : ''
                   }`}
                   data-day-column={dayStr}
-                  {...dragCreate.bind(dayStr)}
+                  {...bindDragCreate(dayStr)}
                 >
                   {/* Hourly lines & click listeners */}
                   <div className="absolute inset-0 pointer-events-none">
@@ -437,8 +450,8 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                     {draftRange && (
                       <DraftBlock
                         range={draftRange}
-                        title={dragCreate.preview ? undefined : editor.fields.title}
-                        color={dragCreate.preview ? undefined : tags.find((t) => t.name === editor.fields.tag)?.color}
+                        title={dragPreview ? undefined : editor.fields.title}
+                        color={dragPreview ? undefined : tags.find((t) => t.name === editor.fields.tag)?.color}
                         zoomLevel={zoomLevel}
                       />
                     )}
