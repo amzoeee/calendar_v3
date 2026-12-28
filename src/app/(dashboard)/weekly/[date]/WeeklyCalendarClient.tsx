@@ -308,18 +308,19 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
         />
       )}
 
-      {/* Frozen day-header row (outside scroll) — desktop only */}
-      <div className="hidden md:flex shrink-0 border-b border-border bg-background">
+      {/* Frozen day-header row (outside scroll) — desktop only. The scrollbar gutter
+          here and on the tasks row keeps their columns in line with the grid's. */}
+      <div className="hidden md:flex shrink-0 border-b border-border bg-background overflow-hidden [scrollbar-gutter:stable]">
         {/* Spacer matching the time-labels sidebar width */}
         <div className="w-16 shrink-0 border-r border-border" />
-        {/* Day headers */}
-        <div className="flex-1 grid grid-cols-7">
+        {/* Day headers: the weekday goes above the number where the columns are narrow */}
+        <div className="flex-1 min-w-0 grid grid-cols-7 @container/days">
           {weekDates.map((day, colIdx) => {
             const isToday = day.toDateString() === new Date().toDateString();
             return (
               <div
                 key={colIdx}
-                className={`border-r border-border/40 h-14 px-3 flex items-center gap-2 select-none ${
+                className={`border-r border-border/40 h-14 px-3 flex items-center gap-2 select-none @max-[40rem]/days:flex-col @max-[40rem]/days:justify-center @max-[40rem]/days:gap-0 @max-[40rem]/days:px-0 ${
                   isToday ? 'bg-primary/5' : ''
                 }`}
               >
@@ -339,7 +340,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
 
       {/* Tasks due each day, under the day headers — desktop only */}
       {weekDates.some((d) => tasksByDay[d.toLocaleDateString('en-CA')]?.length) && (
-        <div className="hidden md:flex shrink-0 border-b border-border bg-background">
+        <div className="hidden md:flex shrink-0 border-b border-border bg-background overflow-hidden [scrollbar-gutter:stable]">
           <div className="w-16 shrink-0 border-r border-border flex items-start justify-end pr-3 pt-1.5 text-[11px] text-muted-foreground select-none">
             Tasks
           </div>
