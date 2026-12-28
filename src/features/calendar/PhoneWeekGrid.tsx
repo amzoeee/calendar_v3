@@ -59,7 +59,7 @@ export default function PhoneWeekGrid({
   const { zoom, gridProps } = usePhoneGridZoom(gridRef);
 
   return (
-    <div ref={gridRef} {...gridProps} data-phone-week-grid className="md:hidden flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-20">
+    <div ref={gridRef} {...gridProps} data-phone-week-grid className="md:hidden flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
       <div className="relative flex" style={{ height: zoom * 24 }}>
         <div className="relative w-9 shrink-0 select-none">
           {HOURS.slice(1).map((h) => (

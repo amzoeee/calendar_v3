@@ -48,7 +48,7 @@ export default function PhoneWeekList({
   }
 
   return (
-    <div ref={ref} className="md:hidden flex-1 min-h-0 overflow-y-auto px-1.5 pb-24">
+    <div ref={ref} className="md:hidden flex-1 min-h-0 overflow-y-auto px-1.5">
       {shown.map(({ day, events, tasks }) => {
         const hours = hoursOf(events);
         return (
