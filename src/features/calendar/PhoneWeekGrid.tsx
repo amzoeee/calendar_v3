@@ -61,7 +61,7 @@ export default function PhoneWeekGrid({
   return (
     <div ref={gridRef} {...gridProps} data-phone-week-grid className="md:hidden flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
       <div className="relative flex" style={{ height: zoom * 24 }}>
-        <div className="relative w-9 shrink-0 select-none">
+        <div className="relative w-9 shrink-0 border-r border-border select-none">
           {HOURS.slice(1).map((h) => (
             <span
               key={h}
@@ -79,7 +79,7 @@ export default function PhoneWeekGrid({
             ))}
           </div>
           {days.map(({ day, events }) => (
-            <div key={day} className={`relative ${day === today ? 'bg-primary/5' : ''}`}>
+            <div key={day} className={`relative border-r border-border/40 ${day === today ? 'bg-primary/5' : ''}`}>
               {events.map((ev) => (
                 <Block key={ev.id} ev={ev} zoom={zoom} onOpen={onOpen} />
               ))}
