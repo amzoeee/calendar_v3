@@ -3,6 +3,8 @@
 import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
+import DateNav from '@/app/components/DateNav';
+import PageHeader from '@/app/components/PageHeader';
 import SegmentedControl from '@/app/components/SegmentedControl';
 import PhoneHeader from '@/app/components/phone/PhoneHeader';
 import { PHONE_ICON_BUTTON } from '@/app/components/phone/phoneIconButton';
@@ -26,7 +28,6 @@ import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import type { WeekStart } from '@/lib/week';
 
 const PERIOD_OPTIONS = PERIODS.map((p) => ({ value: p, label: PERIOD_LABELS[p] }));
-const ARROW = 'p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer';
 
 interface StatsClientProps {
   date: string;
@@ -106,23 +107,9 @@ export default function StatsClient({
         </div>
       </header>
 
-      <header className="hidden md:flex shrink-0 border-b border-border px-6 py-3 items-center gap-1">
-        <button
-          type="button"
-          onClick={() => navigateTo(today)}
-          className="h-9 px-3 mr-1 rounded-lg bg-card border border-border text-sm font-medium hover:bg-secondary transition cursor-pointer"
-        >
-          Today
-        </button>
-        <button type="button" onClick={() => page(-1)} aria-label={`Previous ${period}`} className={ARROW}>
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <button type="button" onClick={() => page(1)} aria-label={`Next ${period}`} className={ARROW}>
-          <ChevronRight className="h-5 w-5" />
-        </button>
-        <h1 className="flex-1 min-w-0 truncate ml-2 text-xl font-semibold tracking-tight">{periodTitle(range, period)}</h1>
+      <PageHeader title={periodTitle(range, period)} nav={<DateNav unit={period} onToday={() => navigateTo(today)} onPage={page} />}>
         <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={changePeriod} />
-      </header>
+      </PageHeader>
 
       {/* `min-h-0` keeps the scroll here rather than on <main>, whose scrollbar phones draw themselves. */}
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">

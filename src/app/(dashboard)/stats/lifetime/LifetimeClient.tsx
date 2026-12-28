@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
+import PageHeader from '@/app/components/PageHeader';
 import PhoneHeader from '@/app/components/phone/PhoneHeader';
 import { useUndo } from '@/app/components/UndoToast';
 import { restoreEventsAction } from '@/features/events/server/actions';
@@ -219,11 +220,10 @@ export default function LifetimeClient({ data: allData, tags, todayStr, weekStar
     <div className="flex-1 min-h-0 flex flex-col">
       <PhoneHeader title="Lifetime">{hasEvents && <RangePresets {...rangeProps} compact />}</PhoneHeader>
       <RangeDates {...rangeProps} className="md:hidden px-4 pb-2" />
-      <header className="hidden md:flex shrink-0 h-16 items-center gap-3 pl-6 pr-5 border-b border-border">
-        <h1 className="flex-1 text-xl font-semibold tracking-tight">Lifetime</h1>
+      <PageHeader title="Lifetime">
         <RangeDates {...rangeProps} />
         {hasEvents && <RangePresets {...rangeProps} />}
-      </header>
+      </PageHeader>
 
       {!hasEvents ? (
         <p className="p-4 md:p-6 text-sm text-muted-foreground">No events logged yet</p>

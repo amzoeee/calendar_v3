@@ -3,14 +3,12 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { selectStateOf } from '@/app/components/Select';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
 import type { PositionedEvent } from '@/lib/overlap';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
+import DateNav from '@/app/components/DateNav';
+import PageHeader from '@/app/components/PageHeader';
 import EventSearch from '@/features/search/EventSearch';
 import PhoneCalendarHeader from '@/features/calendar/PhoneCalendarHeader';
 import { savePhoneWeekLayout, type PhoneView } from '@/features/calendar/phoneView';
@@ -259,38 +257,20 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
         />
 
         {/* Desktop header */}
-        <div className="hidden md:flex h-16 border-b border-border items-center justify-between px-6 gap-2 shrink-0 glass-panel">
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => goTo(new Date().toLocaleDateString('en-CA'))}
-              className="px-3 py-2 text-sm font-medium rounded-lg bg-card border border-border hover:bg-secondary text-foreground transition cursor-pointer"
-            >
-              Today
-            </button>
-            <button
-              onClick={() => goTo(prevDayStr)}
-              aria-label="Previous day"
-              className="p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button
-              onClick={() => goTo(nextDayStr)}
-              aria-label="Next day"
-              className="p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-
-          <h1 className="flex-1 text-xl font-semibold tracking-tight truncate min-w-0 ml-2">{displayDate}</h1>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
-            <CalendarViewSwitch active="day" date={activeDate} />
-            <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
-          </div>
-        </div>
+        <PageHeader
+          title={displayDate}
+          nav={
+            <DateNav
+              unit="day"
+              onToday={() => goTo(new Date().toLocaleDateString('en-CA'))}
+              onPage={(n) => goTo(n === 1 ? nextDayStr : prevDayStr)}
+            />
+          }
+        >
+          <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
+          <CalendarViewSwitch active="day" date={activeDate} />
+          <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
+        </PageHeader>
 
         {/* Tasks due this day, lined up with the events below: the reserved
             scrollbar gutter and 3px match the timeline and EventBlock. */}

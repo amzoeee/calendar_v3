@@ -4,14 +4,12 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { selectStateOf } from '@/app/components/Select';
 import { startOfWeek, weekTitle, type WeekStart } from '@/lib/week';
-import {
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
 import type { PositionedEvent } from '@/lib/overlap';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import { track } from '@/lib/track';
 import { useDateNavigation } from '@/lib/useDateNavigation';
+import DateNav from '@/app/components/DateNav';
+import PageHeader from '@/app/components/PageHeader';
 import EventSearch from '@/features/search/EventSearch';
 import PhoneCalendarHeader from '@/features/calendar/PhoneCalendarHeader';
 import PhoneWeekGrid from '@/features/calendar/PhoneWeekGrid';
@@ -270,42 +268,21 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
         onTurn={(weeks) => goToWeekOf(shiftDateStr(activeWeekStart, weeks * 7))}
       />
 
-      {/* Desktop header */}
-      <div className="hidden md:flex h-16 border-b border-border items-center justify-between px-6 gap-2 shrink-0 glass-panel">
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => goToWeekOf(new Date().toLocaleDateString('en-CA'))}
-            className="px-3 py-2 text-sm font-medium rounded-lg bg-card border border-border hover:bg-secondary text-foreground transition cursor-pointer"
-          >
-            Today
-          </button>
-          <button
-            onClick={() => goToWeekOf(prevWeekStr)}
-            aria-label="Previous week"
-            className="p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => goToWeekOf(nextWeekStr)}
-            aria-label="Next week"
-            className="p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-        </div>
-
-        <h1 className="flex-1 text-xl font-semibold tracking-tight truncate min-w-0 ml-2">
-          {weekTitle(titleWeekDates[0], titleWeekDates[6])}
-        </h1>
-
-        <div className="flex items-center gap-4 shrink-0">
-          <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
-          {/* Day view opens on the date you came in with, until you page to another week. */}
-          <CalendarViewSwitch active="week" date={activeWeekStart === weekStartDate ? date : activeWeekStart} />
-          <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
-        </div>
-      </div>
+      <PageHeader
+        title={weekTitle(titleWeekDates[0], titleWeekDates[6])}
+        nav={
+          <DateNav
+            unit="week"
+            onToday={() => goToWeekOf(new Date().toLocaleDateString('en-CA'))}
+            onPage={(n) => goToWeekOf(n === 1 ? nextWeekStr : prevWeekStr)}
+          />
+        }
+      >
+        <ZoomControls zoomLevel={zoomLevel} changeZoom={changeZoom} resetZoom={resetZoom} />
+        {/* Day view opens on the date you came in with, until you page to another week. */}
+        <CalendarViewSwitch active="week" date={activeWeekStart === weekStartDate ? date : activeWeekStart} />
+        <EventSearch tags={tags} subtagDisplay={subtagDisplay} />
+      </PageHeader>
 
       {phoneLayout === 'list' ? (
         <PhoneWeekList
