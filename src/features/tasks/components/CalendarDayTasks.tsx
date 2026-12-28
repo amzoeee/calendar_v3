@@ -79,7 +79,7 @@ export default function CalendarDayTasks({ date, tasks, plain = false }: { date:
   const collapsed = tasks.length > MAX_LINES;
 
   return (
-    <div className={plain ? '' : 'space-y-0.5'}>
+    <div className={plain ? 'py-1 [--row:--spacing(7)]' : 'space-y-0.5'}>
       {(collapsed ? tasks.slice(0, MAX_LINES - 1) : tasks).map(chip)}
       {collapsed && (
         <button
@@ -89,7 +89,7 @@ export default function CalendarDayTasks({ date, tasks, plain = false }: { date:
             const r = e.currentTarget.getBoundingClientRect();
             setListAt({ x: r.left, y: r.bottom + 4 });
           }}
-          className={`block w-full truncate text-left text-muted-foreground ${plain ? 'h-9.5 px-4 text-[13px]' : 'rounded px-1.5 py-0.5 text-xs'} hover:bg-secondary/70 hover:text-foreground transition-colors cursor-pointer`}
+          className={`block w-full truncate text-left text-muted-foreground ${plain ? 'h-(--row) px-4 text-[13px]' : 'rounded px-1.5 py-0.5 text-xs'} hover:bg-secondary/70 hover:text-foreground transition-colors cursor-pointer`}
         >
           … and {tasks.length - (MAX_LINES - 1)} others
         </button>
@@ -108,7 +108,7 @@ export default function CalendarDayTasks({ date, tasks, plain = false }: { date:
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className={plain ? '-mx-4' : 'space-y-0.5'}>{tasks.map(chip)}</div>
+          <div className={plain ? '-mx-4 [--row:--spacing(9.5)]' : 'space-y-0.5'}>{tasks.map(chip)}</div>
         </EditTaskDialog>
       )}
     </div>
@@ -120,7 +120,7 @@ function TaskChip({ task, done, plain, onToggle }: { task: CalendarTask; done: b
     <div
       data-calendar-task={task.id}
       className={`flex w-full items-center min-w-0 ${
-        plain ? 'h-9.5 gap-2.5 px-4 text-[13px]' : 'gap-1 rounded bg-secondary/70 border-l-2 pl-1 pr-1.5 py-0.5 text-xs'
+        plain ? 'h-(--row) gap-2.5 px-4 text-[13px]' : 'gap-1 rounded bg-secondary/70 border-l-2 pl-1 pr-1.5 py-0.5 text-xs'
       }`}
       style={plain ? undefined : { borderLeftColor: task.color ?? 'var(--color-muted-foreground)' }}
     >
