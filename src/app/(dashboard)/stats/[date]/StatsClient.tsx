@@ -6,6 +6,7 @@ import { isInsideModal } from '@/app/components/ConfirmDialog';
 import DateNav from '@/app/components/DateNav';
 import PageHeader from '@/app/components/PageHeader';
 import SegmentedControl from '@/app/components/SegmentedControl';
+import Select from '@/app/components/Select';
 import PhoneHeader from '@/app/components/phone/PhoneHeader';
 import { PHONE_ICON_BUTTON } from '@/app/components/phone/styles';
 import PhoneTodayButton from '@/app/components/phone/PhoneTodayButton';
@@ -107,8 +108,23 @@ export default function StatsClient({
         </div>
       </header>
 
-      <PageHeader title={periodTitle(range, period)} nav={<DateNav unit={period} onToday={() => navigateTo(today)} onPage={page} />}>
-        <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={changePeriod} />
+      <PageHeader
+        title={periodTitle(range, period)}
+        shortTitle={periodTitle(range, period, true)}
+        nav={<DateNav unit={period} onToday={() => navigateTo(today)} onPage={page} />}
+      >
+        <div className="@max-[44rem]/header:hidden">
+          <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={changePeriod} />
+        </div>
+        <div className="@min-[44rem]/header:hidden">
+          <Select
+            value={period}
+            options={PERIOD_OPTIONS}
+            onChange={changePeriod}
+            aria-label="Period"
+            className="h-9 px-3 rounded-lg bg-card border border-border text-sm font-medium cursor-pointer"
+          />
+        </div>
       </PageHeader>
 
       {/* `min-h-0` keeps the scroll here rather than on <main>, whose scrollbar phones draw themselves. */}
