@@ -6,7 +6,7 @@ export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Define public and protected paths
-  const isPublicPath = path === '/login' || path === '/register';
+  const isPublicPath = path === '/' || path === '/login' || path === '/register';
   const isProtectedPath =
     path.startsWith('/calendar') ||
     path.startsWith('/weekly') ||
@@ -19,15 +19,6 @@ export function middleware(request: NextRequest) {
   // first request, in which case we fall back to the server's own timezone.
   const viewerTimeZone = request.cookies.get('tz')?.value || SERVER_TIMEZONE;
   const today = () => dateStrInTimeZone(viewerTimeZone, 0);
-
-  // Redirect root / to today's daily view
-  if (path === '/') {
-    if (sessionCookie) {
-      return NextResponse.redirect(new URL(`/calendar/${today()}`, request.url));
-    } else {
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
-  }
 
   // If session cookie exists and user is on a public page, redirect to today's daily view
   if (isPublicPath && sessionCookie) {
