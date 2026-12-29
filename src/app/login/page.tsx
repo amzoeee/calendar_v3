@@ -12,7 +12,7 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ ne
   return (
     <div className="flex min-h-screen flex-col justify-center px-6 py-12 lg:px-8 bg-background">
       <div className="sm:mx-auto sm:w-full sm:max-w-sm">
-        <h2 className="mt-10 text-center text-3xl font-extrabold tracking-tight text-foreground">
+        <h2 className="mt-10 text-center text-3xl font-semibold tracking-tight text-foreground">
           Sign in to trackurtime
         </h2>
       </div>
@@ -36,7 +36,7 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ ne
                 name="username"
                 type="text"
                 required
-                className="block w-full rounded-md bg-secondary border border-border px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent sm:text-sm"
+                className="block w-full rounded-lg bg-secondary border border-border px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent sm:text-sm"
               />
             </div>
           </div>
@@ -51,7 +51,7 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ ne
                 name="password"
                 type="password"
                 required
-                className="block w-full rounded-md bg-secondary border border-border px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent sm:text-sm"
+                className="block w-full rounded-lg bg-secondary border border-border px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent sm:text-sm"
               />
             </div>
           </div>
@@ -60,7 +60,7 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ ne
             <button
               type="submit"
               disabled={isPending}
-              className="flex w-full justify-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 transition"
+              className="flex w-full justify-center rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:brightness-110 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 transition"
             >
               {isPending ? 'Signing in...' : 'Sign in'}
             </button>
