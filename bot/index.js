@@ -5,13 +5,14 @@ const {
   Client,
   GatewayIntentBits,
   InteractionContextType,
+  MentionableSelectMenuBuilder,
   MessageFlags,
   OverwriteType,
   PermissionFlagsBits,
   REST,
   Routes,
+  SelectMenuDefaultValueType,
   SlashCommandBuilder,
-  UserSelectMenuBuilder,
 } = require('discord.js');
 
 const config = require('./config');
@@ -849,6 +850,12 @@ async function handleManualFetch(interaction) {
   }
 }
 
+const pickerDefaults = (ids, roleIds) =>
+  ids.slice(0, 25).map((id) => ({
+    id,
+    type: roleIds.has(id) ? SelectMenuDefaultValueType.Role : SelectMenuDefaultValueType.User,
+  }));
+
 /**
  * The two pickers and the state button under the /channel-access reply.
  * Each picker opens pre-filled with its current list, so editing the chips
@@ -857,20 +864,20 @@ async function handleManualFetch(interaction) {
  */
 const channelAccessRows = (state) => [
   new ActionRowBuilder().addComponents(
-    new UserSelectMenuBuilder()
+    new MentionableSelectMenuBuilder()
       .setCustomId(ACCESS_SEE_ID)
       .setPlaceholder('share with… (pick who can see it)')
       .setMinValues(0)
       .setMaxValues(25)
-      .setDefaultUsers(state.allowedIds.slice(0, 25)),
+      .setDefaultValues(pickerDefaults(state.allowedIds, state.roleIds)),
   ),
   new ActionRowBuilder().addComponents(
-    new UserSelectMenuBuilder()
+    new MentionableSelectMenuBuilder()
       .setCustomId(ACCESS_HIDE_ID)
       .setPlaceholder('block… (pick who can never see it)')
       .setMinValues(0)
       .setMaxValues(25)
-      .setDefaultUsers(state.deniedIds.slice(0, 25)),
+      .setDefaultValues(pickerDefaults(state.deniedIds, state.roleIds)),
   ),
   new ActionRowBuilder().addComponents(
     state.everyoneHidden
@@ -888,6 +895,8 @@ const channelAccessRows = (state) => [
 /** Reads the channel's overwrites into the plain shape the UI works from. */
 function channelAccessState(channel, callerId, botId) {
   const everyoneId = channel.guild.roles.everyone.id;
+  const botRoleId = channel.guild.members.me.roles.botRole?.id;
+  const roleIds = new Set();
   const allowedIds = [];
   const deniedIds = [];
   const allowed = [];
@@ -906,14 +915,16 @@ function channelAccessState(channel, callerId, botId) {
       // The caller and the bot are implicit viewers, so their own entries
       // stay out of the editable lists.
       if (overwrite.id === callerId || overwrite.id === botId) continue;
-      (views ? allowedIds : deniedIds).push(overwrite.id);
       (views ? allowed : denied).push(`<@${overwrite.id}>`);
     } else {
+      if (overwrite.id === botRoleId) continue;
+      roleIds.add(overwrite.id);
       (views ? allowed : denied).push(`<@&${overwrite.id}>`);
     }
+    (views ? allowedIds : deniedIds).push(overwrite.id);
   }
 
-  return { everyoneHidden, allowedIds, deniedIds, allowed, denied };
+  return { everyoneHidden, allowedIds, deniedIds, allowed, denied, roleIds };
 }
 
 // Editing overwrites takes Manage Roles (shown as "Manage Permissions" on a
@@ -956,6 +967,14 @@ async function handleChannelAccess(interaction) {
   });
 }
 
+/** Own entries for the caller and the bot, so no change to @everyone or a role can lock them out. */
+async function keepOwnAccess(channel, ids) {
+  for (const id of ids) {
+    if (channel.permissionOverwrites.cache.get(id)?.allow.has(PermissionFlagsBits.ViewChannel)) continue;
+    await channel.permissionOverwrites.edit(id, { ViewChannel: true }, { type: OverwriteType.Member });
+  }
+}
+
 /** An edit to one of the /channel-access lists, or its state button. */
 async function handleChannelAccessComponent(interaction) {
   await interaction.deferUpdate();
@@ -979,10 +998,7 @@ async function handleChannelAccessComponent(interaction) {
   let note = '';
 
   if (action === 'private') {
-    // The caller and the bot keep their view first, or denying @everyone
-    // would lock the caller out of their own channel and blind /fetch.
-    await channel.permissionOverwrites.edit(callerId, { ViewChannel: true });
-    await channel.permissionOverwrites.edit(me.id, { ViewChannel: true });
+    await keepOwnAccess(channel, [callerId, me.id]);
     await channel.permissionOverwrites.edit(everyone, { ViewChannel: false });
     note = '\n\n🔒 done — now only you, your shared list, me and admins can see it';
   } else if (action === 'public') {
@@ -992,36 +1008,32 @@ async function handleChannelAccessComponent(interaction) {
   } else if (action === 'see' || action === 'hide') {
     const state = channelAccessState(channel, callerId, me.id);
     const current = action === 'see' ? state.allowedIds : state.deniedIds;
-    const { add, remove, skipped } = diffSelection(current, interaction.values, { callerId, botId: me.id });
+    const botRoleId = me.roles.botRole?.id;
+    const picked = interaction.values.filter((id) => id !== everyone.id && id !== botRoleId);
+    const { add, remove, skipped } = diffSelection(current, picked, { callerId, botId: me.id });
+    const isRole = (id) => interaction.roles.has(id) || state.roleIds.has(id);
     const touched = [...add, ...remove];
-    const members = touched.length > 0 ? await interaction.guild.members.fetch({ user: touched }) : new Map();
+    const touchedUsers = touched.filter((id) => !isRole(id));
+    const members =
+      touchedUsers.length > 0 ? await interaction.guild.members.fetch({ user: touchedUsers }) : new Map();
+
+    const losesView = action === 'see' ? remove : add;
+    if (losesView.some(isRole)) await keepOwnAccess(channel, [callerId, me.id]);
 
     for (const id of touched) {
-      const member = members.get(id);
-      // Someone who has left the server can still be edited by id; the
-      // explicit type tells Discord it's a member, not a role.
-      const target = member ?? id;
-      const typeHint = member ? undefined : { type: OverwriteType.Member };
       const adding = add.includes(id);
-      if (action === 'see') {
-        if (adding) {
-          // ViewChannel: true also clears a leftover deny, so adding
-          // someone to this list un-hides them in the same stroke.
-          await channel.permissionOverwrites.edit(target, { ViewChannel: true }, typeHint);
-        } else {
-          await channel.permissionOverwrites.edit(target, { ViewChannel: null }, typeHint);
-          await dropEmptyOverwrite(channel, id);
-        }
-      } else if (adding) {
-        await channel.permissionOverwrites.edit(target, { ViewChannel: false }, typeHint);
-      } else {
-        await channel.permissionOverwrites.edit(target, { ViewChannel: null }, typeHint);
-        await dropEmptyOverwrite(channel, id);
-      }
+      // The type is explicit because someone who left the server isn't cached.
+      await channel.permissionOverwrites.edit(
+        id,
+        { ViewChannel: adding ? action === 'see' : null },
+        { type: isRole(id) ? OverwriteType.Role : OverwriteType.Member },
+      );
+      if (!adding) await dropEmptyOverwrite(channel, id);
     }
 
-    const addMentions = add.map((id) => `<@${id}>`);
-    const removeMentions = remove.map((id) => `<@${id}>`);
+    const mention = (id) => (isRole(id) ? `<@&${id}>` : `<@${id}>`);
+    const addMentions = add.map(mention);
+    const removeMentions = remove.map(mention);
     if (action === 'see') {
       note = seeLine(addMentions, removeMentions);
       if (add.length > 0 && !state.everyoneHidden) {
@@ -1035,6 +1047,7 @@ async function handleChannelAccessComponent(interaction) {
         .map((member) => `**${member.displayName}**`);
       note += adminNote(admins);
     }
+    if (interaction.values.includes(everyone.id)) note += '\n(use the button for @everyone)';
   }
 
   const after = channelAccessState(channel, callerId, me.id);
@@ -1095,7 +1108,7 @@ client.on('interactionCreate', async (interaction) => {
     return;
   }
   if (
-    (interaction.isButton() || interaction.isUserSelectMenu()) &&
+    (interaction.isButton() || interaction.isMentionableSelectMenu()) &&
     interaction.customId.startsWith(CHANNEL_ACCESS_PREFIX)
   ) {
     api.reportUsage(interaction.user.id, interaction.customId.replace(':', '-'));
