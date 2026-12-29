@@ -367,7 +367,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
                   className="absolute right-3 text-[11px] text-muted-foreground"
                   style={{ top: `${hour * zoomLevel}px`, transform: 'translateY(-50%)' }}
                 >
-                  {hourLabel(hour)}
+                  {hour > 0 && hourLabel(hour)}
                 </div>
               );
             })}

@@ -295,7 +295,7 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
                     className="absolute right-2 md:right-3 whitespace-nowrap text-[11px] text-muted-foreground"
                     style={{ top: `${hour * zoomLevel}px`, transform: 'translateY(-50%)' }}
                   >
-                    {hourLabel(hour)}
+                    {hour > 0 && hourLabel(hour)}
                   </div>
                 );
               })}
