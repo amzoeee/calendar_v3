@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import type { ReactNode, RefObject } from 'react';
 import DateInput from '@/app/components/DateInput';
 import TagSelect from '@/app/components/TagSelect';
@@ -15,14 +16,13 @@ interface Tag {
 }
 
 const SIZES = {
-  popover: { row: 'grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3', label: 'pt-2', text: 'text-[13px]', height: 'h-8.5', date: 'w-24', time: 'w-20' },
+  popover: { row: 'grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3', label: 'pt-2', text: 'text-[13px]', height: 'h-9', button: 'md', date: 'w-24', time: 'w-20' },
   // Phones go without the labels; every field says what it is.
-  sheet: { row: '', label: 'sr-only', text: 'text-sm', height: 'h-10.5', date: 'flex-[1.3] min-w-0', time: 'flex-1 min-w-0' },
-};
+  sheet: { row: '', label: 'sr-only', text: 'text-sm', height: 'h-11', button: 'lg', date: 'flex-[1.3] min-w-0', time: 'flex-1 min-w-0' },
+} as const;
 
 const FIELD =
   'rounded-lg bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
-const BUTTON = 'rounded-lg font-medium cursor-pointer transition';
 
 function EditorFields({ editor, tags, size }: { editor: EventEditorState; tags: Tag[]; size: keyof typeof SIZES }) {
   const s = SIZES[size];
@@ -113,16 +113,16 @@ function EditorFields({ editor, tags, size }: { editor: EventEditorState; tags: 
         )}
       </div>
 
-      <div className="flex items-center gap-2 pt-0.5">
+      <div className="flex items-center gap-1 pt-0.5">
         {!editor.isNew && (
           <>
-            <button type="button" onClick={editor.remove} className={`${BUTTON} ${s.height} px-2.5 btn-destructive`}>
+            <button type="button" onClick={editor.remove} className={button('quietDanger', s.button)}>
               Delete
             </button>
             <button
               type="button"
               onClick={editor.copy}
-              className={`${BUTTON} ${s.height} px-2.5 text-muted-foreground hover:bg-secondary hover:text-foreground`}
+              className={button('quiet', s.button)}
             >
               Duplicate
             </button>
@@ -131,14 +131,14 @@ function EditorFields({ editor, tags, size }: { editor: EventEditorState; tags: 
         <button
           type="button"
           onClick={editor.close}
-          className={`${BUTTON} ${s.height} max-md:hidden ml-auto px-3.5 border border-border text-foreground hover:bg-muted`}
+          className={`${button('quiet', s.button)} max-md:hidden ml-auto`}
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={editor.save}
-          className={`${BUTTON} ${s.height} max-md:ml-auto px-7 md:px-4 font-semibold bg-primary text-primary-foreground hover:brightness-110`}
+          className={`${button('primary', s.button)} max-md:ml-auto max-md:px-7`}
         >
           Save
         </button>

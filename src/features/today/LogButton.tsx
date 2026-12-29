@@ -1,5 +1,6 @@
 'use client';
 
+import { ROUND_SECONDARY } from '@/app/components/buttonStyles';
 import type { MinuteRange } from '@/features/events/dragCreate';
 import type { EventRowLike } from '@/features/events/positionEvents';
 import type { SubtagDisplay } from '@/lib/tags';
@@ -24,7 +25,7 @@ export default function LogButton({
     <button
       type="button"
       onClick={() => onLog(summary.today, gap)}
-      className="md:hidden absolute right-4 bottom-19.5 z-30 h-13 w-13 rounded-full bg-secondary border border-ring/60 text-[13px] font-semibold shadow-xl shadow-black/40 cursor-pointer"
+      className={`${ROUND_SECONDARY} md:hidden absolute right-4 bottom-19.5 z-30`}
     >
       Log
     </button>

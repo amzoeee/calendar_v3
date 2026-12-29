@@ -1,3 +1,4 @@
+import { BARE_ICON } from '@/app/components/buttonStyles';
 import type { ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 import { rowId } from './SearchResults';
@@ -54,7 +55,7 @@ export default function SearchField({
           type="button"
           onClick={box.clear}
           aria-label="Clear search"
-          className="text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+          className={BARE_ICON}
         >
           <X className="h-3.5 w-3.5" />
         </button>
