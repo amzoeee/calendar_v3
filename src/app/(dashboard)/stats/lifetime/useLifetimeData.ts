@@ -1,5 +1,6 @@
 'use client';
 
+import { UNTAGGED_COLOR } from '@/features/events/positionEvents';
 import { useMemo, useSyncExternalStore } from 'react';
 import {
   buildMatchIndex,
@@ -21,7 +22,6 @@ export interface LifetimeTag {
   parentId: number | null;
 }
 
-const UNTAGGED_COLOR = '#6b7280';
 const noopSubscribe = () => () => {};
 
 /** The events in `range`, indexed for the chart and its stats. Tags are indices into `data.tagNames`, -1 for untagged. */

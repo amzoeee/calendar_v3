@@ -1,9 +1,9 @@
+import { UNTAGGED_COLOR } from '@/features/events/positionEvents';
 import { eventTagColor, type SubtagDisplay } from '@/lib/tags';
 import SearchResults from './SearchResults';
 import type { SearchTag } from './types';
 import type { SearchBox } from './useSearchBox';
 
-const NO_TAG_COLOR = '#6b7280';
 
 /** What's under the search field: the results, or why there are none. */
 export default function SearchBody({ box, tags, subtagDisplay }: { box: SearchBox; tags: SearchTag[]; subtagDisplay: SubtagDisplay }) {
@@ -18,7 +18,7 @@ export default function SearchBody({ box, tags, subtagDisplay }: { box: SearchBo
           at={box.at}
           onHover={box.setAt}
           onPick={box.pick}
-          colorOf={(name) => eventTagColor(tags, name, subtagDisplay) ?? NO_TAG_COLOR}
+          colorOf={(name) => eventTagColor(tags, name, subtagDisplay) ?? UNTAGGED_COLOR}
         />
       ) : (
         <p className="px-2.5 pt-4 pb-2 text-sm text-muted-foreground">
