@@ -17,20 +17,20 @@ const MONTHS = [
 
 const SIZES = {
   sm: {
-    header: 'text-xs',
+    header: 'text-sm',
     chevron: 'h-4 w-4',
-    weekday: 'text-[9px]',
-    gap: 'gap-0.5',
-    day: 'h-6 text-[10px]',
-    picker: 'w-48',
-    month: 'py-1.5 text-[11px]',
+    weekday: 'text-xs',
+    row: 'h-7',
+    day: 'h-6.5 w-6.5 text-[13px]',
+    picker: 'w-52',
+    month: 'py-1.5 text-xs',
   },
   lg: {
-    header: 'text-sm',
+    header: 'text-[15px]',
     chevron: 'h-5 w-5',
     weekday: 'text-xs',
-    gap: 'gap-1',
-    day: 'h-10 text-sm',
+    row: 'h-11',
+    day: 'h-9 w-9 text-sm',
     picker: 'w-64',
     month: 'py-2.5 text-sm',
   },
@@ -46,6 +46,7 @@ export default function CalendarMonth({
   weekStart = DEFAULT_WEEK_START,
   size = 'sm',
   isDisabled,
+  wholeWeek = false,
 }: {
   /** 'YYYY-MM-DD', or null for nothing selected (the grid opens on today). */
   selected: string | null;
@@ -54,6 +55,8 @@ export default function CalendarMonth({
   size?: keyof typeof SIZES;
   /** Days that can't be picked. */
   isDisabled?: (dateStr: string) => boolean;
+  /** Marks the week `selected` is in rather than the day. */
+  wholeWeek?: boolean;
 }) {
   const s = SIZES[size];
   const todayStr = toDateStr(new Date());
@@ -106,13 +109,15 @@ export default function CalendarMonth({
     year: 'numeric',
   });
 
-  // 6-week grid (42 cells) starting on the week's first day on/before the 1st.
+  // The weeks the month touches, from the week's first day on or before the 1st.
   const firstWeekday = (new Date(year, month, 1).getDay() - weekStart + 7) % 7;
   const gridStart = new Date(year, month, 1 - firstWeekday);
-  const cells = Array.from(
-    { length: 42 },
-    (_, i) =>
-      new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i)
+  const weekCount = Math.ceil((firstWeekday + new Date(year, month + 1, 0).getDate()) / 7);
+  const weeks = Array.from({ length: weekCount }, (_, w) =>
+    Array.from(
+      { length: 7 },
+      (_, i) => new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + w * 7 + i)
+    )
   );
 
   const goMonth = (delta: number) => setViewDate(new Date(year, month + delta, 1));
@@ -157,7 +162,17 @@ export default function CalendarMonth({
   return (
     <>
       {/* Header: month + prev/next */}
-      <div className="relative flex items-center justify-between mb-2">
+      <div className="relative flex items-center gap-1 mb-2">
+        <button
+          type="button"
+          ref={pickerButtonRef}
+          onClick={togglePicker}
+          aria-label="Choose month and year"
+          aria-expanded={pickerOpen}
+          className={`${s.header} -ml-0.5 mr-auto font-semibold text-foreground select-none rounded px-1.5 py-0.5 hover:bg-muted transition cursor-pointer`}
+        >
+          {monthLabel}
+        </button>
         <button
           type="button"
           onClick={() => goMonth(-1)}
@@ -165,16 +180,6 @@ export default function CalendarMonth({
           className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
         >
           <ChevronLeft className={s.chevron} />
-        </button>
-        <button
-          type="button"
-          ref={pickerButtonRef}
-          onClick={togglePicker}
-          aria-label="Choose month and year"
-          aria-expanded={pickerOpen}
-          className={`${s.header} font-bold text-foreground select-none rounded px-1.5 py-0.5 hover:bg-muted transition cursor-pointer`}
-        >
-          {monthLabel}
         </button>
         <button
           type="button"
@@ -190,7 +195,7 @@ export default function CalendarMonth({
           <div
             ref={pickerRef}
             onKeyDown={handlePickerKey}
-            className={`absolute top-full left-1/2 -translate-x-1/2 mt-1 z-20 ${s.picker} bg-card border border-border rounded-lg shadow-lg p-2`}
+            className={`absolute top-full left-0 mt-1 z-20 ${s.picker} bg-card border border-border rounded-lg shadow-lg p-2`}
           >
             <div className="flex items-center justify-between mb-1.5">
               <button
@@ -201,7 +206,7 @@ export default function CalendarMonth({
               >
                 <ChevronLeft className={s.chevron} />
               </button>
-              <span className={`${s.header} font-bold text-foreground select-none`}>{pickerYear}</span>
+              <span className={`${s.header} font-semibold text-foreground select-none`}>{pickerYear}</span>
               <button
                 type="button"
                 onClick={() => setPickerYear((y) => y + 1)}
@@ -225,10 +230,10 @@ export default function CalendarMonth({
                     aria-label={`${m} ${pickerYear}`}
                     aria-current={isShown ? 'date' : undefined}
                     className={`${s.month} rounded font-medium transition cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                      isShown
+                      isThisMonth
                         ? 'bg-primary text-primary-foreground'
-                        : isThisMonth
-                          ? 'text-foreground bg-secondary hover:bg-muted'
+                        : isShown
+                          ? 'bg-muted text-foreground'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
                   >
@@ -242,51 +247,53 @@ export default function CalendarMonth({
       </div>
 
       {/* Weekday labels */}
-      <div className={`grid grid-cols-7 ${s.gap} mb-1`}>
+      <div className="grid grid-cols-7 mb-1">
         {weekdayOrder(weekStart).map((day, i) => (
-          <div
-            key={i}
-            className={`text-center ${s.weekday} font-semibold text-muted-foreground select-none`}
-          >
+          <div key={i} className={`text-center ${s.weekday} text-muted-foreground select-none`}>
             {WEEKDAY_INITIALS[day]}
           </div>
         ))}
       </div>
 
-      {/* Day cells */}
-      <div className={`grid grid-cols-7 ${s.gap}`}>
-        {cells.map((d, i) => {
-          const dStr = toDateStr(d);
-          const inMonth = d.getMonth() === month;
-          const isToday = dStr === todayStr;
-          const isSelected = dStr === selected;
-          const disabled = isDisabled?.(dStr) ?? false;
+      {weeks.map((days, w) => (
+        <div
+          key={w}
+          className={`grid grid-cols-7 rounded-full ${
+            wholeWeek && days.some((d) => toDateStr(d) === selected) ? 'bg-secondary' : ''
+          }`}
+        >
+          {days.map((d) => {
+            const dStr = toDateStr(d);
+            const isToday = dStr === todayStr;
+            const isSelected = dStr === selected && !wholeWeek;
+            const disabled = isDisabled?.(dStr) ?? false;
+            const look = disabled
+              ? 'text-muted-foreground/40'
+              : isToday
+                ? 'bg-primary text-primary-foreground font-semibold'
+                : isSelected
+                  ? 'bg-muted text-foreground font-semibold'
+                  : `${d.getMonth() === month ? 'text-foreground' : 'text-muted-foreground'} group-hover:bg-muted`;
 
-          const cls = isSelected
-            ? 'bg-primary text-primary-foreground font-bold'
-            : isToday
-              ? 'ring-1 ring-primary/50 text-foreground font-bold hover:bg-muted'
-              : inMonth
-                ? 'text-foreground hover:bg-muted'
-                : 'text-muted-foreground/40 hover:bg-muted/50';
-
-          return (
-            <button
-              type="button"
-              key={i}
-              onClick={() => onSelect(dStr)}
-              disabled={disabled}
-              aria-label={dStr}
-              aria-current={isSelected ? 'date' : undefined}
-              className={`${s.day} w-full rounded font-medium transition flex items-center justify-center ${
-                disabled ? 'text-muted-foreground/40 cursor-not-allowed' : `cursor-pointer ${cls}`
-              }`}
-            >
-              {d.getDate()}
-            </button>
-          );
-        })}
-      </div>
+            return (
+              <button
+                type="button"
+                key={dStr}
+                onClick={() => onSelect(dStr)}
+                disabled={disabled}
+                aria-label={dStr}
+                aria-current={isToday ? 'date' : undefined}
+                aria-pressed={dStr === selected}
+                className={`group ${s.row} grid place-items-center rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                  disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                <span className={`${s.day} rounded-full grid place-items-center transition ${look}`}>{d.getDate()}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DEFAULT_WEEK_START, type WeekStart } from '@/lib/week';
 import { track } from '@/lib/track';
 import CalendarMonth, { toDateStr } from './CalendarMonth';
@@ -21,6 +21,7 @@ const DATELESS_VIEWS = ['tasks'];
 export default function MiniCalendar({ weekStart = DEFAULT_WEEK_START }: { weekStart?: WeekStart }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const segments = pathname.split('/').filter(Boolean);
   const isDateView = DATE_VIEWS.includes(segments[0]);
@@ -31,6 +32,8 @@ export default function MiniCalendar({ weekStart = DEFAULT_WEEK_START }: { weekS
   // Don't render on pages without a date, unless explicitly opted in.
   if (!isDateView && !DATELESS_VIEWS.includes(segments[0])) return null;
 
+  const showsWeek = view === 'weekly' || (view === 'stats' && (searchParams.get('period') ?? 'week') === 'week');
+
   const handleDayClick = (dateStr: string) => {
     track('nav.mini_calendar');
     // Stats keeps its period and weekday filter.
@@ -40,7 +43,7 @@ export default function MiniCalendar({ weekStart = DEFAULT_WEEK_START }: { weekS
 
   return (
     <div className="mx-3 mt-5 px-2 pt-5 border-t border-border">
-      <CalendarMonth selected={selectedStr} onSelect={handleDayClick} weekStart={weekStart} />
+      <CalendarMonth selected={selectedStr} onSelect={handleDayClick} weekStart={weekStart} wholeWeek={showsWeek} />
     </div>
   );
 }
