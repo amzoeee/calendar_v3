@@ -45,9 +45,9 @@ function appliedMigrationCount(): number {
  * has *applied*, not to whether the history table happens to exist — an
  * interrupted `drizzle-kit migrate` leaves that table behind empty. With no
  * migrations applied and a schema already in place, the database was built by
- * `drizzle-kit push`, and
- * migrating it would start from 0000 and fail on tables that already exist.
- * Those keep working exactly as they do today, so leave them alone and say so.
+ * `drizzle-kit push`, and migrating it would start from 0000 and fail on
+ * tables that already exist. Those keep working exactly as they do today, so
+ * leave them alone and say so.
  */
 export function applyMigrations(): void {
   if (appliedMigrationCount() === 0 && schemaTableCount() > 0) {
