@@ -84,52 +84,30 @@ If the project folder isn't called `calendar_v3`, find the volume's name with
 
 ## Discord bot
 
-A bot that reads your shorthand log out of a Discord channel so you don't have
-to copy and paste it. `/fetch` pages back through the channel until it hits a
-`---` marker, takes your lines that start with a valid time, and stages them
-as **pending** events — nothing lands in the calendar until you approve it in
-the day view, exactly like a pasted log. Once you approve, the bot posts a
-`---` of its own so the next `/fetch` starts where that one stopped.
-A marker with a time, like `---10am`, restarts tracking from then, so after a
-gap in logging `11am sleep` covers 10–11 rather than the whole gap.
-`/manual-fetch` runs the same scan but just prints the lines back for copying,
-headed with the date so the block pastes straight into the import form.
+To set up the bot, which imports your log from a Discord channel:
 
-Each link records the timezone of the browser that set it up, so several people
-in different zones can share one bot and each have their times read correctly.
+1. Create an application in the
+   [Discord developer portal](https://discord.com/developers/applications). On
+   its **Bot** page, turn on **Message Content Intent** and copy the token.
+2. Under **OAuth2 → URL Generator**, tick the `bot` and `applications.commands`
+   scopes and the `Send Messages` and `Read Message History` permissions, then
+   open the generated URL to add the bot to your server.
+3. In `.env`, set `DISCORD_BOT_TOKEN` to the token and `DISCORD_BOT_SECRET` to
+   a random string, generated the same way as `SECRET_KEY`.
+4. In `docker-compose.yml`, uncomment the `discord-bot` service and set its
+   `CALENDAR_PUBLIC_URL` to your app's address. Then start both:
 
-`bot/README.md` has the full setup: creating the Discord application, the
-intents and permissions it needs, and every environment variable. The short
-version:
+   ```bash
+   docker compose up -d app discord-bot
+   ```
 
-1. Create a Discord application, copy its bot token into `DISCORD_BOT_TOKEN`
-   in `.env`, and turn on the **Message Content Intent**.
-2. Put a shared secret in `DISCORD_BOT_SECRET` in the same `.env`. The app
-   and the bot both read it; with it unset the app's bot endpoints stay off.
-3. Uncomment the `discord-bot` service in `docker-compose.yml` and run
-   `docker compose up -d discord-bot`.
-4. In Discord, run `/link`, then paste the code it gives you into the
-   **Discord Bot** section of the calendar's Settings page.
+5. In Discord, run `/link` and open the link it replies with to connect your
+   account.
 
-One bot can serve several servers and several people: commands are registered
-globally, and every log is routed by the Discord user who ran `/fetch`.
+See [bot/README.md](bot/README.md) for the commands, running it without Docker,
+and every environment variable.
 
-### Database
-
-The bot adds three tables (`discord_links`, `discord_link_codes`,
-`discord_stages`) and one column (`discord_links.time_zone`), in migrations
-0004 through 0006. Whether a database picks them
-up by itself depends on whether it has Drizzle's migration history, which
-differs per database — check the one in front of you rather than assuming:
-
-```bash
-sqlite3 <path-to-calendar.db> "select count(*) from __drizzle_migrations;"
-```
-
-A number means the app applies new migrations on startup and there is nothing
-to do. `no such table` means it was built by `drizzle-kit push` — the
-calendar_v2 import above produces one of those — so run `npx drizzle-kit push`
-against it once instead.
+---
 
 ## MCP server
 
@@ -176,7 +154,7 @@ them back.
 
 Tokens live in the `mcp_tokens` table, added by migration 0011. A database with
 Drizzle's migration history picks it up on startup. One built by `drizzle-kit
-push` (see the bot's Database section) needs it created once by hand:
+push` needs it created once by hand:
 
 ```bash
 sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
