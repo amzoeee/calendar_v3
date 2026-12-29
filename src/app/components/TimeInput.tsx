@@ -1,5 +1,6 @@
 'use client';
 
+import { clockLabel } from '@/lib/clockLabel';
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /**
@@ -71,6 +72,8 @@ export default function TimeInput({ value, onChange, hour12: hour12Prop, onBlur,
   const hour12 = hour12Prop ?? localeDefault;
 
   const inputRef = useRef<HTMLInputElement>(null);
+  // The click that focuses the field lands on text that's about to change.
+  const justFocused = useRef(false);
   const [parts, setParts] = useState<Parts>(() => fromValue(value, hour12));
   const [active, setActive] = useState<Seg>(0);
   const [buffer, setBuffer] = useState('');
@@ -220,7 +223,13 @@ export default function TimeInput({ value, onChange, hour12: hour12Prop, onBlur,
     return parts.ap ?? '--';
   };
   const empty = parts.h === null && parts.m === null && !buffer;
-  const display = empty ? '' : `${segText(0)}:${segText(1)}${hour12 ? ` ${segText(2)}` : ''}`;
+  const digits = empty ? '' : `${segText(0)}:${segText(1)}${hour12 ? ` ${segText(2)}` : ''}`;
+
+  // Reads like event times do until it's being edited.
+  const display =
+    !focused && hour12 && parts.h !== null && parts.m !== null && parts.ap
+      ? clockLabel(((parts.h % 12) + (parts.ap === 'PM' ? 12 : 0)) * 60 + parts.m)
+      : digits;
 
   // Keep the active part highlighted, as a native time input does.
   useLayoutEffect(() => {
@@ -245,6 +254,7 @@ export default function TimeInput({ value, onChange, hour12: hour12Prop, onBlur,
         onChange={() => {}}
         className={`tabular-nums ${className ?? ''}`}
         onFocus={(e) => {
+          justFocused.current = true;
           setFocused(true);
           setActive(0);
           onFocus?.(e);
@@ -257,13 +267,15 @@ export default function TimeInput({ value, onChange, hour12: hour12Prop, onBlur,
           onBlur?.(e);
         }}
         onMouseUp={(e) => {
-          const seg = segAt(e.currentTarget.selectionStart ?? 0);
+          const seg = justFocused.current ? 0 : segAt(e.currentTarget.selectionStart ?? 0);
+          justFocused.current = false;
           // Tapping AM/PM again toggles it — the only way on a numeric keypad.
           if (seg === 2 && active === 2 && parts.ap) setPeriod(parts.ap === 'AM' ? 'PM' : 'AM');
           if (seg !== active) move(seg);
           else if (display) e.currentTarget.setSelectionRange(SEG_START[seg], SEG_START[seg] + 2);
         }}
         onKeyDown={(e) => {
+          justFocused.current = false;
           if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             e.preventDefault();
             move(active + (e.key === 'ArrowRight' ? 1 : -1));
