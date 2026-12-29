@@ -72,10 +72,11 @@ export default function LifetimeClient({ data: allData, tags, todayStr, weekStar
   const openTag = (tag: number) => select({ kind: 'tag', tag, subtags: subtagsOf(tag) });
   const openTitle = (title: number) => select({ kind: 'title', title, part: null, event: null });
 
+  // With something selected, a click anywhere on the chart closes it, bars included.
   const onChartSelect = (event: number | null) => {
     setHover(null);
     setQuery('');
-    if (event === null) select(null);
+    if (focus || event === null) select(null);
     else select({ kind: 'title', title: data.titleIdx[event], part: null, event }, data.ids[event]);
   };
   const onHover = useCallback((event: number | null, x: number, y: number) => {
@@ -229,7 +230,14 @@ export default function LifetimeClient({ data: allData, tags, todayStr, weekStar
         <p className="p-4 md:p-6 text-sm text-muted-foreground">No events logged yet</p>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          <div className="shrink-0 h-[min(20rem,42dvh)] md:h-[45dvh] lg:h-auto lg:flex-1 min-w-0 pt-1 px-2 md:p-4 lg:pt-5" onPointerLeave={() => setHover(null)}>
+          <div
+            className="shrink-0 h-[min(20rem,42dvh)] md:h-[45dvh] lg:h-auto lg:flex-1 min-w-0 pt-1 px-2 md:p-4 lg:pt-5"
+            onPointerLeave={() => setHover(null)}
+            onClick={(e) => {
+              // The space around the chart; the chart handles its own clicks.
+              if (focus && e.target === e.currentTarget) onChartSelect(null);
+            }}
+          >
             {hydrated && (
               <LifetimeChart
                 // Remount so its zoom resets to the new range.
