@@ -114,9 +114,28 @@ If you have an existing `calendar.db` file from calendar_v2 (whether it was the 
 
    A database set up this way has no migration history, so the app leaves it to `drizzle-kit push` from then on and says so in the terminal on startup. Keep running `npx drizzle-kit push` after you pull schema changes.
 
-4. **Start the app** with `npm run dev` and log in with your existing username and password. Your old credentials will work -- the app understands the password format used by both versions.
+4. **Convert its times**, as in the next section. calendar_v2 stored them in Pacific.
+
+5. **Start the app** with `npm run dev` and log in with your existing username and password. Your old credentials will work -- the app understands the password format used by both versions.
 
 
+
+---
+
+### Converting times to UTC
+
+Times are stored in UTC. Migration 0016 converts older databases, which held
+Pacific times. One with migration history does it on startup. One built by
+`drizzle-kit push` won't start until you stop the app and convert it once by
+hand (running it again changes nothing):
+
+```bash
+sqlite3 calendar.db ".backup calendar-before-utc.db"
+(echo "BEGIN;"; cat drizzle/0016_utc_times.sql; echo "COMMIT;") | sqlite3 -bail calendar.db
+```
+
+Versions from before the change read a converted database hours off, so keep
+the copy if you switch back to one.
 
 ---
 
@@ -133,6 +152,9 @@ small (a few MB), so a year of them is a couple hundred MB.
 
 This only runs in the Docker deployment. Running the app locally with
 `npm run dev` never writes backups.
+
+The container also writes a `pre-<migration>-<time>.db` copy just before it applies
+new migrations.
 
 ### One-time setup on the server
 
