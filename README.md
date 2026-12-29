@@ -114,8 +114,8 @@ and every environment variable.
 ## MCP server
 
 The app serves an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`,
-so Claude (or any MCP client) can read and edit your events and answer
-questions about where your time went.
+so Claude (or any MCP client) can read and edit your events and
+tasks, and answer questions about where your time went.
 
 1. In Settings → **MCP Server**, name a token and create it. Copy it right
    away; only a hash is stored.
@@ -146,6 +146,17 @@ ask Claude to use `set_timezone` while travelling.
 | `create_tag` | Adds a tag or subtag; picks an unused color if none is given |
 | `update_tag` | Renames, recolors, rescopes, reparents or archives a tag |
 | `delete_tag` | Deletes a tag and returns the events it was on |
+| `list_boards` | Task lists, called boards here, in the app's order |
+| `list_tasks` | Open tasks with their subtasks, optionally for one board or with recently completed ones |
+| `get_task` | One task, open or completed |
+| `get_task_activity` | Task changes in a time range, with totals and counts by day, board, tag or source |
+| `add_task` | Adds a task or subtask |
+| `update_task` | Changes a task's details, or moves it to another board or parent |
+| `complete_task` | Ticks off a task and its subtasks; a repeating task moves on to its next due date |
+| `uncomplete_task` | Unticks a task, or undoes a `complete_task` |
+| `delete_task` | Deletes a task and its subtasks |
+| `restore_tasks` | Puts back what `delete_task` removed |
+| `get_account` | The token's account and timezone |
 | `set_timezone` | Changes the token's timezone |
 
 Writes apply immediately, with no pending review and no undo in the app. Each
