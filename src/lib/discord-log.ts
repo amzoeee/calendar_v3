@@ -4,9 +4,9 @@ import { eq, and, ne, isNotNull, desc, sql, or, isNull, lt, gt, gte } from 'driz
 import { dropUnapprovedStages } from './discord-markers';
 import { planPendingMerge } from './merge-pending';
 import { tagMatchKey } from './titleParts';
-import { dateStrInTimeZone, instantForWallClock, dayStrOfInstant, dateToDbString, dbStringToUtcMillis, dbStringToDate, shiftDateStr, DEFAULT_TIMEZONE } from './timezone';
+import { dateStrInTimeZone, instantForWallClock, instantsForWallClock, dayStrOfInstant, dateToDbString, dbStringToDate, dbStringToWallClock, shiftDateStr, DEFAULT_TIMEZONE } from './timezone';
 
-// A day's midnight-to-midnight bounds in `timeZone`, as server DB strings.
+// A day's midnight-to-midnight bounds in `timeZone`, as DB strings.
 function dayBounds(dateStr: string, timeZone: string): { start: string; end: string } {
   const midnight = (d: string) => dateToDbString(new Date(instantForWallClock(`${d}T00:00`, timeZone)));
   return { start: midnight(dateStr), end: midnight(shiftDateStr(dateStr, 1)) };
@@ -92,9 +92,7 @@ export function parseShorthandTime(
 }
 
 // `hour`/`minute`/`exact24h` are shorthand digits as the user typed them —
-// wall-clock time in `browserTimeZone`. Callers re-scheduling already-stored
-// (Pacific) times pass no `browserTimeZone`, which defaults to Pacific and
-// makes this a no-op conversion.
+// wall-clock time in `browserTimeZone`.
 // Every instant the shorthand time could mean on the days `dayOffsets` from `baseDt`.
 function occurrences(
   baseDt: Date,
@@ -106,18 +104,19 @@ function occurrences(
 ): Date[] {
   const options: Date[] = [];
   const pad = (n: number) => String(n).padStart(2, '0');
+  const add = (dayStr: string, h: number) => {
+    for (const ms of instantsForWallClock(`${dayStr}T${pad(h)}:${pad(minute)}`, browserTimeZone)) options.push(new Date(ms));
+  };
 
   for (const dayOffset of dayOffsets) {
     const candidateMs = baseDt.getTime() + dayOffset * 24 * 60 * 60 * 1000;
     const dayStr = dayStrOfInstant(candidateMs, browserTimeZone);
 
     if (exact24h !== null) {
-      options.push(new Date(instantForWallClock(`${dayStr}T${pad(exact24h)}:${pad(minute)}`, browserTimeZone)));
+      add(dayStr, exact24h);
     } else {
-      const hAm = hour === 12 ? 0 : hour;
-      const hPm = hour === 12 ? 12 : hour + 12;
-      options.push(new Date(instantForWallClock(`${dayStr}T${pad(hAm)}:${pad(minute)}`, browserTimeZone)));
-      options.push(new Date(instantForWallClock(`${dayStr}T${pad(hPm)}:${pad(minute)}`, browserTimeZone)));
+      add(dayStr, hour === 12 ? 0 : hour);
+      add(dayStr, hour === 12 ? 12 : hour + 12);
     }
   }
   return options;
@@ -242,7 +241,7 @@ export async function getExistingEventsForRange(
   endDt: Date
 ): Promise<{ start: Date; end: Date }[]> {
   // Overlap with the range itself. Bounding by startDt's UTC date instead
-  // checked the wrong Pacific day from 4-5pm on, missing evening events.
+  // checks the wrong day for part of it, missing evening events.
   const startStr = dateToDbString(startDt);
   const endStr = dateToDbString(endDt);
 
@@ -300,7 +299,7 @@ export async function hasNonRepeatingEvents(
   return rows.length > 0 && rows[0].count > 0;
 }
 
-export async function recalculatePendingEventsDate(userId: number, newDateStr: string): Promise<void> {
+export async function recalculatePendingEventsDate(userId: number, newDateStr: string, timeZone: string): Promise<void> {
   const pending = await db
     .select({
       id: events.id,
@@ -316,25 +315,20 @@ export async function recalculatePendingEventsDate(userId: number, newDateStr: s
 
   if (pending.length === 0) return;
 
-  const continueFlag = await hasNonRepeatingEvents(userId, newDateStr);
-  let currentTime = await getLastEventEndTime(userId, newDateStr, continueFlag);
+  const continueFlag = await hasNonRepeatingEvents(userId, newDateStr, timeZone);
+  let currentTime = await getLastEventEndTime(userId, newDateStr, continueFlag, timeZone);
   
   if (!continueFlag) {
-    const targetMidnight = new Date(dbStringToUtcMillis(`${newDateStr} 00:00:00`));
+    const targetMidnight = new Date(instantForWallClock(`${newDateStr}T00:00`, timeZone));
     if (currentTime.getTime() < targetMidnight.getTime()) {
       currentTime = targetMidnight;
     }
   }
 
   for (const pev of pending) {
-    // pev.endDatetime is already a "YYYY-MM-DD HH:MM:SS" Pacific DB string —
-    // read the hour/minute directly instead of round-tripping through a
-    // parsed Date, whose .getHours()/.getMinutes() would report the host's
-    // own local time rather than Pacific.
-    const [, origEndTime] = pev.endDatetime.split(' ');
-    const [hour, minute] = origEndTime.split(':').map(Number);
+    const [hour, minute] = dbStringToWallClock(pev.endDatetime, timeZone).slice(11).split(':').map(Number);
 
-    const endTime = getNextOccurrence(currentTime, hour, minute, hour);
+    const endTime = getNextOccurrence(currentTime, hour, minute, hour, timeZone);
     const existing = await getExistingEventsForRange(userId, currentTime, endTime);
 
     let startTime = new Date(currentTime.getTime());
