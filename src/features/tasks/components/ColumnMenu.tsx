@@ -1,5 +1,6 @@
 'use client';
 
+import { iconButton, MENU_ITEM } from '@/app/components/buttonStyles';
 import { useState, type ReactNode } from 'react';
 import { Check, MoreHorizontal } from 'lucide-react';
 import { SORT_LABELS, type SortMode } from '@/lib/tasks';
@@ -61,7 +62,7 @@ export default function ColumnMenu({
             setMenuOpen(false);
             changeSort(mode);
           }}
-          className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-secondary transition-colors cursor-pointer"
+          className={MENU_ITEM}
         >
           <span className="h-3.5 w-3.5 shrink-0 flex items-center justify-center">
             {board.sortMode === mode && <Check className="h-3 w-3" strokeWidth={3} />}
@@ -84,7 +85,7 @@ export default function ColumnMenu({
         onClick={() => setMenuOpen((o) => !o)}
         aria-label={`${board.name} options`}
         aria-expanded={menuOpen}
-        className="relative p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+        className={`${iconButton('sm')} relative`}
       >
         <MoreHorizontal className="h-4 w-4" />
         {/* With the filter folded away, this dot is the only thing saying
@@ -116,7 +117,7 @@ export default function ColumnMenu({
                 setMenuOpen(false);
                 onPaste();
               }}
-              className="w-full text-left px-3 py-2 text-sm rounded hover:bg-secondary transition-colors cursor-pointer"
+              className={MENU_ITEM}
             >
               Paste a list…
             </button>
@@ -125,7 +126,7 @@ export default function ColumnMenu({
                 setMenuOpen(false);
                 onRename();
               }}
-              className="w-full text-left px-3 py-2 text-sm rounded hover:bg-secondary transition-colors cursor-pointer"
+              className={MENU_ITEM}
             >
               Rename list
             </button>
@@ -136,7 +137,7 @@ export default function ColumnMenu({
               }}
               disabled={isDefaultBoard}
               title="Where All tasks and Starred add a new task"
-              className="w-full text-left px-3 py-2 text-sm rounded hover:bg-secondary transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className={MENU_ITEM}
             >
               {isDefaultBoard ? 'Default list' : 'Make default list'}
             </button>
@@ -165,7 +166,7 @@ export default function ColumnMenu({
                 });
               }}
               disabled={completedCount === 0}
-              className="w-full text-left px-3 py-2 text-sm rounded hover:bg-secondary transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className={MENU_ITEM}
             >
               Delete completed
             </button>
@@ -204,7 +205,7 @@ export default function ColumnMenu({
               }}
               disabled={boards.length <= 1}
               title={boards.length <= 1 ? 'Your only list can’t be deleted' : undefined}
-              className="w-full text-left px-3 py-2 text-sm rounded btn-destructive transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              className={`${MENU_ITEM} text-destructive`}
             >
               Delete list
             </button>

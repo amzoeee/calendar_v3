@@ -1,5 +1,6 @@
 'use client';
 
+import { chip } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { type TaskRow } from '@/lib/tasks';
 import {
@@ -105,11 +106,7 @@ export default function SchedulePicker({
             aria-pressed={asap}
             disabled={Boolean(task.rrule)}
             title={task.rrule ? 'A repeating task needs a date' : 'Due as soon as possible'}
-            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-              asap
-                ? 'bg-warning/15 text-warning border-warning/40'
-                : 'text-muted-foreground border-border hover:text-foreground'
-            }`}
+            className={chip(asap, 'warning')}
           >
             ASAP
           </button>

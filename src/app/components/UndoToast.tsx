@@ -1,5 +1,6 @@
 'use client';
 
+import { BARE_ICON, TEXT_LINK } from '@/app/components/buttonStyles';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
@@ -84,7 +85,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
             <button
               onClick={runUndo}
               disabled={busy}
-              className="text-[13px] md:text-sm font-semibold text-foreground underline underline-offset-2 hover:opacity-80 shrink-0 cursor-pointer disabled:opacity-50"
+              className={`${TEXT_LINK} shrink-0 text-[13px] md:text-sm`}
             >
               {busy ? 'Undoing…' : 'Undo'}
             </button>
@@ -92,7 +93,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
           <button
             onClick={dismissUndo}
             aria-label="Dismiss"
-            className="text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
+            className={BARE_ICON}
           >
             <X className="h-3.5 w-3.5" />
           </button>

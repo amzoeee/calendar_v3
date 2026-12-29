@@ -1,6 +1,6 @@
 'use client';
 
-import { button } from '@/app/components/buttonStyles';
+import { button, iconButton, MENU_ITEM, ROUND_PRIMARY } from '@/app/components/buttonStyles';
 import React, {
   useCallback,
   useEffect,
@@ -567,7 +567,7 @@ export default function TasksClient({
                 className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                   shown
                     ? 'bg-secondary text-foreground'
-                    : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
+                    : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
                 }`}
               >
                 {kind === 'starred' ? (
@@ -593,7 +593,7 @@ export default function TasksClient({
                 onDragOver={(e) => onBoardDragOver(e, index)}
                 onDragEnd={onBoardDragEnd}
                 className={`flex items-center gap-1 rounded-lg transition-colors ${
-                  shown ? 'bg-secondary' : 'hover:bg-secondary/50'
+                  shown ? 'bg-secondary' : 'hover:bg-secondary/60'
                 } ${draggedBoard === index ? 'opacity-50' : ''}`}
               >
                 <button
@@ -640,7 +640,7 @@ export default function TasksClient({
         <div className="p-3 border-t border-border">
           <button
             onClick={() => setNewBoardOpen(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-secondary/50 hover:text-foreground transition-colors cursor-pointer"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-secondary/60 hover:text-foreground transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             New list
@@ -650,7 +650,7 @@ export default function TasksClient({
             role="switch"
             aria-checked={remindersOnly}
             title="Show only open tasks whose reminder has gone off, or that are due ASAP, in every list"
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium hover:bg-secondary/50 transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium hover:bg-secondary/60 transition-colors cursor-pointer ${
               remindersOnly ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -704,7 +704,7 @@ export default function TasksClient({
       <button
         onClick={() => composers.current.get(primary.id)?.focus()}
         aria-label="Add a task"
-        className="md:hidden fixed right-5 z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-2xl flex items-center justify-center cursor-pointer"
+        className={`${ROUND_PRIMARY} md:hidden fixed right-4 z-30`}
         style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
       >
         <Plus className="h-6 w-6" />
@@ -717,7 +717,7 @@ export default function TasksClient({
             <button
               onClick={() => setSelectedId(null)}
               aria-label="Close"
-              className="text-muted-foreground hover:text-foreground cursor-pointer"
+              className={`${iconButton('sm')} -mr-1.5`}
             >
               <X className="h-4 w-4" />
             </button>
@@ -790,13 +790,14 @@ export default function TasksClient({
             />
           </label>
 
+          <div className="-mx-2.5">
           {selected.depth < MAX_TASK_DEPTH && (
             <button
               onClick={() => {
                 setSubtaskParent(selected.id);
                 setSelectedId(null);
               }}
-              className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:opacity-80 transition-opacity cursor-pointer"
+              className={MENU_ITEM}
             >
               <CornerDownRight className="h-3.5 w-3.5" />
               Add subtask
@@ -805,7 +806,7 @@ export default function TasksClient({
 
           <button
             onClick={() => toggleStar(selected)}
-            className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-warning transition-colors cursor-pointer"
+            className={MENU_ITEM}
           >
             <Star
               className={`h-3.5 w-3.5 ${selected.isStarred ? 'text-warning' : ''}`}
@@ -820,7 +821,7 @@ export default function TasksClient({
               <button
                 onClick={() => setReminderActive(selected, false)}
                 title="Turn the reminder off"
-                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-warning transition-colors cursor-pointer"
+                className={MENU_ITEM}
               >
                 <BellOff className="h-3.5 w-3.5" />
                 Dismiss reminder
@@ -829,15 +830,17 @@ export default function TasksClient({
               <button
                 onClick={() => setReminderActive(selected, true)}
                 title="Count this task as reminded from now"
-                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-warning transition-colors cursor-pointer"
+                className={MENU_ITEM}
               >
                 <Bell className="h-3.5 w-3.5" />
                 Set reminder active
               </button>
             )
           )}
+          </div>
 
           <div className="pt-2 border-t border-border">
+            <div className="-mx-2.5">
             <button
               onClick={async () => {
                 const subs = localRows.filter((r) => r.parentId === selected.id).length;
@@ -851,11 +854,12 @@ export default function TasksClient({
                 });
                 if (ok) removeTask(selected.id);
               }}
-              className="flex items-center gap-2 px-2.5 py-1.5 -ml-2.5 rounded text-sm md:text-xs font-medium btn-destructive transition-colors cursor-pointer"
+              className={`${MENU_ITEM} text-destructive`}
             >
               <Trash2 className="h-4 w-4" />
               Delete task
             </button>
+            </div>
           </div>
         </EditTaskDialog>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useState, type ReactNode } from 'react';
 import { Bell, Tag as TagIcon } from 'lucide-react';
 import {
@@ -106,11 +107,7 @@ export default function ColumnHeader({
               onClick={() => setFilterOpen((o) => !o)}
               aria-expanded={filterOpen}
               aria-label={`Filter ${board.name}`}
-              className={`flex items-center gap-1 px-2 py-1 rounded border text-xs transition-colors cursor-pointer ${
-                activeFilters > 0
-                  ? 'bg-secondary border-foreground/30 text-foreground'
-                  : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
-              }`}
+              className={`${button('secondary', 'sm')} ${activeFilters > 0 ? 'border-primary!' : ''}`}
             >
               <TagIcon className="h-3 w-3" />
               {activeFilters > 0 ? activeFilters : 'Filter'}

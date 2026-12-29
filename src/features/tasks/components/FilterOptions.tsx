@@ -1,5 +1,6 @@
 'use client';
 
+import { MENU_ITEM } from '@/app/components/buttonStyles';
 import { type Dispatch, type SetStateAction } from 'react';
 import { Bell, Check, Star } from 'lucide-react';
 import { type TaskTag } from '../types';
@@ -45,7 +46,7 @@ export default function FilterOptions({
       {!starredList && (
         <button
           onClick={() => setStarredOnly((v) => !v)}
-          className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-secondary transition-colors cursor-pointer"
+          className={MENU_ITEM}
         >
           {checkbox(starredOnly)}
           <Star className="h-3.5 w-3.5 text-warning" fill="currentColor" />
@@ -56,7 +57,7 @@ export default function FilterOptions({
       {/* The rail's toggle, for mobile where there is no rail. */}
       <button
         onClick={() => setRemindersOnly(!remindersOnly)}
-        className="md:hidden w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-secondary transition-colors cursor-pointer"
+        className={`${MENU_ITEM} md:hidden`}
       >
         {checkbox(remindersOnly)}
         <Bell className="h-3.5 w-3.5 text-muted-foreground" />
@@ -71,7 +72,7 @@ export default function FilterOptions({
             onClick={() =>
               setFilterTagIds((prev) => (on ? prev.filter((x) => x !== t.id) : [...prev, t.id]))
             }
-            className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-secondary transition-colors cursor-pointer"
+            className={MENU_ITEM}
           >
             {checkbox(on)}
             <span
@@ -89,7 +90,7 @@ export default function FilterOptions({
             setFilterTagIds([]);
             setStarredOnly(false);
           }}
-          className="w-full text-left px-2 py-1.5 text-sm rounded text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
+          className={`${MENU_ITEM} text-muted-foreground`}
         >
           Clear filters
         </button>

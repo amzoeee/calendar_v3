@@ -1,5 +1,6 @@
 'use client';
 
+import { MENU_ITEM } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { type TaskTag } from '../types';
@@ -45,7 +46,7 @@ export default function TagPicker({
             <button
               key={t.id}
               onClick={() => onChange(on ? selected.filter((x) => x !== t.id) : [...selected, t.id])}
-              className="w-full flex items-center gap-2 px-2 py-1.5 md:py-1 text-sm md:text-xs hover:bg-secondary transition-colors cursor-pointer"
+              className={MENU_ITEM}
             >
               <span
                 className={`h-3.5 w-3.5 shrink-0 rounded-sm border flex items-center justify-center ${

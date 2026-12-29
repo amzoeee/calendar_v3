@@ -1,5 +1,6 @@
 'use client';
 
+import { iconButton } from '@/app/components/buttonStyles';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -108,7 +109,7 @@ export default function CalendarDayTasks({ date, tasks, layout = 'stack' }: { da
               type="button"
               onClick={() => setListAt(null)}
               aria-label="Close"
-              className="text-muted-foreground hover:text-foreground cursor-pointer"
+              className={`${iconButton('sm')} -mr-1.5`}
             >
               <X className="h-4 w-4" />
             </button>
