@@ -30,7 +30,7 @@ export default function DueChip({
     return (
       <span
         className={`flex items-center gap-1 text-[10px] leading-none shrink-0 ${
-          done ? 'text-muted-foreground' : 'text-amber-400'
+          done ? 'text-muted-foreground' : 'text-warning'
         }`}
       >
         <CalendarClock className="h-2.5 w-2.5" />
@@ -47,9 +47,9 @@ export default function DueChip({
   const tone = done
     ? 'text-muted-foreground'
     : state === 'overdue'
-      ? 'text-red-400'
+      ? 'text-destructive'
       : state === 'today'
-        ? 'text-amber-400'
+        ? 'text-warning'
         : 'text-muted-foreground';
 
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { MENU_ITEM } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { CalendarPlus, SkipForward } from 'lucide-react';
 import { type TaskRow } from '@/lib/tasks';
@@ -109,7 +110,7 @@ export default function RepeatPicker({
             <button
               onClick={onPostpone}
               title="Same task, later"
-              className="w-full flex items-center gap-2 px-2 py-2 rounded text-sm md:text-xs text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              className={MENU_ITEM}
             >
               <CalendarPlus className="h-3.5 w-3.5" />
               Postpone {postponeLabel(rrule)}
@@ -119,7 +120,7 @@ export default function RepeatPicker({
           <button
             onClick={onSkip}
             title="Not doing this one"
-            className="w-full flex items-center gap-2 px-2 py-2 rounded text-sm md:text-xs text-foreground hover:bg-secondary transition-colors cursor-pointer"
+            className={MENU_ITEM}
           >
             <SkipForward className="h-3.5 w-3.5" />
             Skip this one

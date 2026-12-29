@@ -1,7 +1,7 @@
 'use client';
 
-import type { RefObject } from 'react';
-import { Copy, Trash2, X } from 'lucide-react';
+import { button } from '@/app/components/buttonStyles';
+import type { ReactNode, RefObject } from 'react';
 import DateInput from '@/app/components/DateInput';
 import TagSelect from '@/app/components/TagSelect';
 import TimeInput from '@/app/components/TimeInput';
@@ -16,133 +16,134 @@ interface Tag {
 }
 
 const SIZES = {
-  popover: {
-    gap: 'space-y-3',
-    text: 'text-sm',
-    small: 'text-xs',
-    input: 'px-3 py-1.5',
-    tagSelect: 'px-2 py-1.5 text-xs',
-    dateTime: 'px-1 py-1',
-    dateGrid: 'mt-1 gap-1',
-    dateLabel: '',
-    desc: 'px-3 py-1.5 text-xs',
-    button: 'py-1.5 text-xs',
-    buttonPad: 'px-3',
-    icon: 'h-3.5 w-3.5',
-    divider: 'pt-2',
-  },
-  sheet: {
-    gap: 'space-y-4',
-    text: 'text-sm',
-    small: 'text-sm',
-    input: 'px-3 py-2',
-    tagSelect: 'px-2 py-2 text-sm',
-    dateTime: 'px-2 py-2',
-    dateGrid: 'gap-2',
-    dateLabel: 'text-xs mb-1',
-    desc: 'px-3 py-2 text-sm',
-    button: 'py-2.5 text-sm',
-    buttonPad: 'px-4',
-    icon: 'h-4 w-4',
-    divider: 'pt-3',
-  },
-};
+  popover: { row: 'grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3', label: 'pt-2', text: 'text-[13px]', height: 'h-9', button: 'md', date: 'w-24', time: 'w-20' },
+  // Phones go without the labels; every field says what it is.
+  sheet: { row: '', label: 'sr-only', text: 'text-sm', height: 'h-11', button: 'lg', date: 'flex-[1.3] min-w-0', time: 'flex-1 min-w-0' },
+} as const;
+
+const FIELD =
+  'rounded-lg bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
 
 function EditorFields({ editor, tags, size }: { editor: EventEditorState; tags: Tag[]; size: keyof typeof SIZES }) {
   const s = SIZES[size];
-  const { fields, setField } = editor;
-  const tagColor = tags.find((t) => t.name === fields.tag)?.color || 'transparent';
-  const field = 'block w-full rounded bg-secondary border border-border text-foreground focus:outline-none';
+  const { fields, setField, setWhen } = editor;
+  const tagColor = tags.find((t) => t.name === fields.tag)?.color;
+  const small = `${FIELD} ${s.height} px-1.5 text-center`;
+
+  const row = (label: string, control: ReactNode) => (
+    <div className={s.row}>
+      <span className={`${s.label} text-muted-foreground`}>{label}</span>
+      {control}
+    </div>
+  );
 
   return (
-    <>
+    <div className={`space-y-3.5 ${s.text}`}>
       <input
         type="text"
         required
         autoFocus={editor.isNew}
         value={fields.title}
         onChange={(e) => setField('title', e.target.value)}
-        placeholder="Title"
-        className={`${field} ${s.input} ${s.text} focus:ring-1 focus:ring-primary`}
+        placeholder="Add a title"
+        aria-label="Title"
+        className="block w-full pb-2 text-[17px] font-semibold bg-transparent border-b border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-ring"
       />
 
-      <div className="flex items-center gap-2">
-        <span className="w-4 h-4 rounded-full border border-border flex-shrink-0" style={{ backgroundColor: tagColor }} />
-        <TagSelect
-          tags={tags}
-          value={fields.tag}
-          onChange={(v) => setField('tag', v)}
-          className={`w-full rounded bg-secondary border border-border ${s.tagSelect} text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer`}
-        />
-      </div>
-
-      <div className={`${size === 'sheet' ? 'space-y-3' : 'space-y-2'} ${s.small}`}>
-        {(['start', 'end'] as const).map((which) => (
-          <div key={which}>
-            <label className={`block text-muted-foreground ${s.dateLabel}`}>{which === 'start' ? 'Start' : 'End'}</label>
-            <div className={`grid grid-cols-2 ${s.dateGrid}`}>
+      <div className="space-y-2.5">
+        {row(
+          'Tag',
+          <div className="relative">
+            <span
+              className="absolute left-3 top-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-[3px] bg-border pointer-events-none"
+              style={tagColor ? { backgroundColor: tagColor } : undefined}
+            />
+            <TagSelect
+              tags={tags}
+              value={fields.tag}
+              onChange={(v) => setField('tag', v)}
+              emptyLabel="No tag"
+              className={`${FIELD} ${s.height} ${s.text} w-full pl-7.5 pr-2.5 cursor-pointer`}
+            />
+          </div>,
+        )}
+        {row(
+          'When',
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DateInput
+              aria-label="Start date"
+              value={fields.startDate}
+              onChange={(v) => setWhen('startDate', v)}
+              className={`${small} ${s.date}`}
+            />
+            <TimeInput
+              aria-label="Start time"
+              value={fields.startTime}
+              onChange={(v) => setWhen('startTime', v)}
+              className={`${small} ${s.time}`}
+            />
+            <span className="text-muted-foreground">–</span>
+            {/* Only when it ends on another day. */}
+            {fields.endDate !== fields.startDate && (
               <DateInput
-                value={fields[`${which}Date`]}
-                onChange={(v) => setField(`${which}Date`, v)}
-                className={`${field} ${s.dateTime}`}
+                aria-label="End date"
+                value={fields.endDate}
+                onChange={(v) => setWhen('endDate', v)}
+                className={`${small} ${s.date}`}
               />
-              <TimeInput
-                value={fields[`${which}Time`]}
-                onChange={(v) => setField(`${which}Time`, v)}
-                className={`${field} ${s.dateTime}`}
-              />
-            </div>
-          </div>
-        ))}
+            )}
+            <TimeInput
+              aria-label="End time"
+              value={fields.endTime}
+              onChange={(v) => setWhen('endTime', v)}
+              className={`${small} ${s.time}`}
+            />
+          </div>,
+        )}
+        {row(
+          'Notes',
+          <textarea
+            value={fields.desc}
+            onChange={(e) => setField('desc', e.target.value)}
+            placeholder="Add notes"
+            aria-label="Notes"
+            rows={3}
+            className={`${FIELD} block w-full px-2.5 py-2 resize-none`}
+          />,
+        )}
       </div>
 
-      <textarea
-        value={fields.desc}
-        onChange={(e) => setField('desc', e.target.value)}
-        placeholder="Description"
-        rows={2}
-        className={`${field} ${s.desc} resize-none`}
-      />
-
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={editor.save}
-          className={`flex-1 ${s.button} bg-primary hover:bg-muted text-primary-foreground rounded font-semibold cursor-pointer text-center`}
-        >
-          Save
-        </button>
+      <div className="flex items-center gap-1 pt-0.5">
+        {!editor.isNew && (
+          <>
+            <button type="button" onClick={editor.remove} className={`${button('quietDanger', s.button)} -ml-5 md:-ml-3.5`}>
+              Delete
+            </button>
+            <button
+              type="button"
+              onClick={editor.copy}
+              className={button('quiet', s.button)}
+            >
+              Duplicate
+            </button>
+          </>
+        )}
         <button
           type="button"
           onClick={editor.close}
-          className={`${s.buttonPad} ${s.button} bg-secondary hover:bg-muted text-foreground rounded font-semibold cursor-pointer`}
+          className={`${button('quiet', s.button)} max-md:hidden ml-auto`}
         >
           Cancel
         </button>
+        <button
+          type="button"
+          onClick={editor.save}
+          className={`${button('primary', s.button)} max-md:ml-auto max-md:px-7`}
+        >
+          Save
+        </button>
       </div>
-
-      {!editor.isNew && (
-        <div className={`border-t border-border ${s.divider} flex justify-between gap-2`}>
-          <button
-            type="button"
-            onClick={editor.remove}
-            className={`flex-1 flex items-center justify-center gap-1.5 ${s.button} btn-destructive transition-all rounded font-semibold cursor-pointer`}
-          >
-            <Trash2 className={s.icon} />
-            Delete
-          </button>
-          <button
-            type="button"
-            onClick={editor.copy}
-            className={`${s.buttonPad} ${s.button} bg-secondary hover:bg-muted text-foreground rounded font-semibold flex items-center justify-center gap-1.5 cursor-pointer`}
-            title="Copy Event"
-          >
-            <Copy className={s.icon} />
-            Copy
-          </button>
-        </div>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -164,41 +165,27 @@ export default function EventEditor({
 
   return (
     <>
+      {/* Width matches OVERLAY_WIDTH. */}
       <div
         ref={popoverRef}
+        role="dialog"
+        aria-label={heading}
         data-event-editor
-        className="hidden md:block fixed bg-card border border-border rounded-lg shadow-2xl p-4 w-72 space-y-3 z-50 text-left"
+        data-swipe-area
+        className="hidden md:block fixed w-95 p-4.5 bg-popover border border-border rounded-xl shadow-2xl z-50 text-left"
       >
-        <div className="flex items-center justify-between border-b border-border pb-2">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{heading}</h4>
-          <button
-            onClick={editor.close}
-            className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
         <EditorFields editor={editor} tags={tags} size="popover" />
       </div>
 
-      <div className="md:hidden fixed inset-0 z-50 flex items-end">
+      <div data-swipe-area className="md:hidden fixed inset-0 z-50 flex items-end">
         <div className="absolute inset-0 bg-black/60" onClick={editor.close} />
         <div
+          role="dialog"
+          aria-label={heading}
           data-event-editor
-          className="relative w-full max-h-[85vh] overflow-y-auto bg-card border-t border-border rounded-t-2xl p-5 pb-8 space-y-4"
+          className="relative w-full max-h-[85vh] overflow-y-auto bg-popover border-t border-border rounded-t-2xl px-4 pt-2.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] space-y-3.5"
         >
           <div className="w-9 h-1 rounded-full bg-muted mx-auto" />
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold tracking-tight">{heading}</h2>
-            <button
-              onClick={editor.close}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
-              aria-label="Close"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
           <EditorFields editor={editor} tags={tags} size="sheet" />
         </div>
       </div>

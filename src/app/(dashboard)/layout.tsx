@@ -4,32 +4,38 @@ import { db } from '@/db';
 import { events, tasks } from '@/db/schema';
 import { eq, and, sql, isNotNull, isNull, lte } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
+import { cookies } from 'next/headers';
 import MiniCalendar from '@/app/components/MiniCalendar';
 import SidebarNav from '@/app/components/SidebarNav';
+import SidebarShell from '@/app/components/SidebarShell';
+import { isSidebarCollapsed, SIDEBAR_COOKIE } from '@/app/components/sidebarState';
+import { CALENDAR_VIEW_COOKIE, parseCalendarView } from '@/app/components/calendarView';
 import MobileTabBar from '@/app/components/MobileTabBar';
-import MobileProfileMenu from '@/app/components/MobileProfileMenu';
+import PhoneShell from '@/app/components/phone/PhoneShell';
+import PhoneTopBar from '@/app/components/phone/PhoneTopBar';
 import TimezoneSync from '@/app/components/TimezoneSync';
 import PageViewTracker from '@/app/components/PageViewTracker';
 import { ConfirmProvider } from '@/app/components/ConfirmDialog';
 import { UndoProvider } from '@/app/components/UndoToast';
-import PendingSync from '@/app/components/PendingSync';
-import PendingReview from '@/app/components/PendingReview';
-import ImportActions from '@/app/components/ImportActions';
+import PendingSync from '@/features/import/components/PendingSync';
+import PendingBanner from '@/features/import/components/PendingBanner';
+import CalendarOnly from '@/app/components/CalendarOnly';
+import TodaySoFar from '@/app/components/TodaySoFar';
+import ImportLogPanel from '@/app/components/ImportLogPanel';
+import { getEventsOverlapping } from '@/features/events/server/queries';
+import { getTags } from '@/features/tags/server/queries';
+import { getSubtagDisplay } from '@/lib/server-tags';
 import { todayForViewer, getViewerTimeZone } from '@/lib/server-timezone';
 import { getWeekStart } from '@/lib/server-week';
 import { dbStringToUtcMillis, dayStrOfInstant, shiftDateStr } from '@/lib/timezone';
 import {
   LogOut,
-  Sparkles,
-  CalendarDays,
+  Settings,
   Shield,
 } from 'lucide-react';
-import {
-  overridePendingDateAction,
-} from '@/features/import/server/actions';
+import SidebarIconLink from '@/app/components/SidebarIconLink';
+import { iconButton } from '@/app/components/buttonStyles';
 import { logoutAction } from '@/features/auth/server/actions';
-import DateInput from '@/app/components/DateInput';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -50,6 +56,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
 
   const todayStr = await todayForViewer();
   const weekStart = await getWeekStart();
+  const calendarView = parseCalendarView((await cookies()).get(CALENDAR_VIEW_COOKIE)?.value);
 
   // Tasks due today, overdue or ASAP, for the badge on the Tasks tab.
   // Deadlines are Pacific strings but "today" is the viewer's day, so the
@@ -81,113 +88,86 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       (r) => dayStrOfInstant(dbStringToUtcMillis(r.dueDatetime!), viewerTimeZone) <= todayStr
     ).length;
 
+  // Today's events for the sidebar strip. Stored times are Pacific strings, so
+  // the range is padded a day each way and the client keeps the viewer's today.
+  const todayEvents = await getEventsOverlapping(
+    session.userId,
+    `${shiftDateStr(todayStr, -1)} 00:00:00`,
+    `${shiftDateStr(todayStr, 1)} 23:59:59`
+  );
+  const tags = await getTags(session.userId);
+  const subtagDisplay = await getSubtagDisplay();
+
   return (
     <div className="flex h-dvh bg-background text-foreground overflow-hidden">
       <TimezoneSync />
       <PageViewTracker />
       <PendingSync count={pendingCount} />
       {/* Sidebar (desktop only — MobileTabBar covers navigation on small screens) */}
-      <aside className="hidden md:flex w-52 bg-card border-r border-border flex-col shrink-0">
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          {/* Logo */}
-          <div className="h-16 flex items-center px-6 border-b border-border gap-2">
-            <CalendarDays className="h-6 w-6 text-foreground" />
-            <span className="font-extrabold text-base tracking-wider text-foreground">
-              TRACKURTIME
-            </span>
+      <SidebarShell
+        initialCollapsed={isSidebarCollapsed((await cookies()).get(SIDEBAR_COOKIE)?.value)}
+        footer={
+          <div className="shrink-0 h-16 px-4 border-t border-border flex items-center gap-1 group-data-[collapsed=true]/sidebar:h-auto group-data-[collapsed=true]/sidebar:py-3 group-data-[collapsed=true]/sidebar:flex-col">
+            <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold uppercase shrink-0">
+              {session.username[0]}
+            </div>
+            <p className="flex-1 min-w-0 ml-2 text-sm font-medium truncate group-data-[collapsed=true]/sidebar:hidden">{session.username}</p>
+            {isAdmin(session.username) && (
+              <SidebarIconLink href="/admin" label="Admin">
+                <Shield className="h-[18px] w-[18px]" />
+              </SidebarIconLink>
+            )}
+            <SidebarIconLink href="/settings" label="Settings">
+              <Settings className="h-[18px] w-[18px]" />
+            </SidebarIconLink>
+            <form action={logoutAction}>
+              <button type="submit" aria-label="Sign out" title="Sign out" className={iconButton()}>
+                <LogOut className="h-[18px] w-[18px]" />
+              </button>
+            </form>
           </div>
+        }
+      >
+        {/* Navigation (preserves the currently-viewed date across views) */}
+        <SidebarNav todayStr={todayStr} calendarView={calendarView} dueCount={dueCount} />
 
+        <div className="group-data-[collapsed=true]/sidebar:hidden">
           {/* Mini month calendar for quick day navigation */}
           <MiniCalendar weekStart={weekStart} />
 
-          {/* Navigation (preserves the currently-viewed date across views) */}
-          <SidebarNav todayStr={todayStr} dueCount={dueCount} />
-        </div>
-
-        {/* User profile & Logout */}
-        <div className="shrink-0 p-4 border-t border-border space-y-3">
-          <div className="px-4 py-2 bg-secondary/50 rounded-lg flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center font-bold text-foreground text-sm uppercase">
-              {session.username[0]}
+          <CalendarOnly>
+            <div className="mx-3 mt-5 pt-5 pb-6 border-t border-border space-y-6">
+              <TodaySoFar events={todayEvents} tags={tags} subtagDisplay={subtagDisplay} />
+              <ImportLogPanel />
             </div>
-            <div className="truncate">
-              <p className="text-sm font-semibold truncate">{session.username}</p>
-            </div>
-          </div>
-          {isAdmin(session.username) && (
-            <Link
-              href="/admin"
-              className="w-full flex items-center px-4 py-2.5 text-sm font-medium rounded-lg text-foreground hover:bg-secondary transition-all gap-3"
-            >
-              <Shield className="h-5 w-5 text-muted-foreground" />
-              Admin
-            </Link>
-          )}
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="w-full flex items-center px-4 py-2.5 text-sm font-medium rounded-lg btn-destructive transition-all gap-3 cursor-pointer"
-            >
-              <LogOut className="h-5 w-5" />
-              Sign Out
-            </button>
-          </form>
+          </CalendarOnly>
         </div>
-      </aside>
+      </SidebarShell>
 
       {/* Main Content Pane */}
-      <UndoProvider>
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          {/* Mobile top bar (desktop uses the sidebar logo instead) */}
-          <div className="md:hidden h-14 flex items-center justify-between px-4 border-b border-border shrink-0 glass-panel">
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-foreground" />
-              <span className="font-extrabold text-sm tracking-wider text-foreground">TRACKURTIME</span>
-            </div>
-            <MobileProfileMenu username={session.username} isAdmin={isAdmin(session.username)} logoutAction={logoutAction} />
+      <PhoneShell
+        username={session.username}
+        todayStr={todayStr}
+        weekStart={weekStart}
+        pendingCount={pendingCount}
+        tags={tags}
+        subtagDisplay={subtagDisplay}
+      >
+        <UndoProvider>
+          <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+            <PhoneTopBar />
+
+            {pendingCount > 0 && <PendingBanner count={pendingCount} todayStr={todayStr} />}
+
+            {/* Page Content */}
+            <main className="flex-1 overflow-y-auto relative flex flex-col min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+              <ConfirmProvider>{children}</ConfirmProvider>
+            </main>
           </div>
+        </UndoProvider>
+      </PhoneShell>
 
-          {/* Pending Import Banner */}
-          {pendingCount > 0 && (
-            <div className="bg-amber-950/30 border-b border-amber-500/30 p-4 flex flex-col md:flex-row items-center justify-between gap-4 shrink-0 glass-panel">
-              <div className="flex items-center gap-3">
-                <Sparkles className="h-5 w-5 text-amber-400 animate-pulse" />
-                <p className="text-sm font-medium text-amber-200">
-                  You have <span className="font-bold underline">{pendingCount}</span> pending events staged from log import.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <PendingReview />
-
-                <ImportActions />
-
-                {/* Shift Date */}
-                <form action={overridePendingDateAction} className="flex items-center gap-2">
-                  <DateInput
-                    name="newDate"
-                    required
-                    defaultValue={todayStr}
-                    className="bg-secondary border border-border px-2 py-1 rounded text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-amber-500 w-32"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs font-semibold shadow transition cursor-pointer"
-                  >
-                    Shift Date
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* Page Content */}
-          <main className="flex-1 overflow-y-auto relative flex flex-col min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
-            <ConfirmProvider>{children}</ConfirmProvider>
-          </main>
-        </div>
-      </UndoProvider>
-
-      <MobileTabBar todayStr={todayStr} dueCount={dueCount} />
+      <MobileTabBar todayStr={todayStr} calendarView={calendarView} dueCount={dueCount} />
     </div>
   );
 }

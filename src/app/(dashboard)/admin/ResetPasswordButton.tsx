@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { useConfirm } from '@/app/components/ConfirmDialog';
@@ -38,7 +39,7 @@ export default function ResetPasswordButton({ userId, username }: { userId: numb
       type="button"
       onClick={reset}
       disabled={busy}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary hover:bg-muted disabled:opacity-50 text-foreground rounded text-xs font-semibold cursor-pointer"
+      className={button('secondary', 'sm')}
     >
       <KeyRound className="h-3.5 w-3.5" />
       Reset password

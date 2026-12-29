@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { isInsideModal } from '@/app/components/ConfirmDialog';
 import { selectStateOf } from '@/app/components/Select';
 import { track } from '@/lib/track';
@@ -16,11 +16,15 @@ const STEP = 15;
  */
 export function useTimelineZoom(containerRef: RefObject<HTMLDivElement | null>) {
   const [zoomLevel, setZoomLevel] = useState(DEFAULT_ZOOM);
+  // Whether the stored zoom is in, so the timeline is its real height.
+  const [zoomLoaded, setZoomLoaded] = useState(false);
 
-  useEffect(() => {
+  // Before paint, so a new date doesn't flash at the default zoom.
+  useLayoutEffect(() => {
     const saved = localStorage.getItem(ZOOM_KEY);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring a stored preference after hydration
     if (saved) setZoomLevel(parseInt(saved, 10));
+    setZoomLoaded(true);
   }, []);
 
   // Persisted from an effect, not the updater (updaters must be pure). The
@@ -57,5 +61,5 @@ export function useTimelineZoom(containerRef: RefObject<HTMLDivElement | null>) 
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
-  return { zoomLevel, changeZoom, resetZoom };
+  return { zoomLevel, zoomLoaded, changeZoom, resetZoom };
 }

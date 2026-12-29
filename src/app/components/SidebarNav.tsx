@@ -1,64 +1,42 @@
 'use client';
 
+import { navItem } from '@/app/components/buttonStyles';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import {
-  Calendar as CalendarIcon,
-  LayoutGrid,
-  ListChecks,
-  TrendingUp,
-  Settings as SettingsIcon,
-} from 'lucide-react';
-import { getNavLinks } from './navLinks';
-
-const ICONS: Record<string, typeof CalendarIcon> = {
-  calendar: CalendarIcon,
-  weekly: LayoutGrid,
-  tasks: ListChecks,
-  stats: TrendingUp,
-  settings: SettingsIcon,
-};
+import type { CalendarView } from './calendarView';
+import { NAV_ITEMS } from './navItems';
+import { useNavLinks } from './useNavLinks';
 
 /**
- * Sidebar navigation that preserves the currently-viewed date when switching
- * between the date-bearing views (daily / weekly / stats), so jumping from
- * e.g. calendar/2026-08-15 to the weekly view lands on that same date's week
- * instead of snapping back to today. Falls back to `todayStr` when the current
- * page carries no date (e.g. Settings).
+ * Sidebar navigation. Date-bearing links keep the date you're looking at, and
+ * Calendar reopens whichever of Day / Week you used last.
  */
 export default function SidebarNav({
   todayStr,
+  calendarView,
   dueCount = 0,
 }: {
   todayStr: string;
+  calendarView: CalendarView;
   dueCount?: number;
 }) {
-  const pathname = usePathname();
-  const { links, activeKey } = getNavLinks(pathname, todayStr);
+  const { hrefs, isActive } = useNavLinks(todayStr, calendarView);
 
   return (
-    <nav className="mt-6 px-4 space-y-1">
-      {links.map(({ key, href, label }) => {
-        const Icon = ICONS[key];
-        const active = activeKey === key;
+    <nav className="px-3 space-y-0.5">
+      {NAV_ITEMS.map(({ key, label, Icon }) => {
+        const active = isActive(key);
         return (
           <Link
             key={key}
-            href={href}
+            href={hrefs[key]}
+            title={label}
             aria-current={active ? 'page' : undefined}
-            className={`flex items-center px-4 py-3 text-base font-medium rounded-lg transition-all gap-3 ${
-              active
-                ? 'bg-secondary text-foreground'
-                : 'text-foreground hover:bg-secondary'
-            }`}
+            className={`${navItem(active)} h-10 flex items-center gap-3 px-3 group-data-[collapsed=true]/sidebar:justify-center text-[15px]`}
           >
-            <Icon className="h-5 w-5 text-muted-foreground" />
-            <span className="flex-1">{label}</span>
+            <Icon className={`h-[18px] w-[18px] ${active ? 'text-primary' : ''}`} />
+            <span className="flex-1 group-data-[collapsed=true]/sidebar:sr-only">{label}</span>
             {key === 'tasks' && dueCount > 0 && (
-              <span
-                aria-label={`${dueCount} due`}
-                className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-semibold leading-none"
-              >
+              <span aria-label={`${dueCount} due`} className="text-[13px] text-muted-foreground group-data-[collapsed=true]/sidebar:hidden">
                 {dueCount}
               </span>
             )}

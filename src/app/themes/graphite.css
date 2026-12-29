@@ -1,0 +1,28 @@
+:root {
+  --background: #0d0d0d;
+  --foreground: #f0f0f0;
+  --card: #171717;
+  --sidebar: #171717;
+  --card-foreground: #f0f0f0;
+  --popover: #171717;
+  --popover-foreground: #f0f0f0;
+  --primary: #e0e0e0;
+  --primary-foreground: #111111;
+  --secondary: #222222;
+  --secondary-foreground: #f0f0f0;
+  --muted: #333333;
+  --muted-foreground: #888888;
+  --accent: #333333;
+  --accent-foreground: #f0f0f0;
+  --destructive: oklch(70.4% 0.191 22.216);
+  --destructive-foreground: #111111;
+  --success: oklch(87.1% 0.15 154.449);
+  --warning: oklch(82.8% 0.189 84.429);
+  --border: #2a2a2a;
+  --input: #222222;
+  --ring: #666666;
+
+  --scrollbar-thumb: #333333;
+  --scrollbar-thumb-hover: #4a4a4a;
+  --grid-line: rgba(42, 42, 42, 0.5);
+}

@@ -34,3 +34,14 @@ export function startOfWeek(d: Date, weekStart: WeekStart): Date {
 export function weekdayOrder(weekStart: WeekStart): number[] {
   return Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7);
 }
+
+/** "December 13 – 19, 2026"; `short` is "Dec 13 – 19". */
+export function weekTitle(first: Date, last: Date, short = false): string {
+  const sameMonth = first.getMonth() === last.getMonth();
+  const day = (d: Date) =>
+    d.toLocaleDateString('en-US', { month: sameMonth && !short ? 'long' : 'short', day: 'numeric' });
+  const end = sameMonth ? last.getDate() : day(last);
+  if (short) return `${day(first)} – ${end}`;
+  const firstYear = first.getFullYear() === last.getFullYear() ? '' : `, ${first.getFullYear()}`;
+  return `${day(first)}${firstYear} – ${end}, ${last.getFullYear()}`;
+}

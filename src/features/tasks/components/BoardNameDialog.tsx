@@ -1,6 +1,8 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useState } from 'react';
+import { DIALOG_TITLE } from '@/app/components/dialogStyles';
 import Overlay from '@/app/components/Overlay';
 
 export default function BoardNameDialog({
@@ -21,7 +23,7 @@ export default function BoardNameDialog({
 
   return (
     <Overlay onClose={onCancel} zIndex={60} aria-label={heading} className="max-w-sm p-5 space-y-4">
-      <h2 className="text-sm font-bold text-foreground">{heading}</h2>
+      <h2 className={DIALOG_TITLE}>{heading}</h2>
       <input
         autoFocus
         value={name}
@@ -36,14 +38,14 @@ export default function BoardNameDialog({
       <div className="flex justify-end gap-2">
         <button
           onClick={onCancel}
-          className="px-3 py-2 rounded text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+          className={button('quiet')}
         >
           Cancel
         </button>
         <button
           onClick={() => trimmed && onSubmit(trimmed)}
           disabled={!trimmed}
-          className="px-3 py-2 rounded text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className={button('primary')}
         >
           {submitLabel}
         </button>

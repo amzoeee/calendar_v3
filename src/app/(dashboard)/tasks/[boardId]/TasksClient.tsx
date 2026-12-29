@@ -1,5 +1,7 @@
 'use client';
 
+import CheckMark from '@/app/components/CheckMark';
+import { button, iconButton, MENU_ITEM, ROUND_PRIMARY, navItem } from '@/app/components/buttonStyles';
 import React, {
   useCallback,
   useEffect,
@@ -9,12 +11,12 @@ import React, {
   useTransition,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { DIALOG_TITLE } from '@/app/components/dialogStyles';
 import { usePreservedScroll } from '@/lib/usePreservedScroll';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import {
   Bell,
   BellOff,
-  Check,
   CornerDownRight,
   ListChecks,
   Plus,
@@ -562,11 +564,7 @@ export default function TasksClient({
                 key={kind}
                 onClick={() => showList(kind)}
                 aria-current={shown ? 'page' : undefined}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                  shown
-                    ? 'bg-secondary text-foreground'
-                    : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
-                }`}
+                className={`${navItem(shown)} w-full flex items-center gap-2 px-2.5 py-2 text-sm`}
               >
                 {kind === 'starred' ? (
                   <Star className="h-3.5 w-3.5 shrink-0" />
@@ -591,7 +589,7 @@ export default function TasksClient({
                 onDragOver={(e) => onBoardDragOver(e, index)}
                 onDragEnd={onBoardDragEnd}
                 className={`flex items-center gap-1 rounded-lg transition-colors ${
-                  shown ? 'bg-secondary' : 'hover:bg-secondary/50'
+                  shown ? 'bg-secondary' : 'hover:bg-secondary/60'
                 } ${draggedBoard === index ? 'opacity-50' : ''}`}
               >
                 <button
@@ -623,13 +621,9 @@ export default function TasksClient({
                         ? `Hide ${b.name}`
                         : `Show ${b.name} alongside`
                   }
-                  className={`mr-2.5 h-4 w-4 shrink-0 rounded border flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-30 ${
-                    shown
-                      ? 'bg-primary border-primary text-primary-foreground'
-                      : 'border-muted-foreground hover:border-foreground'
-                  }`}
+                  className="mr-2.5 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                  {shown && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                  <CheckMark on={shown} />
                 </button>
               </div>
             );
@@ -638,7 +632,7 @@ export default function TasksClient({
         <div className="p-3 border-t border-border">
           <button
             onClick={() => setNewBoardOpen(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-secondary/50 hover:text-foreground transition-colors cursor-pointer"
+            className={`${navItem(false)} w-full flex items-center gap-2 px-3 py-2 text-sm`}
           >
             <Plus className="h-4 w-4" />
             New list
@@ -648,17 +642,9 @@ export default function TasksClient({
             role="switch"
             aria-checked={remindersOnly}
             title="Show only open tasks whose reminder has gone off, or that are due ASAP, in every list"
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium hover:bg-secondary/50 transition-colors cursor-pointer ${
-              remindersOnly ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={`${navItem(false)} w-full flex items-center gap-2 px-3 py-2 text-sm ${remindersOnly ? 'text-foreground!' : ''}`}
           >
-            <span
-              className={`h-4 w-4 shrink-0 rounded border flex items-center justify-center ${
-                remindersOnly ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'
-              }`}
-            >
-              {remindersOnly && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-            </span>
+            <CheckMark on={remindersOnly} />
             <span className="text-left leading-tight">Active reminders only</span>
           </button>
         </div>
@@ -702,7 +688,7 @@ export default function TasksClient({
       <button
         onClick={() => composers.current.get(primary.id)?.focus()}
         aria-label="Add a task"
-        className="md:hidden fixed right-5 z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-2xl flex items-center justify-center cursor-pointer"
+        className={`${ROUND_PRIMARY} md:hidden fixed right-4 z-30`}
         style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
       >
         <Plus className="h-6 w-6" />
@@ -711,11 +697,11 @@ export default function TasksClient({
       {selected && (
         <EditTaskDialog at={editorAt} onClose={() => setSelectedId(null)}>
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-base md:text-xs font-bold text-foreground">Edit task</h2>
+            <h2 className="text-[17px] md:text-sm font-semibold text-foreground">Edit task</h2>
             <button
               onClick={() => setSelectedId(null)}
               aria-label="Close"
-              className="text-muted-foreground hover:text-foreground cursor-pointer"
+              className={`${iconButton('sm')} -mr-1.5`}
             >
               <X className="h-4 w-4" />
             </button>
@@ -788,72 +774,76 @@ export default function TasksClient({
             />
           </label>
 
-          {selected.depth < MAX_TASK_DEPTH && (
+          <div className="-mx-2.5">
+            {selected.depth < MAX_TASK_DEPTH && (
+              <button
+                onClick={() => {
+                  setSubtaskParent(selected.id);
+                  setSelectedId(null);
+                }}
+                className={MENU_ITEM}
+              >
+                <CornerDownRight className="h-3.5 w-3.5" />
+                Add subtask
+              </button>
+            )}
+
             <button
-              onClick={() => {
-                setSubtaskParent(selected.id);
-                setSelectedId(null);
-              }}
-              className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:opacity-80 transition-opacity cursor-pointer"
+              onClick={() => toggleStar(selected)}
+              className={MENU_ITEM}
             >
-              <CornerDownRight className="h-3.5 w-3.5" />
-              Add subtask
+              <Star
+                className={`h-3.5 w-3.5 ${selected.isStarred ? 'text-warning' : ''}`}
+                fill={selected.isStarred ? 'currentColor' : 'none'}
+              />
+              {selected.isStarred ? 'Starred' : 'Add star'}
             </button>
-          )}
 
-          <button
-            onClick={() => toggleStar(selected)}
-            className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-amber-400 transition-colors cursor-pointer"
-          >
-            <Star
-              className={`h-3.5 w-3.5 ${selected.isStarred ? 'text-amber-400' : ''}`}
-              fill={selected.isStarred ? 'currentColor' : 'none'}
-            />
-            {selected.isStarred ? 'Starred' : 'Add star'}
-          </button>
-
-          {/* ASAP tasks always count as reminded, so there's nothing to toggle. */}
-          {!selected.completedAt && selected.dueAsap !== 1 && (
-            reminderFired(selected) ? (
-              <button
-                onClick={() => setReminderActive(selected, false)}
-                title="Turn the reminder off"
-                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-amber-400 transition-colors cursor-pointer"
-              >
-                <BellOff className="h-3.5 w-3.5" />
-                Dismiss reminder
-              </button>
-            ) : (
-              <button
-                onClick={() => setReminderActive(selected, true)}
-                title="Count this task as reminded from now"
-                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-amber-400 transition-colors cursor-pointer"
-              >
-                <Bell className="h-3.5 w-3.5" />
-                Set reminder active
-              </button>
-            )
-          )}
+            {/* ASAP tasks always count as reminded, so there's nothing to toggle. */}
+            {!selected.completedAt && selected.dueAsap !== 1 && (
+              reminderFired(selected) ? (
+                <button
+                  onClick={() => setReminderActive(selected, false)}
+                  title="Turn the reminder off"
+                  className={MENU_ITEM}
+                >
+                  <BellOff className="h-3.5 w-3.5" />
+                  Dismiss reminder
+                </button>
+              ) : (
+                <button
+                  onClick={() => setReminderActive(selected, true)}
+                  title="Count this task as reminded from now"
+                  className={MENU_ITEM}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  Set reminder active
+                </button>
+              )
+            )}
+          </div>
 
           <div className="pt-2 border-t border-border">
-            <button
-              onClick={async () => {
-                const subs = localRows.filter((r) => r.parentId === selected.id).length;
-                const ok = await confirm({
-                  title: `Delete “${selected.title}”?`,
-                  message: subs
-                    ? `Its ${subs} subtask${subs === 1 ? '' : 's'} will be deleted too.`
-                    : undefined,
-                  confirmLabel: 'Delete',
-                  destructive: true,
-                });
-                if (ok) removeTask(selected.id);
-              }}
-              className="flex items-center gap-2 px-2.5 py-1.5 -ml-2.5 rounded text-sm md:text-xs font-medium text-red-400 hover:bg-red-950/20 hover:text-red-300 transition-colors cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete task
-            </button>
+            <div className="-mx-2.5">
+              <button
+                onClick={async () => {
+                  const subs = localRows.filter((r) => r.parentId === selected.id).length;
+                  const ok = await confirm({
+                    title: `Delete “${selected.title}”?`,
+                    message: subs
+                      ? `Its ${subs} subtask${subs === 1 ? '' : 's'} will be deleted too.`
+                      : undefined,
+                    confirmLabel: 'Delete',
+                    destructive: true,
+                  });
+                  if (ok) removeTask(selected.id);
+                }}
+                className={`${MENU_ITEM} text-destructive`}
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete task
+              </button>
+            </div>
           </div>
         </EditTaskDialog>
       )}
@@ -863,7 +853,7 @@ export default function TasksClient({
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/60" onClick={() => setConfirmParent(null)} />
           <div className="relative w-full max-w-sm bg-card border border-border rounded-xl p-5 space-y-4 shadow-2xl">
-            <h2 className="text-sm font-bold text-foreground">
+            <h2 className={DIALOG_TITLE}>
               {confirmParent.open} subtask{confirmParent.open === 1 ? '' : 's'} still open
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -873,7 +863,7 @@ export default function TasksClient({
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setConfirmParent(null)}
-                className="px-3 py-2 rounded text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                className={button('quiet')}
               >
                 Keep it open
               </button>
@@ -882,7 +872,7 @@ export default function TasksClient({
                   applyCompletion(confirmParent.node, true, true);
                   setConfirmParent(null);
                 }}
-                className="px-3 py-2 rounded text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer"
+                className={button('primary')}
               >
                 Complete all
               </button>

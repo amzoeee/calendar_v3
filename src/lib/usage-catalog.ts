@@ -55,9 +55,10 @@ export const USAGE_CATALOG = {
   'tag.reorder': { group: 'Tags', label: 'Reorder tags' },
   'tag.delete': { group: 'Tags', label: 'Delete tag' },
 
-  'stats.preset': { group: 'Stats', label: 'Range preset' },
+  'stats.preset': { group: 'Stats', label: 'Period' },
   'stats.weekdays_only': { group: 'Stats', label: 'Weekdays-only filter' },
-  'stats.hours_mode': { group: 'Stats', label: 'Day / range hours toggle' },
+  'stats.hours_mode': { group: 'Stats', label: 'Weekly / daily hours toggle' },
+  'stats.trend_weeks': { group: 'Stats', label: 'Weeks shown' },
   'lifetime.search': { group: 'Stats', label: 'Lifetime search' },
   'lifetime.range': { group: 'Stats', label: 'Lifetime range' },
   'lifetime.bulk_edit': { group: 'Stats', label: 'Lifetime bulk rename / retag' },

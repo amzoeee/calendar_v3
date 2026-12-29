@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DAY_START_HOUR,
@@ -14,12 +15,12 @@ import {
 const MARGIN = { top: 8, right: 8, bottom: 24, left: 44 };
 // Hit slop around tiny bars, in CSS pixels.
 const HIT_SLOP_X = 3;
+// A finger is less exact, and a day can be under a pixel wide on a phone.
+const TOUCH_SLOP_X = 6;
 const HIT_SLOP_Y = 4;
 const MIN_BAR_HEIGHT = 1.5;
 
 const GRID = 'rgba(255, 255, 255, 0.06)';
-const LABEL = '#888888';
-const OUTLINE = '#f0f0f0';
 // Alpha per match level while something is focused.
 const ALPHA_DIM = 0.1;
 const ALPHA_RELATED = 0.55;
@@ -69,7 +70,7 @@ interface LifetimeChartProps {
   lastDay: number;
   tagColors: string[];
   untaggedColor: string;
-  hiddenTags: Set<number>;
+  hiddenTags: ReadonlySet<number>;
   // Match level per event, or null when nothing is focused.
   eventLevels: Uint8Array | null;
   hovered: number | null;
@@ -145,6 +146,10 @@ export default function LifetimeChart({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    // Canvas can't use CSS variables directly, so read them from the theme.
+    const css = getComputedStyle(canvas);
+    const labelColor = css.getPropertyValue('--muted-foreground').trim();
+    const textColor = css.getPropertyValue('--foreground').trim();
 
     const plotBottom = MARGIN.top + MINUTES_PER_DAY * pxPerMin;
     const xOf = (day: number) => MARGIN.left + (day - firstDay - v.start) * colW;
@@ -152,7 +157,7 @@ export default function LifetimeChart({
     const lastVisible = firstDay + Math.ceil(v.end);
 
     // Hour grid, every 4 hours.
-    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = `11px ${css.fontFamily}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     for (let h = 0; h <= 24; h += 4) {
@@ -161,7 +166,7 @@ export default function LifetimeChart({
       ctx.fillRect(MARGIN.left, y, plotW, 1);
       const hour = (DAY_START_HOUR + h) % 24;
       const label = hour === 0 ? '12am' : hour === 12 ? 'noon' : hour < 12 ? `${hour}am` : `${hour - 12}pm`;
-      ctx.fillStyle = LABEL;
+      ctx.fillStyle = labelColor;
       ctx.fillText(label, MARGIN.left - 6, y);
     }
 
@@ -190,7 +195,7 @@ export default function LifetimeChart({
       if (x < MARGIN.left + 12 || x > MARGIN.left + plotW - 12) continue;
       ctx.fillStyle = GRID;
       ctx.fillRect(x, MARGIN.top, 1, plotBottom - MARGIN.top);
-      ctx.fillStyle = dom === 1 ? '#bbbbbb' : LABEL;
+      ctx.fillStyle = dom === 1 && d.getMonth() === 0 ? textColor : labelColor;
       ctx.fillText(label, x, plotBottom + 6);
     }
 
@@ -222,15 +227,19 @@ export default function LifetimeChart({
     ctx.globalAlpha = 1;
 
     // Outline the hovered and pinned events across all their segments.
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = textColor;
     for (const target of [pinned, hovered]) {
       if (target === null) continue;
+      // The pinned one stands clear of its bar, which can be a pixel wide.
+      const gap = target === pinned ? 4 : 1.5;
+      ctx.lineWidth = target === pinned ? 2 : 1;
       for (let s = 0; s < segments.length; s++) {
         if (segments.event[s] !== target) continue;
         const y = MARGIN.top + segments.y0[s] * pxPerMin;
         const h = Math.max((segments.y1[s] - segments.y0[s]) * pxPerMin, MIN_BAR_HEIGHT);
-        ctx.strokeRect(barX(segments.day[s]) - 1.5, y - 1.5, barW + 3, h + 3);
+        ctx.beginPath();
+        ctx.roundRect(barX(segments.day[s]) - gap, y - gap, barW + gap * 2, h + gap * 2, target === pinned ? 4 : 0);
+        ctx.stroke();
       }
     }
     ctx.restore();
@@ -352,7 +361,7 @@ export default function LifetimeChart({
   const endPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
     if (!pointersRef.current.delete(e.pointerId)) return;
     const g = gestureRef.current;
-    if (!cancelled && g?.kind === 'pan' && !g.moved) onSelect(hitTest(e.clientX, e.clientY));
+    if (!cancelled && g?.kind === 'pan' && !g.moved) onSelect(hitTest(e.clientX, e.clientY, e.pointerType === 'mouse' ? HIT_SLOP_X : TOUCH_SLOP_X));
     // Lifting one finger of a pinch ends the gesture rather than turning the
     // remaining finger into a pan that would jump.
     if (pointersRef.current.size === 0 || g?.kind === 'pinch') {
@@ -361,7 +370,7 @@ export default function LifetimeChart({
     }
   };
 
-  const hitTest = (clientX: number, clientY: number): number | null => {
+  const hitTest = (clientX: number, clientY: number, slopX = HIT_SLOP_X): number | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
@@ -370,7 +379,7 @@ export default function LifetimeChart({
     if (colW <= 0) return null;
     if (x < MARGIN.left || x > MARGIN.left + plotW) return null;
     const col = Math.floor((x - MARGIN.left) / colW + v.start);
-    const reach = Math.ceil(HIT_SLOP_X / colW);
+    const reach = Math.ceil(slopX / colW);
     const minute = (y - MARGIN.top) / pxPerMin;
 
     let best: number | null = null;
@@ -388,7 +397,7 @@ export default function LifetimeChart({
             : minute > y1
               ? (minute - y1) * pxPerMin
               : 0;
-        if (dx > HIT_SLOP_X || dy > HIT_SLOP_Y) continue;
+        if (dx > slopX || dy > HIT_SLOP_Y) continue;
         // Prefer the closest bar, then the shorter one, so a brief event
         // sitting on top of a long one stays reachable.
         const score = dx + dy + (segments.y1[s] - segments.y0[s]) * 1e-4;
@@ -424,7 +433,7 @@ export default function LifetimeChart({
       {view && (
         <button
           onClick={() => setView(null)}
-          className="absolute top-3 right-3 px-2.5 py-1 text-xs font-semibold rounded-md border border-border bg-secondary/90 text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+          className={`${button('secondary', 'sm')} absolute top-3 right-3`}
         >
           Fit all
         </button>

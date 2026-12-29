@@ -40,6 +40,12 @@ function startedInHorizontalScroller(target: EventTarget | null, root: HTMLEleme
   return false;
 }
 
+// An area marked `data-swipe-area` handles its own swipes, so its parents don't.
+function startedInOtherSwipeArea(target: EventTarget | null, root: HTMLElement): boolean {
+  const area = target instanceof Element ? target.closest('[data-swipe-area]') : null;
+  return area !== null && area !== root && root.contains(area);
+}
+
 // Touch paging for the date-ranged views. Returns a ref to attach to the
 // subtree the gesture should be recognized in; listeners are touch-only, so
 // this is inert on desktop without needing a breakpoint check.
@@ -65,7 +71,7 @@ export function useSwipeNavigation<T extends HTMLElement>({
 
     const handleTouchStart = (e: TouchEvent) => {
       // More than one finger down is a pinch-zoom, never a page swipe.
-      if (e.touches.length !== 1 || startedInHorizontalScroller(e.target, el)) {
+      if (e.touches.length !== 1 || startedInHorizontalScroller(e.target, el) || startedInOtherSwipeArea(e.target, el)) {
         start = null;
         return;
       }

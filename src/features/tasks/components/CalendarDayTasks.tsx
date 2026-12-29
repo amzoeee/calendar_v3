@@ -1,5 +1,6 @@
 'use client';
 
+import { iconButton } from '@/app/components/buttonStyles';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -12,12 +13,17 @@ import type { CalendarTask } from '@/lib/calendarTasks';
 
 // A day with more tasks than this shows the first and "… and N others".
 const MAX_LINES = 2;
+const MAX_IN_ROW = 4;
 
 /**
  * A day's tasks as chips: a checkbox to tick one off and a title that opens
- * it on its board. The overflow line opens the full list.
+ * it on its board. The overflow line opens the full list. `layout` is `stack`
+ * for a narrow column, `row` for side by side, and `plain` for full-width
+ * rows without the chips, on the phone day view.
  */
-export default function CalendarDayTasks({ date, tasks }: { date: string; tasks: CalendarTask[] }) {
+export default function CalendarDayTasks({ date, tasks, layout = 'stack' }: { date: string; tasks: CalendarTask[]; layout?: 'stack' | 'row' | 'plain' }) {
+  const plain = layout === 'plain';
+  const row = layout === 'row';
   const router = useRouter();
   const { confirm } = useConfirm();
   const { raiseUndo } = useUndo();
@@ -72,14 +78,15 @@ export default function CalendarDayTasks({ date, tasks }: { date: string; tasks:
   };
 
   const isDone = (task: CalendarTask) => overrides[task.id] ?? task.done;
-  const chip = (task: CalendarTask) => (
-    <TaskChip key={task.id} task={task} done={isDone(task)} onToggle={() => toggle(task, !isDone(task))} />
+  const chip = (task: CalendarTask, inRow = false) => (
+    <TaskChip key={task.id} task={task} done={isDone(task)} plain={plain} inRow={inRow} onToggle={() => toggle(task, !isDone(task))} />
   );
-  const collapsed = tasks.length > MAX_LINES;
+  const maxLines = row ? MAX_IN_ROW : MAX_LINES;
+  const collapsed = tasks.length > maxLines;
 
   return (
-    <div className="space-y-0.5">
-      {(collapsed ? tasks.slice(0, MAX_LINES - 1) : tasks).map(chip)}
+    <div className={plain ? 'py-1 [--row:--spacing(7)]' : row ? 'flex gap-2' : 'space-y-0.5'}>
+      {(collapsed ? tasks.slice(0, maxLines - 1) : tasks).map((task) => chip(task, row))}
       {collapsed && (
         <button
           type="button"
@@ -88,44 +95,58 @@ export default function CalendarDayTasks({ date, tasks }: { date: string; tasks:
             const r = e.currentTarget.getBoundingClientRect();
             setListAt({ x: r.left, y: r.bottom + 4 });
           }}
-          className="block w-full truncate rounded px-1.5 py-0.5 text-left text-xs text-muted-foreground hover:bg-secondary/70 hover:text-foreground transition-colors cursor-pointer"
+          className={`block ${row ? 'shrink-0' : 'w-full'} truncate text-left text-muted-foreground ${plain ? 'h-(--row) px-4 text-[13px]' : 'rounded px-1.5 py-0.5 text-xs'} hover:bg-secondary/70 hover:text-foreground transition-colors cursor-pointer`}
         >
-          … and {tasks.length - (MAX_LINES - 1)} others
+          … and {tasks.length - (maxLines - 1)} others
         </button>
       )}
 
       {listAt && (
         <EditTaskDialog at={listAt} label={`Tasks, ${dayLabel}`} onClose={() => setListAt(null)}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base md:text-xs font-bold text-foreground">{dayLabel}</h2>
+            <h2 className="text-[17px] md:text-sm font-semibold text-foreground">{dayLabel}</h2>
             <button
               type="button"
               onClick={() => setListAt(null)}
               aria-label="Close"
-              className="text-muted-foreground hover:text-foreground cursor-pointer"
+              className={`${iconButton('sm')} -mr-1.5`}
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="space-y-0.5">{tasks.map(chip)}</div>
+          <div className={plain ? '-mx-4 [--row:--spacing(9.5)]' : 'space-y-0.5'}>{tasks.map((task) => chip(task))}</div>
         </EditTaskDialog>
       )}
     </div>
   );
 }
 
-function TaskChip({ task, done, onToggle }: { task: CalendarTask; done: boolean; onToggle: () => void }) {
+function TaskChip({
+  task,
+  done,
+  plain,
+  inRow,
+  onToggle,
+}: {
+  task: CalendarTask;
+  done: boolean;
+  plain: boolean;
+  inRow: boolean;
+  onToggle: () => void;
+}) {
   return (
     <div
       data-calendar-task={task.id}
-      className="flex w-full items-center gap-1 min-w-0 rounded bg-secondary/70 border-l-2 pl-1 pr-1.5 py-0.5 text-xs"
-      style={{ borderLeftColor: task.color ?? 'var(--color-muted-foreground)' }}
+      className={`flex items-center min-w-0 ${inRow ? 'max-w-80' : 'w-full'} ${
+        plain ? 'h-(--row) gap-2.5 px-4 text-[13px]' : 'gap-1 rounded bg-secondary/70 border-l-2 pl-1 pr-1.5 py-0.5 text-xs'
+      }`}
+      style={plain ? undefined : { borderLeftColor: task.color ?? 'var(--color-muted-foreground)' }}
     >
       <button
         type="button"
         onClick={onToggle}
         aria-label={done ? `Mark “${task.title}” not done` : `Complete “${task.title}”`}
-        className={`shrink-0 h-4 w-4 md:h-3.5 md:w-3.5 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+        className={`shrink-0 ${plain ? 'h-4.5 w-4.5' : 'h-4 w-4 md:h-3.5 md:w-3.5'} rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
           done ? 'bg-muted-foreground border-muted-foreground text-background' : 'border-muted-foreground hover:border-foreground'
         }`}
       >
@@ -138,7 +159,7 @@ function TaskChip({ task, done, onToggle }: { task: CalendarTask; done: boolean;
       >
         {task.title}
       </Link>
-      {task.asap && !done && <span className="shrink-0 text-[9px] font-bold text-amber-400">ASAP</span>}
+      {task.asap && !done && <span className="shrink-0 text-[9px] font-bold text-warning">ASAP</span>}
       {task.time && <span className="shrink-0 text-[10px] text-muted-foreground">{task.time}</span>}
     </div>
   );

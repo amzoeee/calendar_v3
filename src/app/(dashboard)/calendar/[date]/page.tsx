@@ -5,6 +5,7 @@ import { todayForViewer } from '@/lib/server-timezone';
 import { previewPendingMerge } from '@/lib/merge-pending';
 import { shiftDateStr } from '@/lib/timezone';
 import { getSubtagDisplay } from '@/lib/server-tags';
+import { getWeekStart } from '@/lib/server-week';
 import { getEventsOverlapping } from '@/features/events/server/queries';
 import { getTags } from '@/features/tags/server/queries';
 import { getCalendarTasks } from '@/features/tasks/server/queries';
@@ -46,6 +47,7 @@ export default async function DailyPage({ params }: PageProps) {
   return (
     <DailyCalendarClient
       date={date}
+      weekStart={await getWeekStart()}
       initialEvents={previewPendingMerge(dbEvents)}
       tags={dbTags}
       tasks={tasksByDay[date] ?? []}

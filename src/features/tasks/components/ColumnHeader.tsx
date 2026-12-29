@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useState, type ReactNode } from 'react';
 import { Bell, Tag as TagIcon } from 'lucide-react';
 import {
@@ -106,13 +107,9 @@ export default function ColumnHeader({
               onClick={() => setFilterOpen((o) => !o)}
               aria-expanded={filterOpen}
               aria-label={`Filter ${board.name}`}
-              className={`flex items-center gap-1 px-2 py-1 rounded border text-xs transition-colors cursor-pointer ${
-                activeFilters > 0
-                  ? 'bg-secondary border-foreground/30 text-foreground'
-                  : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
-              }`}
+              className={`${button('secondary', 'sm')} ${activeFilters > 0 ? 'border-primary!' : ''}`}
             >
-              <TagIcon className="h-3 w-3" />
+              <TagIcon className="h-3.5 w-3.5" />
               {activeFilters > 0 ? activeFilters : 'Filter'}
               {/* Mobile has no rail to show the toggle is on. */}
               {remindersOnly && <Bell className="h-3 w-3 md:hidden" />}
@@ -133,7 +130,7 @@ export default function ColumnHeader({
             value={board.sortMode}
             onChange={changeSort}
             aria-label={`Sort ${board.name}`}
-            className="bg-secondary border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer max-w-[7.5rem]"
+            className="h-8 px-3 max-w-32 rounded-lg bg-secondary border border-border text-[13px] font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
             options={sortModes.map((mode) => ({ value: mode, label: SORT_LABELS[mode] }))}
           />
         )}

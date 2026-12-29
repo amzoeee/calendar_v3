@@ -1,5 +1,6 @@
 'use client';
 
+import { button, iconButton } from '@/app/components/buttonStyles';
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { X } from 'lucide-react';
@@ -78,6 +79,17 @@ function toValue(p: Parts): string | null {
   if (p.month === null && p.day === null && p.year === null) return '';
   if (p.month === null || p.day === null || p.year === null) return null;
   return `${pad(p.year, 4)}-${pad(p.month)}-${pad(p.day)}`;
+}
+
+/** "Wed, Dec 16", or "Dec 16, 2025" in another year. */
+function longLabel({ year, month, day }: Parts) {
+  const d = new Date(year!, month! - 1, day!);
+  return d.toLocaleDateString(
+    'en-US',
+    year === new Date().getFullYear()
+      ? { weekday: 'short', month: 'short', day: 'numeric' }
+      : { month: 'short', day: 'numeric', year: 'numeric' }
+  );
 }
 
 function readWeekStart() {
@@ -253,7 +265,9 @@ export default function DateInput({
     return n === null ? PLACEHOLDER[f] : pad(n, LENGTH[f]);
   };
   const empty = parts.month === null && parts.day === null && parts.year === null && !buffer;
-  const display = empty ? '' : order.map(segText).join(sep);
+  const digits = empty ? '' : order.map(segText).join(sep);
+  // Reads like dates elsewhere until it's being typed in.
+  const display = (!focused || coarse) && toValue(parts) ? longLabel(parts) : digits;
   const starts = order.map((_, i) => order.slice(0, i).reduce((sum, f) => sum + LENGTH[f] + 1, 0));
   const segAt = (pos: number) => {
     const i = starts.findIndex((s, j) => pos <= s + LENGTH[order[j]]);
@@ -353,11 +367,11 @@ export default function DateInput({
         className="md:w-96 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold tracking-tight">{rest['aria-label'] ?? 'Pick a date'}</h2>
+          <h2 className="text-[17px] font-semibold tracking-tight">{rest['aria-label'] ?? 'Pick a date'}</h2>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
+            className={iconButton()}
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -370,7 +384,7 @@ export default function DateInput({
           <button
             type="button"
             onClick={() => pick(new Date().toLocaleDateString('en-CA'))}
-            className="flex-1 px-4 py-2.5 bg-secondary hover:bg-muted text-foreground rounded text-sm font-semibold cursor-pointer"
+            className={`${button('secondary', 'lg')} flex-1`}
           >
             Today
           </button>
@@ -382,7 +396,7 @@ export default function DateInput({
                 emit(EMPTY);
                 setOpen(false);
               }}
-              className="flex-1 px-4 py-2.5 bg-secondary hover:bg-muted text-foreground rounded text-sm font-semibold cursor-pointer"
+              className={`${button('secondary', 'lg')} flex-1`}
             >
               Clear
             </button>

@@ -1,13 +1,8 @@
 'use client';
 
+import { clockRangeLabel } from '@/lib/clockLabel';
 import type { MinuteRange } from '../dragCreate';
 import { contrastTextClass } from '../positionEvents';
-
-const clock = (min: number) => {
-  const h = Math.floor(min / 60) % 24;
-  const m = String(min % 60).padStart(2, '0');
-  return `${String(h % 12 || 12).padStart(2, '0')}:${m} ${h < 12 ? 'AM' : 'PM'}`;
-};
 
 /** The placeholder for an event being swept out or drafted, before it's saved. */
 export default function DraftBlock({
@@ -15,30 +10,33 @@ export default function DraftBlock({
   title,
   color,
   zoomLevel,
+  density,
 }: {
   range: MinuteRange;
   title?: string;
   color?: string;
   zoomLevel: number;
+  density: 'day' | 'week';
 }) {
   const heightPx = ((range.endMin - range.startMin) / 60) * zoomLevel;
-  const text = color ? contrastTextClass(color) : 'text-primary-foreground';
+  const text = color ? contrastTextClass(color) : 'bg-secondary text-foreground';
+  const oneLine = heightPx < 40;
+  // Laid out as EventBlock will be once it's saved.
+  const day = density === 'day' ? 'md:px-3 md:flex md:gap-2.5' : '';
   return (
     <div
       data-draft-block
-      className={`absolute left-0 right-0.5 rounded border border-black/10 bg-primary/70 shadow-lg pointer-events-none px-1.5 py-0.5 overflow-hidden z-20 ${text}`}
+      className={`absolute left-px right-0.5 rounded-[7px] shadow-lg pointer-events-none px-2 ${day} text-xs overflow-hidden z-20 ${
+        oneLine ? 'flex items-center gap-1.5 leading-none' : 'py-1.5 leading-snug'
+      } ${text}`}
       style={{
-        top: `${(range.startMin / 60) * zoomLevel}px`,
-        height: `${heightPx}px`,
+        top: `${(range.startMin / 60) * zoomLevel + 1}px`,
+        height: `${Math.max(heightPx - 2, 2)}px`,
         ...(color ? { backgroundColor: color } : {}),
       }}
     >
-      <div className={`truncate leading-tight font-extrabold text-xs ${heightPx < 30 ? 'inline' : 'block'}`}>
-        {title || '(no title)'}
-      </div>
-      <div className={`truncate text-[10px] font-bold opacity-90 ${heightPx < 30 ? 'inline ml-1' : 'block'}`}>
-        {clock(range.startMin)} - {clock(range.endMin)}
-      </div>
+      <div className="font-semibold truncate">{title || 'New event'}</div>
+      <div className="opacity-85 truncate">{clockRangeLabel(range.startMin, range.endMin)}</div>
     </div>
   );
 }

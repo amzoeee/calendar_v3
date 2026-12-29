@@ -76,19 +76,19 @@ describe('addHoursToDbString', () => {
 });
 
 describe('formatting', () => {
-  it('pins the clock format to en-US', () => {
-    expect(formatClockTime(new Date(Date.UTC(2026, 0, 1, 9, 5)))).toBe('09:05 AM');
+  it('drops the leading zero', () => {
+    expect(formatClockTime(new Date(Date.UTC(2026, 0, 1, 9, 5)))).toBe('9:05am');
   });
 
   it('dates both ends of a range that crosses midnight', () => {
     const start = new Date(Date.UTC(2026, 7, 12, 22));
     const end = new Date(Date.UTC(2026, 7, 13, 7));
-    expect(formatEventTimeRange(start, end)).toBe('Aug 12 10:00 PM - Aug 13 07:00 AM');
+    expect(formatEventTimeRange(start, end)).toBe('Aug 12 10pm – Aug 13 7am');
   });
 
   it('leaves same-day ranges undated', () => {
     const start = new Date(Date.UTC(2026, 7, 12, 10));
     const end = new Date(Date.UTC(2026, 7, 12, 11, 30));
-    expect(formatEventTimeRange(start, end)).toBe('10:00 AM - 11:30 AM');
+    expect(formatEventTimeRange(start, end)).toBe('10 – 11:30am');
   });
 });

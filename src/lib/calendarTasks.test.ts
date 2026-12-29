@@ -30,7 +30,7 @@ describe('bucketCalendarTasks', () => {
     const rows = [row({ title: 'Late', dueDatetime: '2026-11-18 22:00:00', dueHasTime: 1 })];
     const byDay = bucketCalendarTasks(rows, { ...week, timeZone: 'America/New_York' });
     expect(titles(byDay, '2026-11-19')).toEqual(['Late']);
-    expect(byDay['2026-11-19'][0].time).toBe('1:00 AM');
+    expect(byDay['2026-11-19'][0].time).toBe('1am');
   });
 
   it('shows open ASAP tasks on today, and drops done ones', () => {

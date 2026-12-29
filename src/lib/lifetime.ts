@@ -182,8 +182,8 @@ export function buildMatchIndex(data: LifetimeEvents): MatchIndex {
 export type Focus =
   | { kind: 'title'; title: number; part: string | null; event: number | null }
   | { kind: 'query'; q: string }
-  | { kind: 'part'; part: string }
-  | { kind: 'tag'; tag: number; subtags: number[]; withSubtags: boolean };
+  // -1 for untagged.
+  | { kind: 'tag'; tag: number; subtags: number[] };
 
 export const EXACT = 2;
 export const RELATED = 1;
@@ -213,8 +213,6 @@ function matchTitles(index: MatchIndex, focus: Exclude<Focus, { kind: 'tag' }>):
     }
     return levels;
   }
-  if (focus.kind === 'part') return levels;
-
   markParts(index.parts[focus.title]);
   const sig = index.signatures[focus.title];
   if (sig) {
@@ -230,7 +228,7 @@ function matchTitles(index: MatchIndex, focus: Exclude<Focus, { kind: 'tag' }>):
 // through matchTitles.
 export function matchEvents(data: LifetimeEvents, index: MatchIndex, focus: Focus): Uint8Array {
   if (focus.kind === 'tag') {
-    const members = new Set(focus.withSubtags ? [focus.tag, ...focus.subtags] : [focus.tag]);
+    const members = new Set([focus.tag, ...focus.subtags]);
     return Uint8Array.from(data.tagIdx, (g) => (members.has(g) ? EXACT : 0));
   }
   const titleLevels = matchTitles(index, focus);
@@ -243,21 +241,19 @@ export interface NameStats {
   count: number;
   totalMin: number;
   avgMin: number;
-  medianMin: number;
   longestEvent: number;
   firstEvent: number;
   lastEvent: number;
   // Minute of the (midnight-based) day; null when starts are too spread out.
   typicalStartMin: number | null;
-  weekdayCounts: number[];
+  // Indexed by Date#getDay, by when each event starts.
+  weekdayMin: number[];
   longestStreak: number;
   longestGapDays: number;
   // Averaged over only the weeks it happened in.
   perWeekMin: number;
   monthly: { month: Date; hours: number }[];
   topTag: { tag: number; share: number } | null;
-  // RELATED events, i.e. the name inside combined titles.
-  related: { count: number; totalMin: number; titles: { title: number; count: number }[] };
 }
 
 export function computeStats(
@@ -280,23 +276,19 @@ export function computeStats(
   if (basis.length === 0) return null;
   basis.sort((a, b) => data.starts[a] - data.starts[b]);
 
-  const durs = basis.map((e) => data.durations[e]);
-  const totalMin = durs.reduce((a, b) => a + b, 0);
-  const sorted = [...durs].sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  const medianMin = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const totalMin = basis.reduce((sum, e) => sum + data.durations[e], 0);
   const longestEvent = basis.reduce((best, e) => (data.durations[e] > data.durations[best] ? e : best));
 
   // Circular mean, so 11pm and 1am average to midnight rather than noon.
   let sx = 0;
   let sy = 0;
-  const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
+  const weekdayMin = [0, 0, 0, 0, 0, 0, 0];
   for (const e of basis) {
     const d = new Date(data.starts[e] * MS_PER_MIN);
     const a = ((d.getHours() * 60 + d.getMinutes()) / MINUTES_PER_DAY) * 2 * Math.PI;
     sx += Math.cos(a);
     sy += Math.sin(a);
-    weekdayCounts[d.getDay()]++;
+    weekdayMin[d.getDay()] += data.durations[e];
   }
   const spread = Math.hypot(sx, sy) / basis.length;
   const meanAngle = (Math.atan2(sy, sx) + 2 * Math.PI) % (2 * Math.PI);
@@ -342,43 +334,41 @@ export function computeStats(
   const topTotal = top ? tagTotalMin.get(top[0]) ?? 0 : 0;
   const topTag = top && topTotal > 0 ? { tag: top[0], share: top[1] / topTotal } : null;
 
-  const relatedEvents = exact.length > 0 ? related : [];
-  const relatedTitles = new Map<number, number>();
-  for (const e of relatedEvents) {
-    const t = data.titleIdx[e];
-    relatedTitles.set(t, (relatedTitles.get(t) ?? 0) + 1);
-  }
-
   return {
     count: basis.length,
     totalMin,
     avgMin: totalMin / basis.length,
-    medianMin,
     longestEvent,
     firstEvent: basis[0],
     lastEvent: basis[basis.length - 1],
     typicalStartMin,
-    weekdayCounts,
+    weekdayMin,
     longestStreak,
     longestGapDays,
     perWeekMin: totalMin / weeks.size,
     monthly,
     topTag,
-    related: {
-      count: relatedEvents.length,
-      totalMin: relatedEvents.reduce((a, e) => a + data.durations[e], 0),
-      titles: [...relatedTitles.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([title, count]) => ({ title, count })),
-    },
   };
 }
 
-export function formatDuration(min: number): string {
-  const m = Math.round(min);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  if (h >= 100) return `${h}h`;
-  return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+/** Titles by time, longest first, over the events `include` accepts. `tag` is the one most of that time has. */
+export function topTitles(data: LifetimeEvents, include: (event: number) => boolean): { title: number; tag: number; min: number }[] {
+  const byTitle = new Map<number, { min: number; tags: Map<number, number> }>();
+  data.titleIdx.forEach((title, e) => {
+    if (!include(e)) return;
+    const row = byTitle.get(title) ?? { min: 0, tags: new Map<number, number>() };
+    row.min += data.durations[e];
+    row.tags.set(data.tagIdx[e], (row.tags.get(data.tagIdx[e]) ?? 0) + data.durations[e]);
+    byTitle.set(title, row);
+  });
+  return [...byTitle]
+    .map(([title, { min, tags }]) => ({ title, min, tag: [...tags].sort((a, b) => b[1] - a[1])[0][0] }))
+    .sort((a, b) => b.min - a.min);
+}
+
+/** "45m", "2.5h" or "3,375h". */
+export function hoursLabel(min: number): string {
+  if (min < 59.5) return `${Math.round(min)}m`;
+  const h = min / 60;
+  return `${h >= 100 ? Math.round(h).toLocaleString('en-US') : Math.round(h * 10) / 10}h`;
 }

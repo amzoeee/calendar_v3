@@ -1,6 +1,8 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { DIALOG_TITLE } from './dialogStyles';
 import Overlay from './Overlay';
 
 type Tone = 'default' | 'primary' | 'danger';
@@ -57,10 +59,9 @@ interface Pending {
 }
 
 const TONE_CLASSES: Record<Tone, string> = {
-  default:
-    'text-muted-foreground hover:text-foreground hover:bg-secondary',
-  primary: 'font-semibold bg-primary text-primary-foreground hover:opacity-90',
-  danger: 'font-semibold bg-red-600 text-white hover:bg-red-700',
+  default: button('quiet'),
+  primary: button('primary'),
+  danger: button('danger'),
 };
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
@@ -141,7 +142,7 @@ function Dialog({
       onKeyDown={handleKeyDown}
       className="max-w-sm p-5 space-y-3"
     >
-      <h2 id={titleId} className="text-sm font-bold text-foreground">
+      <h2 id={titleId} className={DIALOG_TITLE}>
         {title}
       </h2>
       {message && (
@@ -152,7 +153,7 @@ function Dialog({
       <div className="flex flex-wrap justify-end gap-2 pt-2">
         <button
           onClick={() => onSettle(null)}
-          className={`px-3 py-2 rounded text-sm font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-ring ${TONE_CLASSES.default}`}
+          className={button('quiet')}
         >
           {cancelLabel}
         </button>
@@ -160,7 +161,7 @@ function Dialog({
           <button
             key={c.label}
             onClick={() => onSettle(c.value)}
-            className={`px-3 py-2 rounded text-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${TONE_CLASSES[c.tone ?? 'default']}`}
+            className={TONE_CLASSES[c.tone ?? 'default']}
           >
             {c.label}
           </button>

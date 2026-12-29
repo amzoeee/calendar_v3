@@ -1,5 +1,6 @@
 'use client';
 
+import { chip, iconButton } from '@/app/components/buttonStyles';
 import { useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { type NewTaskDetails } from '@/lib/tasks';
@@ -104,7 +105,7 @@ export default function TaskComposer({
           aria-expanded={detailsOpen}
           aria-label={detailsOpen ? 'Hide deadline, reminder and tags' : 'Add a deadline, reminder or tags'}
           title="Deadline, reminder and tags"
-          className="shrink-0 p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+          className={iconButton('sm')}
         >
           {detailsOpen ? (
             <ChevronUp className="h-3.5 w-3.5" />
@@ -150,11 +151,7 @@ export default function TaskComposer({
               }}
               aria-pressed={draftAsap}
               title="Due as soon as possible"
-              className={`shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded border transition-colors cursor-pointer ${
-                draftAsap
-                  ? 'bg-amber-400/15 text-amber-400 border-amber-400/40'
-                  : 'text-muted-foreground border-border hover:text-foreground'
-              }`}
+              className={chip(draftAsap, 'warning')}
             >
               ASAP
             </button>

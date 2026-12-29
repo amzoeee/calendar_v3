@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { columnOfDate, parseRange, rangeColumns, rangeSearch, sliceEvents, type LifetimeEvents } from './lifetime';
+import {
+  buildMatchIndex,
+  buildSegments,
+  columnOfDate,
+  computeStats,
+  hoursLabel,
+  matchEvents,
+  parseRange,
+  rangeColumns,
+  rangeSearch,
+  sliceEvents,
+  topTitles,
+  type LifetimeEvents,
+} from './lifetime';
 
 describe('parseRange', () => {
   it('reads presets and custom dates', () => {
@@ -67,5 +80,48 @@ describe('sliceEvents', () => {
     expect(sliced.durations).toEqual([20, 30]);
     expect(sliced.titleIdx).toEqual([1, 1]);
     expect(sliced.titles).toBe(data.titles);
+  });
+});
+
+describe('stats and titles', () => {
+  // Local times, so weekdays hold in any timezone.
+  const at = (day: number, hour: number) => new Date(2026, 5, day, hour).getTime() / 60_000;
+  // Mon Jun 1 and Tue Jun 2, 2026.
+  const data: LifetimeEvents = {
+    titles: ['Run', '[robotics] build', 'robotics'],
+    tagNames: ['exercise', 'robotics'],
+    ids: [10, 11, 12, 13],
+    starts: [at(1, 8), at(1, 15), at(2, 8), at(2, 16)],
+    durations: [30, 120, 60, 45],
+    titleIdx: [0, 1, 0, 2],
+    tagIdx: [0, 1, -1, 1],
+  };
+  const statsFor = (levels: Uint8Array) =>
+    computeStats(data, buildSegments(data), levels, new Map(), 0, columnOfDate('2026-06-01'), columnOfDate('2026-06-02'));
+
+  it('adds up minutes by the weekday events start on', () => {
+    const levels = matchEvents(data, buildMatchIndex(data), { kind: 'title', title: 0, part: null, event: null });
+    expect(statsFor(levels)?.weekdayMin).toEqual([0, 30, 60, 0, 0, 0, 0]);
+  });
+
+  it('matches a tag with its subtags, and untagged events as -1', () => {
+    const index = buildMatchIndex(data);
+    expect([...matchEvents(data, index, { kind: 'tag', tag: 0, subtags: [1] })]).toEqual([2, 2, 0, 2]);
+    expect([...matchEvents(data, index, { kind: 'tag', tag: -1, subtags: [] })]).toEqual([0, 0, 2, 0]);
+  });
+
+  it('ranks titles by time under the tag most of it has', () => {
+    expect(topTitles(data, () => true)).toEqual([
+      { title: 1, min: 120, tag: 1 },
+      { title: 0, min: 90, tag: -1 },
+      { title: 2, min: 45, tag: 1 },
+    ]);
+    expect(topTitles(data, (e) => data.tagIdx[e] === 0)).toEqual([{ title: 0, min: 30, tag: 0 }]);
+  });
+});
+
+describe('hoursLabel', () => {
+  it('uses minutes under an hour, then hours', () => {
+    expect([25, 59.6, 60, 150, 6000, 202_500].map(hoursLabel)).toEqual(['25m', '1h', '1h', '2.5h', '100h', '3,375h']);
   });
 });

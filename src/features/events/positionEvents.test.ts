@@ -45,9 +45,9 @@ describe('positionEventsForDay', () => {
 
   it('formats times with the pinned en-US format', () => {
     const [e] = positionEventsForDay([ev('2026-06-15 09:00:00', '2026-06-15 10:30:00')], JUNE_15, noTags, 'child');
-    expect(e.start_time).toBe('04:00 PM');
-    expect(e.end_time).toBe('05:30 PM');
-    expect(e.time_range).toBe('04:00 PM - 05:30 PM');
+    expect(e.start_time).toBe('4pm');
+    expect(e.end_time).toBe('5:30pm');
+    expect(e.time_range).toBe('4 – 5:30pm');
     expect(e.start_datetime_local).toBe('2026-06-15T16:00');
     expect(e.end_datetime_local).toBe('2026-06-15T17:30');
   });
@@ -111,9 +111,9 @@ describe('positionEventsForDay', () => {
     it('labels the unclipped range on both days', () => {
       for (const day of [JUNE_15, JUNE_16]) {
         const [e] = positionEventsForDay([crossing], day, noTags, 'child');
-        expect(e.start_time).toBe('11:00 PM');
-        expect(e.end_time).toBe('03:00 AM');
-        expect(e.time_range).toBe('Jun 15 11:00 PM - Jun 16 03:00 AM');
+        expect(e.start_time).toBe('11pm');
+        expect(e.end_time).toBe('3am');
+        expect(e.time_range).toBe('Jun 15 11pm – Jun 16 3am');
       }
     });
 
@@ -184,6 +184,7 @@ describe('contrastTextClass', () => {
     expect(contrastTextClass('#ffffff')).toBe('text-black');
     expect(contrastTextClass('#fde68a')).toBe('text-black');
     expect(contrastTextClass('#ffff00')).toBe('text-black');
+    expect(contrastTextClass('#27ae60')).toBe('text-black');
   });
 
   it('accepts a hex without the leading #', () => {
@@ -200,12 +201,12 @@ describe('contrastTextClass', () => {
 
 describe('hourLabel', () => {
   it.each([
-    [0, '12 AM'],
-    [1, '1 AM'],
-    [11, '11 AM'],
-    [12, '12 PM'],
-    [13, '1 PM'],
-    [23, '11 PM'],
+    [0, '12 am'],
+    [1, '1 am'],
+    [11, '11 am'],
+    [12, '12 pm'],
+    [13, '1 pm'],
+    [23, '11 pm'],
   ])('hourLabel(%i) is %s', (hour, label) => {
     expect(hourLabel(hour)).toBe(label);
   });
