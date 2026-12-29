@@ -31,6 +31,7 @@ import { useLogGapRequest } from '@/features/events/useLogGapRequest';
 import { useDragCreate } from '@/features/events/useDragCreate';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
 import { hourLabel, positionEventsForDay } from '@/features/events/positionEvents';
+import { useTimelineScroll } from '@/features/events/useTimelineScroll';
 import { useTimelineZoom } from '@/features/events/useTimelineZoom';
 import type { SubtagDisplay } from '@/lib/tags';
 import type { CalendarTask } from '@/lib/calendarTasks';
@@ -61,14 +62,13 @@ const PHONE_FIRST_SCROLL = 7 * 60 - 10;
 export default function DailyCalendarClient({ date, weekStart, initialEvents, tags, tasks, subtagDisplay }: DailyCalendarClientProps) {
   // --- Scroll Restoration ---
   const timelineContainerRef = useRef<HTMLDivElement>(null);
-  const { zoomLevel, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
+  const { zoomLevel, zoomLoaded, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
+  const saveScroll = useTimelineScroll(timelineContainerRef, {
+    zoomLoaded,
+    // Phones start in the morning; a whole screen of empty night isn't useful.
+    firstScroll: () => (window.matchMedia('(max-width: 767px)').matches ? PHONE_FIRST_SCROLL : 0),
+  });
   const editorPopoverRef = useRef<HTMLDivElement>(null);
-
-  const saveScroll = () => {
-    if (timelineContainerRef.current) {
-      localStorage.setItem('calendarScrollPos', String(timelineContainerRef.current.scrollTop));
-    }
-  };
 
   // --- Date navigation ---
   // Paging is debounced: `activeDate` is the day the user has paged to, which
@@ -102,21 +102,6 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
     month: 'short',
     day: 'numeric',
   });
-  // Restore the timeline's scroll position
-  useEffect(() => {
-    // Skip scroll restore on a search deep link — the deep-link handler owns the
-    // scroll position in that case, and restoring would fight it.
-    const isDeepLink =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).has('event');
-    // Phones start in the morning; a whole screen of empty night isn't useful.
-    const firstScroll = window.matchMedia('(max-width: 767px)').matches ? PHONE_FIRST_SCROLL : 0;
-    const savedScroll = localStorage.getItem('calendarScrollPos');
-    if (!isDeepLink && timelineContainerRef.current) {
-      timelineContainerRef.current.scrollTop = savedScroll ? parseInt(savedScroll, 10) : firstScroll;
-    }
-  }, []);
-
   // Arrow keys page between days (zoom keys live in useTimelineZoom)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -146,7 +131,7 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [navigateTo, prevDayStr, nextDayStr]);
+  }, [navigateTo, prevDayStr, nextDayStr, saveScroll]);
 
   // Positions are in minutes, not pixels, so zooming doesn't recompute them.
   const positionedEvents = useMemo(

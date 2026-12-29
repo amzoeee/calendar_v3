@@ -33,6 +33,7 @@ import { useStartNewEvent } from '@/features/events/useStartNewEvent';
 import { useLogGapRequest } from '@/features/events/useLogGapRequest';
 import { fieldsToRange, rangeToFields } from '@/features/events/dragCreate';
 import { hourLabel, positionEventsForDay } from '@/features/events/positionEvents';
+import { useTimelineScroll } from '@/features/events/useTimelineScroll';
 import { useTimelineZoom } from '@/features/events/useTimelineZoom';
 import type { SubtagDisplay } from '@/lib/tags';
 import type { CalendarTasksByDay } from '@/lib/calendarTasks';
@@ -64,16 +65,10 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
 
   // --- Zoom & Scroll ---
   const timelineContainerRef = useRef<HTMLDivElement>(null);
-  const { zoomLevel, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
+  const { zoomLevel, zoomLoaded, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
+  const saveScroll = useTimelineScroll(timelineContainerRef, { zoomLoaded });
 
   const editorPopoverRef = useRef<HTMLDivElement>(null);
-
-  const saveScroll = () => {
-    const timeline = timelineContainerRef.current;
-    // Hidden on phones, where it would save 0 over the day view's position.
-    if (timeline?.clientHeight) localStorage.setItem('calendarScrollPos', String(timeline.scrollTop));
-  };
-
 
   // Get week dates (7 dates from the given first day of the week)
   const getWeekDates = (first: string): Date[] => {
@@ -99,13 +94,6 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   const prevWeekStr = shiftDateStr(activeWeekStart, -7);
   const nextWeekStr = shiftDateStr(activeWeekStart, 7);
   const titleWeekDates = useMemo(() => getWeekDates(activeWeekStart), [activeWeekStart]);
-  // Load state
-  useEffect(() => {
-    const savedScroll = localStorage.getItem('calendarScrollPos');
-    if (savedScroll && timelineContainerRef.current) {
-      timelineContainerRef.current.scrollTop = parseInt(savedScroll, 10);
-    }
-  }, []);
 
   // Arrow keys page between weeks (zoom keys live in useTimelineZoom)
   useEffect(() => {
@@ -136,7 +124,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [navigateTo, prevWeekStr, nextWeekStr]);
+  }, [navigateTo, prevWeekStr, nextWeekStr, saveScroll]);
 
   // Positions here are in *minutes*, not pixels — zoom is applied at render
   // time — so this survives zooming unchanged. Memoizing it keeps a zoom
