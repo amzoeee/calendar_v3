@@ -1,5 +1,6 @@
 'use client';
 
+import { BARE_ICON } from '@/app/components/buttonStyles';
 import {
   Bell,
   Check,
@@ -175,7 +176,7 @@ export default function TaskItem({
             onClick={onAddSubtask}
             aria-label={`Add a subtask to “${node.title}”`}
             title="Add subtask"
-            className="text-muted-foreground/60 hover:text-foreground transition-colors cursor-pointer p-1"
+            className={`${BARE_ICON} p-1`}
           >
             <CornerDownRight className="h-3.5 w-3.5" />
           </button>
@@ -184,9 +185,7 @@ export default function TaskItem({
           onClick={() => handlers.toggleStar(node)}
           aria-label={node.isStarred ? `Unstar “${node.title}”` : `Star “${node.title}”`}
           aria-pressed={node.isStarred === 1}
-          className={`p-1 transition-colors cursor-pointer ${
-            node.isStarred ? 'text-warning' : 'text-muted-foreground/60 hover:text-foreground'
-          }`}
+          className={`${BARE_ICON} p-1 ${node.isStarred ? 'text-warning!' : ''}`}
         >
           <Star className="h-3.5 w-3.5" fill={node.isStarred ? 'currentColor' : 'none'} />
         </button>
@@ -202,7 +201,7 @@ export default function TaskItem({
             );
           }}
           aria-label={`Edit “${node.title}”`}
-          className="text-muted-foreground/60 hover:text-foreground transition-colors cursor-pointer p-1"
+          className={`${BARE_ICON} p-1`}
         >
           <MoreHorizontal className="h-3.5 w-3.5" />
         </button>

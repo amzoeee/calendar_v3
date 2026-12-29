@@ -1,5 +1,6 @@
 'use client';
 
+import { BARE_ICON } from '@/app/components/buttonStyles';
 import type { ReactNode, Ref } from 'react';
 import { X } from 'lucide-react';
 
@@ -135,7 +136,7 @@ export function ResultBanner({
       <button
         type="button"
         onClick={onDismiss}
-        className="shrink-0 mt-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+        className={`${BARE_ICON} mt-0.5`}
         aria-label={dismissLabel}
       >
         <X className="h-4 w-4" />
