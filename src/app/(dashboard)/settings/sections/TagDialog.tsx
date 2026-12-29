@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from '@/app/components/dialogStyles';
 import Overlay from '@/app/components/Overlay';
 import Select from '@/app/components/Select';
 import { addTagAction, updateTagAction } from '@/features/tags/server/actions';
 import { suggestTagColor, TAG_SCOPE_LABELS, TAG_SCOPES, tagTreeOrder, type TagScope } from '@/lib/tags';
-import { BUTTON, ErrorText, FIELD, Field, SELECT } from '../controls';
+import { ErrorText, FIELD, Field, SELECT } from '../controls';
 import type { SettingsTag } from '../types';
 
 /** Adds a tag, or edits `tag` when given one. */
@@ -48,7 +49,7 @@ export default function TagDialog({ tag, tags, onClose }: { tag: SettingsTag | n
       className="md:max-w-sm p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:pb-5"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <h2 className={DIALOG_TITLE}>{title}</h2>
         <div className="flex gap-3">
           <Field label="Name" htmlFor="tag-name">
             <input
@@ -98,13 +99,13 @@ export default function TagDialog({ tag, tags, onClose }: { tag: SettingsTag | n
         {hasSubtags && <p className="text-[13px] text-muted-foreground">This tag has subtags of its own.</p>}
         <ErrorText>{error}</ErrorText>
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className={BUTTON}>
+          <button type="button" onClick={onClose} className={DIALOG_QUIET}>
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className="h-9.5 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:brightness-110 transition cursor-pointer disabled:opacity-50"
+            className={DIALOG_PRIMARY}
           >
             {tag ? 'Save' : 'Add tag'}
           </button>

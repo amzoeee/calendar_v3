@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { formatDateInputValue, shiftDateStr } from '@/lib/timezone';
 import DateInput from '@/app/components/DateInput';
 import Select from '@/app/components/Select';
+import { DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from '@/app/components/dialogStyles';
 import Overlay from '@/app/components/Overlay';
 
 /**
@@ -71,7 +72,7 @@ export default function PasteListDialog({
       className="max-w-lg max-h-[85vh] overflow-y-auto p-5 space-y-4"
   >
       <div>
-        <h2 className="text-sm font-bold text-foreground">Paste a list</h2>
+        <h2 className={DIALOG_TITLE}>Paste a list</h2>
         <p className="text-[11px] text-muted-foreground mt-1">
           One task per line. Indent a line to make it a subtask.
         </p>
@@ -151,14 +152,14 @@ export default function PasteListDialog({
       <div className="flex justify-end gap-2">
         <button
           onClick={onCancel}
-          className="px-3 py-2 rounded text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+          className={DIALOG_QUIET}
         >
           Cancel
         </button>
         <button
           onClick={() => parsed.length > 0 && onCreate(parsed)}
           disabled={parsed.length === 0}
-          className="px-3 py-2 rounded text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className={DIALOG_PRIMARY}
         >
           Create {parsed.length || ''}
         </button>

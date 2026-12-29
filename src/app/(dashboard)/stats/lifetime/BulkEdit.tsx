@@ -181,7 +181,7 @@ export default function BulkEdit({ target, tags, onApplied, onClose }: BulkEditP
         <button
           onClick={apply}
           disabled={busy || !(renaming || retagging)}
-          className="px-3 py-1.5 text-[13px] font-medium rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-3 py-1.5 text-[13px] font-medium rounded-lg bg-primary text-primary-foreground hover:brightness-110 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {busy ? 'Applying…' : 'Apply'}
         </button>

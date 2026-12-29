@@ -9,6 +9,7 @@ import React, {
   useTransition,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from '@/app/components/dialogStyles';
 import { usePreservedScroll } from '@/lib/usePreservedScroll';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import {
@@ -711,7 +712,7 @@ export default function TasksClient({
       {selected && (
         <EditTaskDialog at={editorAt} onClose={() => setSelectedId(null)}>
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-base md:text-xs font-bold text-foreground">Edit task</h2>
+            <h2 className="text-[17px] md:text-sm font-semibold text-foreground">Edit task</h2>
             <button
               onClick={() => setSelectedId(null)}
               aria-label="Close"
@@ -863,7 +864,7 @@ export default function TasksClient({
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/60" onClick={() => setConfirmParent(null)} />
           <div className="relative w-full max-w-sm bg-card border border-border rounded-xl p-5 space-y-4 shadow-2xl">
-            <h2 className="text-sm font-bold text-foreground">
+            <h2 className={DIALOG_TITLE}>
               {confirmParent.open} subtask{confirmParent.open === 1 ? '' : 's'} still open
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -873,7 +874,7 @@ export default function TasksClient({
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setConfirmParent(null)}
-                className="px-3 py-2 rounded text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                className={DIALOG_QUIET}
               >
                 Keep it open
               </button>
@@ -882,7 +883,7 @@ export default function TasksClient({
                   applyCompletion(confirmParent.node, true, true);
                   setConfirmParent(null);
                 }}
-                className="px-3 py-2 rounded text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer"
+                className={DIALOG_PRIMARY}
               >
                 Complete all
               </button>
