@@ -56,18 +56,11 @@ interface DailyCalendarClientProps {
   subtagDisplay: SubtagDisplay;
 }
 
-// 7am at the default zoom.
-const PHONE_FIRST_SCROLL = 7 * 60 - 10;
-
 export default function DailyCalendarClient({ date, weekStart, initialEvents, tags, tasks, subtagDisplay }: DailyCalendarClientProps) {
   // --- Scroll Restoration ---
   const timelineContainerRef = useRef<HTMLDivElement>(null);
   const { zoomLevel, zoomLoaded, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
-  const saveScroll = useTimelineScroll(timelineContainerRef, {
-    zoomLoaded,
-    // Phones start in the morning; a whole screen of empty night isn't useful.
-    firstScroll: () => (window.matchMedia('(max-width: 767px)').matches ? PHONE_FIRST_SCROLL : 0),
-  });
+  const saveScroll = useTimelineScroll(timelineContainerRef, { zoomLevel, zoomLoaded });
   const editorPopoverRef = useRef<HTMLDivElement>(null);
 
   // --- Date navigation ---

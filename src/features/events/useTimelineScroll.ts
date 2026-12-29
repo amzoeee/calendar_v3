@@ -1,6 +1,8 @@
 import { useCallback, useEffect, type RefObject } from 'react';
 
 const SCROLL_KEY = 'calendarScrollPos';
+// A whole screen of empty night isn't useful the first time.
+const FIRST_HOUR = 7;
 
 /**
  * Keeps the timeline's scroll position between dates, shared by the day and
@@ -8,7 +10,7 @@ const SCROLL_KEY = 'calendarScrollPos';
  */
 export function useTimelineScroll(
   containerRef: RefObject<HTMLDivElement | null>,
-  { zoomLoaded, firstScroll }: { zoomLoaded: boolean; firstScroll?: () => number }
+  { zoomLevel, zoomLoaded }: { zoomLevel: number; zoomLoaded: boolean }
 ) {
   // At the default zoom the timeline can be too short to scroll as far as the saved position.
   useEffect(() => {
@@ -16,7 +18,7 @@ export function useTimelineScroll(
     // A link to an event does its own scrolling.
     if (!zoomLoaded || !container || new URLSearchParams(window.location.search).has('event')) return;
     const saved = localStorage.getItem(SCROLL_KEY);
-    container.scrollTop = saved ? parseInt(saved, 10) : (firstScroll?.() ?? 0);
+    container.scrollTop = saved ? parseInt(saved, 10) : FIRST_HOUR * zoomLevel - 10;
     // Only once, when the zoom is in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomLoaded]);

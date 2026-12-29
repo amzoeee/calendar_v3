@@ -66,7 +66,7 @@ export default function WeeklyCalendarClient({ date, weekStartDate, weekStart, i
   // --- Zoom & Scroll ---
   const timelineContainerRef = useRef<HTMLDivElement>(null);
   const { zoomLevel, zoomLoaded, changeZoom, resetZoom } = useTimelineZoom(timelineContainerRef);
-  const saveScroll = useTimelineScroll(timelineContainerRef, { zoomLoaded });
+  const saveScroll = useTimelineScroll(timelineContainerRef, { zoomLevel, zoomLoaded });
 
   const editorPopoverRef = useRef<HTMLDivElement>(null);
 
