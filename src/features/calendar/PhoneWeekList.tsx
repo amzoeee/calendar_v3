@@ -109,7 +109,7 @@ export default function PhoneWeekList({
               </div>
               {tasks.length > 0 && (
                 <div className="px-2.5 py-1">
-                  <CalendarDayTasks date={day} tasks={tasks} />
+                  <CalendarDayTasks date={day} tasks={tasks} layout="plain" />
                 </div>
               )}
               {events.map((ev) => (
