@@ -1,5 +1,6 @@
 'use client';
 
+import CheckMark from '@/app/components/CheckMark';
 import { button, iconButton, MENU_ITEM, ROUND_PRIMARY, navItem } from '@/app/components/buttonStyles';
 import React, {
   useCallback,
@@ -621,13 +622,9 @@ export default function TasksClient({
                         ? `Hide ${b.name}`
                         : `Show ${b.name} alongside`
                   }
-                  className={`mr-2.5 h-4 w-4 shrink-0 rounded border flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-30 ${
-                    shown
-                      ? 'bg-primary border-primary text-primary-foreground'
-                      : 'border-muted-foreground hover:border-foreground'
-                  }`}
+                  className="mr-2.5 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                  {shown && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                  <CheckMark on={shown} />
                 </button>
               </div>
             );
@@ -648,13 +645,7 @@ export default function TasksClient({
             title="Show only open tasks whose reminder has gone off, or that are due ASAP, in every list"
             className={`${navItem(false)} w-full flex items-center gap-2 px-3 py-2 text-sm ${remindersOnly ? 'text-foreground!' : ''}`}
           >
-            <span
-              className={`h-4 w-4 shrink-0 rounded border flex items-center justify-center ${
-                remindersOnly ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'
-              }`}
-            >
-              {remindersOnly && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-            </span>
+            <CheckMark on={remindersOnly} />
             <span className="text-left leading-tight">Active reminders only</span>
           </button>
         </div>
@@ -785,74 +776,74 @@ export default function TasksClient({
           </label>
 
           <div className="-mx-2.5">
-          {selected.depth < MAX_TASK_DEPTH && (
+            {selected.depth < MAX_TASK_DEPTH && (
+              <button
+                onClick={() => {
+                  setSubtaskParent(selected.id);
+                  setSelectedId(null);
+                }}
+                className={MENU_ITEM}
+              >
+                <CornerDownRight className="h-3.5 w-3.5" />
+                Add subtask
+              </button>
+            )}
+
             <button
-              onClick={() => {
-                setSubtaskParent(selected.id);
-                setSelectedId(null);
-              }}
+              onClick={() => toggleStar(selected)}
               className={MENU_ITEM}
             >
-              <CornerDownRight className="h-3.5 w-3.5" />
-              Add subtask
+              <Star
+                className={`h-3.5 w-3.5 ${selected.isStarred ? 'text-warning' : ''}`}
+                fill={selected.isStarred ? 'currentColor' : 'none'}
+              />
+              {selected.isStarred ? 'Starred' : 'Add star'}
             </button>
-          )}
 
-          <button
-            onClick={() => toggleStar(selected)}
-            className={MENU_ITEM}
-          >
-            <Star
-              className={`h-3.5 w-3.5 ${selected.isStarred ? 'text-warning' : ''}`}
-              fill={selected.isStarred ? 'currentColor' : 'none'}
-            />
-            {selected.isStarred ? 'Starred' : 'Add star'}
-          </button>
-
-          {/* ASAP tasks always count as reminded, so there's nothing to toggle. */}
-          {!selected.completedAt && selected.dueAsap !== 1 && (
-            reminderFired(selected) ? (
-              <button
-                onClick={() => setReminderActive(selected, false)}
-                title="Turn the reminder off"
-                className={MENU_ITEM}
-              >
-                <BellOff className="h-3.5 w-3.5" />
-                Dismiss reminder
-              </button>
-            ) : (
-              <button
-                onClick={() => setReminderActive(selected, true)}
-                title="Count this task as reminded from now"
-                className={MENU_ITEM}
-              >
-                <Bell className="h-3.5 w-3.5" />
-                Set reminder active
-              </button>
-            )
-          )}
+            {/* ASAP tasks always count as reminded, so there's nothing to toggle. */}
+            {!selected.completedAt && selected.dueAsap !== 1 && (
+              reminderFired(selected) ? (
+                <button
+                  onClick={() => setReminderActive(selected, false)}
+                  title="Turn the reminder off"
+                  className={MENU_ITEM}
+                >
+                  <BellOff className="h-3.5 w-3.5" />
+                  Dismiss reminder
+                </button>
+              ) : (
+                <button
+                  onClick={() => setReminderActive(selected, true)}
+                  title="Count this task as reminded from now"
+                  className={MENU_ITEM}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  Set reminder active
+                </button>
+              )
+            )}
           </div>
 
           <div className="pt-2 border-t border-border">
             <div className="-mx-2.5">
-            <button
-              onClick={async () => {
-                const subs = localRows.filter((r) => r.parentId === selected.id).length;
-                const ok = await confirm({
-                  title: `Delete “${selected.title}”?`,
-                  message: subs
-                    ? `Its ${subs} subtask${subs === 1 ? '' : 's'} will be deleted too.`
-                    : undefined,
-                  confirmLabel: 'Delete',
-                  destructive: true,
-                });
-                if (ok) removeTask(selected.id);
-              }}
-              className={`${MENU_ITEM} text-destructive`}
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete task
-            </button>
+              <button
+                onClick={async () => {
+                  const subs = localRows.filter((r) => r.parentId === selected.id).length;
+                  const ok = await confirm({
+                    title: `Delete “${selected.title}”?`,
+                    message: subs
+                      ? `Its ${subs} subtask${subs === 1 ? '' : 's'} will be deleted too.`
+                      : undefined,
+                    confirmLabel: 'Delete',
+                    destructive: true,
+                  });
+                  if (ok) removeTask(selected.id);
+                }}
+                className={`${MENU_ITEM} text-destructive`}
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete task
+              </button>
             </div>
           </div>
         </EditTaskDialog>

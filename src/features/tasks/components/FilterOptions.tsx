@@ -1,5 +1,6 @@
 'use client';
 
+import CheckMark from '@/app/components/CheckMark';
 import { MENU_ITEM } from '@/app/components/buttonStyles';
 import { type Dispatch, type SetStateAction } from 'react';
 import { Bell, Check, Star } from 'lucide-react';
@@ -31,16 +32,6 @@ export default function FilterOptions({
   setFilterTagIds: Dispatch<SetStateAction<number[]>>;
   activeFilters: number;
 }) {
-  const checkbox = (on: boolean) => (
-    <span
-      className={`h-3.5 w-3.5 shrink-0 rounded-sm border flex items-center justify-center ${
-        on ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'
-      }`}
-    >
-      {on && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-    </span>
-  );
-
   return (
     <>
       {!starredList && (
@@ -48,7 +39,7 @@ export default function FilterOptions({
           onClick={() => setStarredOnly((v) => !v)}
           className={MENU_ITEM}
         >
-          {checkbox(starredOnly)}
+          <CheckMark on={starredOnly} />
           <Star className="h-3.5 w-3.5 text-warning" fill="currentColor" />
           Starred
         </button>
@@ -59,7 +50,7 @@ export default function FilterOptions({
         onClick={() => setRemindersOnly(!remindersOnly)}
         className={`${MENU_ITEM} md:hidden`}
       >
-        {checkbox(remindersOnly)}
+        <CheckMark on={remindersOnly} />
         <Bell className="h-3.5 w-3.5 text-muted-foreground" />
         Active reminders only
       </button>
@@ -74,7 +65,7 @@ export default function FilterOptions({
             }
             className={MENU_ITEM}
           >
-            {checkbox(on)}
+            <CheckMark on={on} />
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: t.color }}
