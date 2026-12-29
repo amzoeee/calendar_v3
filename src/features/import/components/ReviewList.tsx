@@ -1,18 +1,6 @@
-import { Check } from 'lucide-react';
+import CheckMark from '@/app/components/CheckMark';
 import type { ReviewDay, ReviewRow } from '../reviewRows';
 import type { ImportReview } from '../useImportReview';
-
-function Box({ on }: { on: boolean }) {
-  return (
-    <span
-      className={`shrink-0 w-4 h-4 rounded grid place-items-center border-[1.5px] ${
-        on ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground/50'
-      }`}
-    >
-      {on && <Check className="h-3 w-3" strokeWidth={3.5} />}
-    </span>
-  );
-}
 
 function Row({ row, on, color, onToggle }: { row: ReviewRow; on: boolean; color?: string; onToggle: (range: boolean) => void }) {
   return (
@@ -25,7 +13,7 @@ function Row({ row, on, color, onToggle }: { row: ReviewRow; on: boolean; color?
         on ? 'bg-primary/10' : 'hover:bg-secondary/60'
       }`}
     >
-      <Box on={on} />
+      <CheckMark on={on} />
       <span className="hidden md:block shrink-0 w-[6.5rem] text-[13px] text-muted-foreground whitespace-nowrap">{row.time}</span>
       <span className="flex-1 min-w-0 text-[13px] md:text-sm">
         <span className="block truncate">{row.title}</span>
@@ -54,7 +42,7 @@ function Day({ day, review }: { day: ReviewDay; review: ImportReview }) {
         onClick={() => review.select(ids, !all)}
         className="w-full h-11 pt-1.5 px-5 flex items-center gap-3 text-left text-sm font-semibold text-foreground cursor-pointer"
       >
-        <Box on={all} />
+        <CheckMark on={all} />
         {day.label}
       </button>
       {day.rows.map((row) => (

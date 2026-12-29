@@ -2,6 +2,7 @@
 
 import { startTransition, useOptimistic } from 'react';
 import { useRouter } from 'next/navigation';
+import CheckMark from '@/app/components/CheckMark';
 import { track } from '@/lib/track';
 import { WEEKDAYS_ONLY_COOKIE } from '../weekdaysOnly';
 
@@ -20,8 +21,9 @@ export default function WeekdaysOnlyToggle({ on }: { on: boolean }) {
     });
 
   return (
-    <label className="flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-muted-foreground cursor-pointer select-none">
-      <input type="checkbox" checked={checked} onChange={toggle} className="h-4 w-4 accent-primary cursor-pointer" />
+    <label className="relative flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-muted-foreground cursor-pointer select-none">
+      <input type="checkbox" checked={checked} onChange={toggle} className="peer sr-only" />
+      <CheckMark on={checked} className="peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
       Weekdays only
     </label>
   );
