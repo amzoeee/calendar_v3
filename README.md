@@ -168,15 +168,11 @@ sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
 
 | Feature | Description |
 |---|---|
-| Daily & weekly views | Switch between day and week timelines; zoom in/out with Cmd+/Cmd- |
-| Stats page | Weekday breakdown chart and per-tag daily averages over a custom date range, with presets, a weekdays-only toggle, and an active-day count. Switch the averages to a single day's hours per tag, stepping through days, picking one from a calendar, or clicking a weekday bar |
-| Lifetime view | Every event you've logged on one chart (day × time of day), colored by tag. Zoom and pan the dates; hover or click an event to highlight others with the same name or a shared part (titles split on `/ + & , and`), with stats like average length, usual start time, streaks and hours per month. Click an event, then rename or retag every match at once |
-| Recurring events | Create repeating events; edit/delete a single occurrence or the whole series |
-| Event search | Search for events from the view header and jump straight to them |
-| Tags | Color-coded labels; drag to reorder; archive old ones |
-| Discord log import | Paste a Discord message export to bulk-create events |
-| MCP server | Let Claude read, search, log and edit events, review pending imports and report time spent, with per-token timezones |
-| Discord bot | `/fetch` in Discord pulls your log lines out of a channel and stages them for approval (see below) |
-| ICS import/export | Standard calendar format for sharing with other apps (Google Calendar, Apple Calendar, etc.) |
-| Mini month calendar | Jump to any day from a small month view, available on the main calendar and Settings page |
-
+| Stats page | Hours by tag for a week, month, quarter or year, with a weekly trend and a weekdays-only toggle |
+| Lifetime view | Every event you've logged on one chart (day × time of day). Pick an event or tag to see its average length, usual start time, streaks and hours per month, or rename and retag every match at once |
+| Tags | Color-coded labels with subtags; drag to reorder, archive old ones |
+| Discord log import and bot | Paste a log from Discord, or have the bot fetch it from a channel with `/fetch`. Events wait for your approval before they count. The bot can also post log lines (`/log`) and remind you to log |
+| MCP server | Let Claude read, log and edit events, tags and tasks, review pending imports and report time spent |
+| ICS import/export | Move events to and from Google Calendar, Apple Calendar and other apps |
+| Tasks | Multiple to-do lists with subtasks, deadlines, reminders and repeats; due tasks show on the calendar |
+| Admin page | Feature usage, error log and password resets, for the users in `ADMIN_USERNAMES` |
