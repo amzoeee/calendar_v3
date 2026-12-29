@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import React, { useState } from 'react';
 import Select from '@/app/components/Select';
 import { useConfirm } from '@/app/components/ConfirmDialog';
@@ -174,14 +175,14 @@ export default function BulkEdit({ target, tags, onApplied, onClose }: BulkEditP
       <div className="flex justify-end gap-2">
         <button
           onClick={onClose}
-          className="px-3 py-1.5 text-[13px] font-medium rounded-lg bg-secondary hover:bg-muted text-foreground transition cursor-pointer"
+          className={button('quiet', 'sm')}
         >
           Cancel
         </button>
         <button
           onClick={apply}
           disabled={busy || !(renaming || retagging)}
-          className="px-3 py-1.5 text-[13px] font-medium rounded-lg bg-primary text-primary-foreground hover:brightness-110 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className={button('primary', 'sm')}
         >
           {busy ? 'Applying…' : 'Apply'}
         </button>

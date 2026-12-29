@@ -1,7 +1,8 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useState } from 'react';
-import { DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from '@/app/components/dialogStyles';
+import { DIALOG_TITLE } from '@/app/components/dialogStyles';
 import Overlay from '@/app/components/Overlay';
 
 export default function BoardNameDialog({
@@ -37,14 +38,14 @@ export default function BoardNameDialog({
       <div className="flex justify-end gap-2">
         <button
           onClick={onCancel}
-          className={DIALOG_QUIET}
+          className={button('quiet')}
         >
           Cancel
         </button>
         <button
           onClick={() => trimmed && onSubmit(trimmed)}
           disabled={!trimmed}
-          className={DIALOG_PRIMARY}
+          className={button('primary')}
         >
           {submitLabel}
         </button>

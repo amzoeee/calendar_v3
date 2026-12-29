@@ -1,7 +1,8 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { DIALOG_DANGER, DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from './dialogStyles';
+import { DIALOG_TITLE } from './dialogStyles';
 import Overlay from './Overlay';
 
 type Tone = 'default' | 'primary' | 'danger';
@@ -58,9 +59,9 @@ interface Pending {
 }
 
 const TONE_CLASSES: Record<Tone, string> = {
-  default: DIALOG_QUIET,
-  primary: DIALOG_PRIMARY,
-  danger: DIALOG_DANGER,
+  default: button('quiet'),
+  primary: button('primary'),
+  danger: button('danger'),
 };
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
@@ -152,7 +153,7 @@ function Dialog({
       <div className="flex flex-wrap justify-end gap-2 pt-2">
         <button
           onClick={() => onSettle(null)}
-          className={DIALOG_QUIET}
+          className={button('quiet')}
         >
           {cancelLabel}
         </button>

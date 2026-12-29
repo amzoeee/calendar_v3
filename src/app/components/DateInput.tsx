@@ -1,5 +1,6 @@
 'use client';
 
+import { button, iconButton } from '@/app/components/buttonStyles';
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { X } from 'lucide-react';
@@ -370,7 +371,7 @@ export default function DateInput({
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
+            className={iconButton()}
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -383,7 +384,7 @@ export default function DateInput({
           <button
             type="button"
             onClick={() => pick(new Date().toLocaleDateString('en-CA'))}
-            className="flex-1 px-4 py-2.5 bg-secondary hover:bg-muted text-foreground rounded text-sm font-semibold cursor-pointer"
+            className={`${button('secondary', 'lg')} flex-1`}
           >
             Today
           </button>
@@ -395,7 +396,7 @@ export default function DateInput({
                 emit(EMPTY);
                 setOpen(false);
               }}
-              className="flex-1 px-4 py-2.5 bg-secondary hover:bg-muted text-foreground rounded text-sm font-semibold cursor-pointer"
+              className={`${button('secondary', 'lg')} flex-1`}
             >
               Clear
             </button>

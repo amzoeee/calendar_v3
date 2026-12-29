@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import React, {
   useCallback,
   useEffect,
@@ -9,7 +10,7 @@ import React, {
   useTransition,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from '@/app/components/dialogStyles';
+import { DIALOG_TITLE } from '@/app/components/dialogStyles';
 import { usePreservedScroll } from '@/lib/usePreservedScroll';
 import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import {
@@ -874,7 +875,7 @@ export default function TasksClient({
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setConfirmParent(null)}
-                className={DIALOG_QUIET}
+                className={button('quiet')}
               >
                 Keep it open
               </button>
@@ -883,7 +884,7 @@ export default function TasksClient({
                   applyCompletion(confirmParent.node, true, true);
                   setConfirmParent(null);
                 }}
-                className={DIALOG_PRIMARY}
+                className={button('primary')}
               >
                 Complete all
               </button>

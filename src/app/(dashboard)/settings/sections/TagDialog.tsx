@@ -1,8 +1,9 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from '@/app/components/dialogStyles';
+import { DIALOG_TITLE } from '@/app/components/dialogStyles';
 import Overlay from '@/app/components/Overlay';
 import Select from '@/app/components/Select';
 import { addTagAction, updateTagAction } from '@/features/tags/server/actions';
@@ -99,13 +100,13 @@ export default function TagDialog({ tag, tags, onClose }: { tag: SettingsTag | n
         {hasSubtags && <p className="text-[13px] text-muted-foreground">This tag has subtags of its own.</p>}
         <ErrorText>{error}</ErrorText>
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className={DIALOG_QUIET}>
+          <button type="button" onClick={onClose} className={button('quiet')}>
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className={DIALOG_PRIMARY}
+            className={button('primary')}
           >
             {tag ? 'Save' : 'Add tag'}
           </button>

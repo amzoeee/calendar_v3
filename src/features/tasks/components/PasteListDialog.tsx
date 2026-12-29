@@ -1,10 +1,11 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useMemo, useState } from 'react';
 import { formatDateInputValue, shiftDateStr } from '@/lib/timezone';
 import DateInput from '@/app/components/DateInput';
 import Select from '@/app/components/Select';
-import { DIALOG_PRIMARY, DIALOG_QUIET, DIALOG_TITLE } from '@/app/components/dialogStyles';
+import { DIALOG_TITLE } from '@/app/components/dialogStyles';
 import Overlay from '@/app/components/Overlay';
 
 /**
@@ -152,14 +153,14 @@ export default function PasteListDialog({
       <div className="flex justify-end gap-2">
         <button
           onClick={onCancel}
-          className={DIALOG_QUIET}
+          className={button('quiet')}
         >
           Cancel
         </button>
         <button
           onClick={() => parsed.length > 0 && onCreate(parsed)}
           disabled={parsed.length === 0}
-          className={DIALOG_PRIMARY}
+          className={button('primary')}
         >
           Create {parsed.length || ''}
         </button>
