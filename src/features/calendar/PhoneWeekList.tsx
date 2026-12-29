@@ -108,7 +108,7 @@ export default function PhoneWeekList({
                 {hours > 0 && <span className="text-xs text-muted-foreground">{formatHours(hours)}</span>}
               </div>
               {tasks.length > 0 && (
-                <div className="px-2.5 py-1">
+                <div className="-mx-1.5">
                   <CalendarDayTasks date={day} tasks={tasks} layout="plain" />
                 </div>
               )}
