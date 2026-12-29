@@ -1,3 +1,4 @@
+import { chip } from '@/app/components/buttonStyles';
 import Link from 'next/link';
 import { count, desc, gte, isNotNull, max, sql } from 'drizzle-orm';
 import { BarChart3, TriangleAlert, Users } from 'lucide-react';
@@ -173,11 +174,7 @@ export default async function AdminPage({
                 <Link
                   key={p}
                   href={`/admin?days=${p}`}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${
-                    p === days
-                      ? 'bg-primary/20 border-primary text-primary'
-                      : 'bg-secondary border-border text-foreground hover:bg-muted'
-                  }`}
+                  className={chip(p === days)}
                 >
                   {p} days
                 </Link>

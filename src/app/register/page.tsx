@@ -1,5 +1,6 @@
 'use client';
 
+import { button, TEXT_LINK } from '@/app/components/buttonStyles';
 import { use, useActionState } from 'react';
 import { registerAction } from '@/features/auth/server/actions';
 import Link from 'next/link';
@@ -75,7 +76,7 @@ export default function RegisterPage({ searchParams }: { searchParams: Promise<{
             <button
               type="submit"
               disabled={isPending}
-              className="flex w-full justify-center rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:brightness-110 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 transition"
+              className={`${button('primary')} w-full`}
             >
               {isPending ? 'Registering...' : 'Register'}
             </button>
@@ -84,7 +85,7 @@ export default function RegisterPage({ searchParams }: { searchParams: Promise<{
 
         <p className="mt-10 text-center text-sm text-muted-foreground">
           Already have an account?{' '}
-          <Link href={`/login${nextQuery}`} className="font-semibold text-primary hover:text-foreground">
+          <Link href={`/login${nextQuery}`} className={TEXT_LINK}>
             Sign in here
           </Link>
         </p>
