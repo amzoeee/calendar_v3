@@ -116,7 +116,7 @@ function EditorFields({ editor, tags, size }: { editor: EventEditorState; tags: 
       <div className="flex items-center gap-1 pt-0.5">
         {!editor.isNew && (
           <>
-            <button type="button" onClick={editor.remove} className={button('quietDanger', s.button)}>
+            <button type="button" onClick={editor.remove} className={`${button('quietDanger', s.button)} -ml-5 md:-ml-3.5`}>
               Delete
             </button>
             <button
