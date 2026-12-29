@@ -1,6 +1,6 @@
 import Highlight from '@/app/components/Highlight';
 import { findMatch, findSnippet } from '@/lib/textMatch';
-import { formatClockRange, pacificDbStringToDate } from '@/lib/timezone';
+import { formatClockRange, dbStringToDate } from '@/lib/timezone';
 import type { ResultRow, ResultSection } from './resultRows';
 
 interface Props {
@@ -54,7 +54,7 @@ function RowBody({ row, text, colorOf }: { row: ResultRow; text: string; colorOf
         </span>
       </span>
       <span className="text-[13px] text-muted-foreground whitespace-nowrap">
-        {formatClockRange(start, pacificDbStringToDate(event.endDatetime))}
+        {formatClockRange(start, dbStringToDate(event.endDatetime))}
       </span>
       {note && (
         <span className="col-start-2 col-span-2 mt-0.5 ml-5 text-[13px] text-muted-foreground truncate">

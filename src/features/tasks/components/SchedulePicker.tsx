@@ -4,12 +4,11 @@ import { chip } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { type TaskRow } from '@/lib/tasks';
 import {
-  pacificDbStringToDate,
+  dbStringToDate,
   formatDateInputValue,
   formatTimeInputValue,
-  getBrowserTimeZone,
 } from '@/lib/timezone';
-import { DEFAULT_REMIND_TIME, localRemindTime } from '@/lib/taskSchedule';
+import { DEFAULT_REMIND_TIME } from '@/lib/taskSchedule';
 import DateInput from '@/app/components/DateInput';
 import TimeInput from '@/app/components/TimeInput';
 import { FIELD_CLASS } from '../fieldClass';
@@ -39,18 +38,14 @@ export default function SchedulePicker({
   }) => void;
 }) {
   const [asap, setAsap] = useState(task.dueAsap === 1);
-  const initialDue = task.dueDatetime ? pacificDbStringToDate(task.dueDatetime) : null;
+  const initialDue = task.dueDatetime ? dbStringToDate(task.dueDatetime) : null;
   const [dueDate, setDueDate] = useState(initialDue ? formatDateInputValue(initialDue) : '');
   const [dueTime, setDueTime] = useState(
     initialDue && task.dueHasTime ? formatTimeInputValue(initialDue) : ''
   );
   const [minutes, setMinutes] = useState<number | null>(task.remindOffsetMinutes ?? null);
   const [days, setDays] = useState<number | null>(task.remindOffsetDays ?? null);
-  const [remindTime, setRemindTime] = useState(() =>
-    task.remindTimeOfDay && task.dueDatetime
-      ? localRemindTime(task.remindTimeOfDay, task.dueDatetime, getBrowserTimeZone())
-      : DEFAULT_REMIND_TIME
-  );
+  const [remindTime, setRemindTime] = useState(task.remindTimeOfDay ?? DEFAULT_REMIND_TIME);
 
   const commit = (next: Partial<{
     dueDate: string;

@@ -1,4 +1,4 @@
-import { formatClockRange, formatDateInputValue, pacificDbStringToDate } from '@/lib/timezone';
+import { formatClockRange, formatDateInputValue, dbStringToDate } from '@/lib/timezone';
 
 export type ReviewFilter = 'all' | 'untagged' | 'selected';
 
@@ -35,7 +35,7 @@ export function reviewDays(
     if (filter === 'selected' && !selected.has(e.id)) continue;
     if (!e.title.toLowerCase().includes(q)) continue;
 
-    const start = pacificDbStringToDate(e.startDatetime);
+    const start = dbStringToDate(e.startDatetime);
     const key = formatDateInputValue(start);
     if (days.at(-1)?.key !== key) {
       days.push({ key, label: start.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), rows: [] });
@@ -44,7 +44,7 @@ export function reviewDays(
       id: e.id,
       title: e.title,
       tag: e.tag,
-      time: formatClockRange(start, pacificDbStringToDate(e.endDatetime)),
+      time: formatClockRange(start, dbStringToDate(e.endDatetime)),
     });
   }
   return days;

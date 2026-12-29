@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reviewDays, withSelection } from './reviewRows';
 
-// Tests run in UTC, eight hours ahead of the stored Pacific times.
 const events = [
   { id: 1, title: 'Gym', startDatetime: '2026-12-16 08:00:00', endDatetime: '2026-12-16 09:00:00', tag: 'exercise' },
   { id: 2, title: 'AP Calc', startDatetime: '2026-12-16 10:00:00', endDatetime: '2026-12-16 11:00:00', tag: null },

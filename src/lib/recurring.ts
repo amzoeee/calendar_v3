@@ -2,37 +2,30 @@ import { db } from '../db';
 import { events } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import crypto from 'crypto';
+import { dateToDbString, dbStringToWallClock, wallClockToDbString } from './timezone';
 
-// Helper to get number of days in a given month and year
+// Wall clocks are stepped as Dates whose UTC fields hold the local time, so
+// neither daylight saving nor the host's zone can move them.
+const parseWallClock = (s: string) => new Date(`${s.replace(' ', 'T')}Z`);
+const formatWallClock = (d: Date) => d.toISOString().slice(0, 19);
+
 function getDaysInMonth(year: number, month: number): number {
-  return new Date(year, month + 1, 0).getDate();
+  return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 }
 
-// Convert Date object to YYYY-MM-DD HH:MM:SS string in local time
-export function formatDate(date: Date): string {
-  const pad = (num: number) => String(num).padStart(2, '0');
-  const yyyy = date.getFullYear();
-  const mm = pad(date.getMonth() + 1);
-  const dd = pad(date.getDate());
-  const hh = pad(date.getHours());
-  const min = pad(date.getMinutes());
-  const ss = pad(date.getSeconds());
-  return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
-}
-
-export function parseDate(dateStr: string): Date {
-  // Replace space with T to make it ISO-like
-  return new Date(dateStr.replace(' ', 'T'));
-}
-
+/**
+ * The [start, end] DB strings of a rule's occurrences. It repeats at the same
+ * wall clock in `timeZone`, so 9am stays 9am when the clocks change.
+ */
 export function expandRrule(
   startDatetimeStr: string,
   endDatetimeStr: string,
   rruleStr: string,
+  timeZone: string,
   maxInstances = 730
 ): [string, string][] {
-  const startDt = parseDate(startDatetimeStr);
-  const endDt = parseDate(endDatetimeStr);
+  const startDt = parseWallClock(dbStringToWallClock(startDatetimeStr, timeZone));
+  const endDt = parseWallClock(dbStringToWallClock(endDatetimeStr, timeZone));
   const durationMs = endDt.getTime() - startDt.getTime();
 
   // Parse RRULE
@@ -64,13 +57,14 @@ export function expandRrule(
       const hour = parseInt(clean.substring(9, 11), 10);
       const min = parseInt(clean.substring(11, 13), 10);
       const sec = parseInt(clean.substring(13, 15), 10);
-      untilDt = new Date(year, month, day, hour, min, sec);
+      untilDt = new Date(Date.UTC(year, month, day, hour, min, sec));
+      if (untilStr.endsWith('Z')) untilDt = parseWallClock(dbStringToWallClock(dateToDbString(untilDt), timeZone));
     } else {
       // YYYYMMDD -> YYYY-MM-DD
       const year = parseInt(untilStr.substring(0, 4), 10);
       const month = parseInt(untilStr.substring(4, 6), 10) - 1;
       const day = parseInt(untilStr.substring(6, 8), 10);
-      untilDt = new Date(year, month, day, 23, 59, 59);
+      untilDt = new Date(Date.UTC(year, month, day, 23, 59, 59));
     }
   }
 
@@ -99,7 +93,7 @@ export function expandRrule(
       includeInstance = true;
     } else if (freq === 'WEEKLY') {
       if (byday.length > 0) {
-        const currentWeekday = currentDt.getDay(); // 0 = Sunday
+        const currentWeekday = currentDt.getUTCDay(); // 0 = Sunday
         for (const day of byday) {
           const mapped = dayMap[day.trim().toUpperCase()];
           if (mapped === currentWeekday) {
@@ -112,35 +106,38 @@ export function expandRrule(
       }
     } else if (freq === 'MONTHLY') {
       if (bymonthday.length > 0) {
-        if (bymonthday.includes(currentDt.getDate())) {
+        if (bymonthday.includes(currentDt.getUTCDate())) {
           includeInstance = true;
         }
       } else {
-        if (currentDt.getDate() === startDt.getDate()) {
+        if (currentDt.getUTCDate() === startDt.getUTCDate()) {
           includeInstance = true;
         }
       }
     } else if (freq === 'YEARLY') {
-      if (currentDt.getMonth() === startDt.getMonth() && currentDt.getDate() === startDt.getDate()) {
+      if (currentDt.getUTCMonth() === startDt.getUTCMonth() && currentDt.getUTCDate() === startDt.getUTCDate()) {
         includeInstance = true;
       }
     }
 
     if (includeInstance) {
       const instanceEndDt = new Date(currentDt.getTime() + durationMs);
-      instances.push([formatDate(currentDt), formatDate(instanceEndDt)]);
+      instances.push([
+        wallClockToDbString(formatWallClock(currentDt), timeZone),
+        wallClockToDbString(formatWallClock(instanceEndDt), timeZone),
+      ]);
       instanceCount++;
     }
 
     // Move to next candidate date
     if (freq === 'DAILY') {
-      currentDt.setDate(currentDt.getDate() + interval);
+      currentDt.setUTCDate(currentDt.getUTCDate() + interval);
     } else if (freq === 'WEEKLY') {
       if (byday.length > 0 && includeInstance) {
-        currentDt.setDate(currentDt.getDate() + 1);
+        currentDt.setUTCDate(currentDt.getUTCDate() + 1);
         let daysChecked = 1;
         while (daysChecked < 7 * interval) {
-          const currentWeekday = currentDt.getDay();
+          const currentWeekday = currentDt.getUTCDay();
           let found = false;
           for (const day of byday) {
             if (dayMap[day.trim().toUpperCase()] === currentWeekday) {
@@ -149,33 +146,33 @@ export function expandRrule(
             }
           }
           if (found) break;
-          currentDt.setDate(currentDt.getDate() + 1);
+          currentDt.setUTCDate(currentDt.getUTCDate() + 1);
           daysChecked++;
         }
       } else {
-        currentDt.setDate(currentDt.getDate() + interval * 7);
+        currentDt.setUTCDate(currentDt.getUTCDate() + interval * 7);
       }
     } else if (freq === 'MONTHLY') {
       // Advance by interval months
-      const targetMonth = currentDt.getMonth() + interval;
-      const targetYear = currentDt.getFullYear() + Math.floor(targetMonth / 12);
+      const targetMonth = currentDt.getUTCMonth() + interval;
+      const targetYear = currentDt.getUTCFullYear() + Math.floor(targetMonth / 12);
       const actualMonth = ((targetMonth % 12) + 12) % 12;
 
       // Handle day overflow (e.g. Jan 31 -> Feb 28)
       const maxDays = getDaysInMonth(targetYear, actualMonth);
-      const originalDay = startDt.getDate();
+      const originalDay = startDt.getUTCDate();
       const actualDay = Math.min(originalDay, maxDays);
 
-      currentDt = new Date(
+      currentDt = new Date(Date.UTC(
         targetYear,
         actualMonth,
         actualDay,
-        startDt.getHours(),
-        startDt.getMinutes(),
-        startDt.getSeconds()
-      );
+        startDt.getUTCHours(),
+        startDt.getUTCMinutes(),
+        startDt.getUTCSeconds()
+      ));
     } else if (freq === 'YEARLY') {
-      currentDt.setFullYear(currentDt.getFullYear() + interval);
+      currentDt.setUTCFullYear(currentDt.getUTCFullYear() + interval);
     }
   }
 
@@ -189,10 +186,11 @@ export async function createRecurringEvent(
   description = '',
   tag = '',
   userId: number,
-  rrule: string
+  rrule: string,
+  timeZone: string
 ): Promise<{ recurrenceId: string; count: number }> {
   const recurrenceId = crypto.randomUUID();
-  const instances = expandRrule(startDatetime, endDatetime, rrule);
+  const instances = expandRrule(startDatetime, endDatetime, rrule, timeZone);
 
   const eventsToInsert = instances.map(([instStart, instEnd], idx) => {
     // Only the first instance gets the RRULE string stored, others reference recurrenceId

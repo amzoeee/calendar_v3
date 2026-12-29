@@ -73,6 +73,21 @@ describe('getNextOccurrence', () => {
   });
 });
 
+describe('the hour that repeats when clocks go back', () => {
+  const at = (utc: string) => new Date(`${utc}Z`);
+
+  it('reads an earlier-looking time as the second pass', () => {
+    // After 1:30 PDT, `115` is 1:15 PST.
+    expect(getNextOccurrence(at('2026-11-01T08:30'), 1, 15, 1)).toEqual(at('2026-11-01T09:15'));
+    expect(getNextOccurrence(at('2026-11-01T07:50'), 1, 15, 1)).toEqual(at('2026-11-01T08:15'));
+  });
+
+  it('picks the pass nearest the marker going back', () => {
+    expect(getPreviousOccurrence(at('2026-11-01T09:20'), 1, 15, 1)).toEqual(at('2026-11-01T09:15'));
+    expect(getPreviousOccurrence(at('2026-11-01T09:10'), 1, 15, 1)).toEqual(at('2026-11-01T08:15'));
+  });
+});
+
 describe('getPreviousOccurrence', () => {
   const at = (pacific: string) => new Date(Date.parse(`${pacific}-07:00`));
   const iso = (d: Date) => d.toISOString();

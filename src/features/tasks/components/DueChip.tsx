@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { CalendarClock } from 'lucide-react';
-import { pacificDbStringToDate, formatDateInputValue } from '@/lib/timezone';
+import { dbStringToDate, formatDateInputValue } from '@/lib/timezone';
 import { dueState, formatDue } from '@/lib/taskSchedule';
 
 /**
@@ -41,7 +41,7 @@ export default function DueChip({
   if (!due || !hydrated) return null;
 
   const now = new Date();
-  const dueDate = pacificDbStringToDate(due);
+  const dueDate = dbStringToDate(due);
   const state = done ? 'later' : dueState(formatDateInputValue(dueDate), formatDateInputValue(now));
 
   const tone = done

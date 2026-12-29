@@ -6,7 +6,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { deleteRecurringSeries, updateRecurringSeries } from '@/lib/recurring';
-import { browserDatetimeToServerDbString, addHoursToDbString } from '@/lib/timezone';
+import { wallClockToDbString, dbStringToWallClock, addHoursToDbString } from '@/lib/timezone';
 import { replaceInTitle, retitleKeepingBrackets } from '@/lib/titleParts';
 import { track } from '@/lib/usage';
 import { dropStagesIfNothingPending, type StageRow } from '@/lib/discord-markers';
@@ -27,10 +27,8 @@ export async function addEventAction(data: {
   const description = data.description || '';
   const tag = data.tag || null;
 
-  // Convert HTML local date+time inputs (entered in the browser's timezone) to
-  // DB format (YYYY-MM-DD HH:MM:SS) in the server's timezone (Pacific).
-  const startStr = browserDatetimeToServerDbString(data.startDatetime, data.timeZone);
-  let endStr = browserDatetimeToServerDbString(data.endDatetime, data.timeZone);
+  const startStr = wallClockToDbString(data.startDatetime, data.timeZone);
+  let endStr = wallClockToDbString(data.endDatetime, data.timeZone);
 
   if (endStr <= startStr) {
     endStr = addHoursToDbString(startStr, 1); // default 1 hour
@@ -45,6 +43,13 @@ export async function addEventAction(data: {
   });
 
   revalidatePath('/calendar', 'layout');
+}
+
+// The form only has a wall clock, which names two times in the hour that
+// repeats when clocks go back. An untouched time keeps the one it had.
+function editedTime(typed: string, timeZone: string, stored: string | undefined): string {
+  if (stored && dbStringToWallClock(stored, timeZone).slice(0, 16) === typed.replace('T', ' ')) return stored;
+  return wallClockToDbString(typed, timeZone);
 }
 
 export async function updateEventAction(
@@ -65,8 +70,13 @@ export async function updateEventAction(
   const description = data.description || '';
   const tag = data.tag || null;
 
-  const startStr = browserDatetimeToServerDbString(data.startDatetime, data.timeZone);
-  let endStr = browserDatetimeToServerDbString(data.endDatetime, data.timeZone);
+  const [stored] = await db
+    .select({ start: events.startDatetime, end: events.endDatetime })
+    .from(events)
+    .where(and(eq(events.id, id), eq(events.userId, session.userId)))
+    .limit(1);
+  const startStr = editedTime(data.startDatetime, data.timeZone, stored?.start);
+  let endStr = editedTime(data.endDatetime, data.timeZone, stored?.end);
 
   if (endStr <= startStr) {
     endStr = addHoursToDbString(startStr, 1);

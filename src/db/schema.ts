@@ -79,7 +79,7 @@ export const tasks = sqliteTable('tasks', {
   title: text('title').notNull(),
   description: text('description'),
 
-  // Pacific wall-clock strings, same convention as events.
+  // UTC, like events.
   dueDatetime: text('due_datetime'),
   dueHasTime: integer('due_has_time').notNull().default(0),
   // "As soon as possible": no date, sorts ahead of every dated deadline.
@@ -91,6 +91,7 @@ export const tasks = sqliteTable('tasks', {
   remindAt: text('remind_at'),
   remindOffsetMinutes: integer('remind_offset_minutes'),
   remindOffsetDays: integer('remind_offset_days'),
+  // HH:MM wall clock, read in the timezone of whoever moves the deadline.
   remindTimeOfDay: text('remind_time_of_day'),
 
   isStarred: integer('is_starred').notNull().default(0),
@@ -251,7 +252,7 @@ export const mcpTokens = sqliteTable('mcp_tokens', {
 export const TASK_EVENT_KINDS = ['created', 'completed', 'uncompleted', 'deleted', 'restored', 'updated'] as const;
 export const TASK_EVENT_SOURCES = ['web', 'mcp'] as const;
 
-/** The task as it stood at the event. Times are Pacific wall clock, like the tasks table. */
+/** The task as it stood at the event. Times are UTC, like the tasks table. */
 export interface TaskEventSnapshot {
   title: string;
   board_id: number;
@@ -275,7 +276,7 @@ export const taskEvents = sqliteTable('task_events', {
   source: text('source', { enum: TASK_EVENT_SOURCES }),
   // The MCP token behind an `mcp` change. No foreign key: a revoked token's history stays.
   tokenId: integer('token_id'),
-  // Pacific wall clock, like every other stored time.
+  // UTC, like every other stored time.
   at: text('at').notNull(),
   snapshot: text('snapshot', { mode: 'json' }).$type<TaskEventSnapshot>().notNull(),
 }, (t) => ({

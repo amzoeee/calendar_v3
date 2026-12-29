@@ -1,12 +1,12 @@
 import { type TaskRow } from '@/lib/tasks';
-import { pacificDbStringToDate } from '@/lib/timezone';
+import { dbStringToDate } from '@/lib/timezone';
 
 // Still open and already reminded.
 export function reminderFired(r: TaskRow): boolean {
   return (
     !r.completedAt &&
     r.remindAt != null &&
-    pacificDbStringToDate(r.remindAt).getTime() <= Date.now()
+    dbStringToDate(r.remindAt).getTime() <= Date.now()
   );
 }
 

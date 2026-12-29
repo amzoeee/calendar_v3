@@ -6,17 +6,20 @@ import {
   positionEventsForDay,
   type EventRowLike,
 } from './positionEvents';
+import { wallClockToDbString } from '@/lib/timezone';
 
-// Tests run with TZ=UTC, so local time is UTC. Event strings are Pacific:
+// Tests run with TZ=UTC, so local time is UTC. ev() takes Pacific times:
 // PDT (summer) is UTC-7, so Pacific 09:00 is 16:00 local; PST (winter) is UTC-8.
 const JUNE_15 = new Date(2026, 5, 15);
 const JUNE_16 = new Date(2026, 5, 16);
 
+const pacific = (time: string) => wallClockToDbString(time.replace(' ', 'T'), 'America/Los_Angeles');
+
 let nextId = 1;
 const ev = (start: string, end: string, extra: Partial<EventRowLike> = {}): EventRowLike => ({
   id: nextId++,
-  startDatetime: start,
-  endDatetime: end,
+  startDatetime: pacific(start),
+  endDatetime: pacific(end),
   title: 'Event',
   userId: 1,
   isPending: 0,
@@ -65,8 +68,8 @@ describe('positionEventsForDay', () => {
       tag: 'work',
       rrule: 'FREQ=DAILY',
       recurrenceId: 'r1',
-      startDatetime: '2026-06-15 09:00:00',
-      endDatetime: '2026-06-15 10:00:00',
+      startDatetime: '2026-06-15 16:00:00',
+      endDatetime: '2026-06-15 17:00:00',
     });
   });
 

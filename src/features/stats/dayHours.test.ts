@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { formatHours, hoursByTag, loggedHours, segmentsByDay, UNTAGGED } from './dayHours';
+import { wallClockToDbString } from '@/lib/timezone';
 
 const LA = 'America/Los_Angeles';
-const ev = (startDatetime: string, endDatetime: string, tag: string | null = 'sleep') => ({
+const la = (time: string) => wallClockToDbString(time.replace(' ', 'T'), LA);
+// Takes Pacific times.
+const ev = (start: string, end: string, tag: string | null = 'sleep') => ({
   title: 'Event',
   tag,
-  startDatetime,
-  endDatetime,
+  startDatetime: la(start),
+  endDatetime: la(end),
 });
 
 describe('segmentsByDay', () => {
@@ -30,6 +33,12 @@ describe('segmentsByDay', () => {
     const byDay = segmentsByDay([ev('2026-12-16 22:00:00', '2026-12-17 00:00:00')], '2026-12-16', '2026-12-17', LA);
     expect(Object.keys(byDay)).toEqual(['2026-12-16']);
   });
+});
+
+it('segmentsByDay counts the hour that repeats when clocks go back', () => {
+  // 12:30am PDT to 1:30am PST.
+  const event = { title: 'Event', tag: null, startDatetime: '2026-11-01 07:30:00', endDatetime: '2026-11-01 09:30:00' };
+  expect(loggedHours(segmentsByDay([event], '2026-11-01', '2026-11-01', LA), ['2026-11-01'])).toBe(2);
 });
 
 it('hoursByTag adds up tags and names untagged time', () => {

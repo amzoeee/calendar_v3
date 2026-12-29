@@ -1,11 +1,12 @@
-import { instantForWallClock, dbStringToUtcMillis, dateToServerDbString, dayStrOfInstant, SERVER_TIMEZONE } from './timezone';
+import { instantForWallClock, dbStringToUtcMillis, dbStringToWallClock, dateToDbString, dayStrOfInstant, shiftDateStr, DEFAULT_TIMEZONE } from './timezone';
 
 export interface ParsedIcsEvent {
   title: string;
   description: string;
-  start_datetime: string; // YYYY-MM-DD HH:MM:SS (Pacific)
-  end_datetime: string;   // YYYY-MM-DD HH:MM:SS (Pacific)
+  start_datetime: string; // DB string
+  end_datetime: string;   // DB string
   rrule: string | null;
+  time_zone: string;      // whose wall clock an rrule repeats on
 }
 
 // Unfold folded lines in ICS text (lines starting with space/tab are continuation of previous line)
@@ -29,8 +30,8 @@ function unfoldIcs(text: string): string[] {
 // "DTSTART:20260627T123000Z", or "DTSTART:20260627"). Honors an explicit TZID
 // parameter and a trailing 'Z' (UTC); a value with neither (a "floating" local
 // time, or an all-day date) is read as wall-clock time in `fallbackTimeZone`
-// (the importing browser's timezone) rather than being silently mistreated as
-// already-Pacific. Returns { instant, zone } — `zone` is whichever timezone the
+// (the importing browser's timezone) rather than UTC.
+// Returns { instant, zone } — `zone` is whichever timezone the
 // value was actually resolved in, so all-day defaults (9am/5pm) can reuse it.
 function parseIcsDateLine(rawLine: string, fallbackTimeZone: string): { instant: Date; zone: string } {
   const colonIdx = rawLine.lastIndexOf(':');
@@ -74,10 +75,15 @@ function formatIcsUtcTimestamp(d: Date): string {
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
 }
 
+// An instant as an ICS local timestamp (YYYYMMDDTHHMMSS), for use with a TZID.
+function formatIcsLocalTimestamp(ms: number, timeZone: string): string {
+  return dbStringToWallClock(dateToDbString(new Date(ms)), timeZone).replace(/[-:]/g, '').replace(' ', 'T');
+}
+
 // `browserTimeZone` is the importing user's browser timezone, used only for
 // values that carry no explicit zone info (a bare "floating" DTSTART/DTEND,
 // or an all-day date) — an explicit TZID or trailing 'Z' always wins.
-export function parseIcsContent(icsContent: string, browserTimeZone: string = SERVER_TIMEZONE): ParsedIcsEvent[] {
+export function parseIcsContent(icsContent: string, browserTimeZone: string = DEFAULT_TIMEZONE): ParsedIcsEvent[] {
   const lines = unfoldIcs(icsContent);
   const events: ParsedIcsEvent[] = [];
 
@@ -120,9 +126,11 @@ export function parseIcsContent(icsContent: string, browserTimeZone: string = SE
         events.push({
           title,
           description,
-          start_datetime: dateToServerDbString(startDt),
-          end_datetime: dateToServerDbString(endDt),
+          start_datetime: dateToDbString(startDt),
+          end_datetime: dateToDbString(endDt),
           rrule: currentEvent.rrule || null,
+          // A UTC start says nothing about where the series lives.
+          time_zone: currentEvent.startZone && currentEvent.startZone !== 'UTC' ? currentEvent.startZone : browserTimeZone,
         });
       }
       inEvent = false;
@@ -192,6 +200,7 @@ export interface IcsExportEvent {
 export function generateIcs(
   eventsList: IcsExportEvent[],
   calendarName = 'My Calendar',
+  timeZone: string = DEFAULT_TIMEZONE,
   startDate?: string,
   endDate?: string
 ): string {
@@ -232,13 +241,12 @@ export function generateIcs(
     let endMs = dbStringToUtcMillis(master.endDatetime);
 
     if (startDate) {
-      const requestedStartMs = dbStringToUtcMillis(`${startDate} 00:00:00`);
+      const requestedStartMs = instantForWallClock(`${startDate}T00:00`, timeZone);
       if (requestedStartMs > startMs) {
-        // Adjust start to the requested day, keeping the same Pacific hour/minute.
-        const [, masterTime] = master.startDatetime.split(' ');
-        const requestedDayStr = dayStrOfInstant(requestedStartMs, SERVER_TIMEZONE);
+        // Adjust start to the requested day, keeping the same local hour/minute.
+        const masterTime = dbStringToWallClock(master.startDatetime, timeZone).slice(11);
         const duration = endMs - startMs;
-        startMs = dbStringToUtcMillis(`${requestedDayStr} ${masterTime}`);
+        startMs = instantForWallClock(`${startDate}T${masterTime}`, timeZone);
         endMs = startMs + duration;
       }
     }
@@ -249,8 +257,9 @@ export function generateIcs(
 
     lines.push('BEGIN:VEVENT');
     lines.push(`UID:${uid}`);
-    lines.push(`DTSTART:${formatIcsUtcTimestamp(new Date(startMs))}`);
-    lines.push(`DTEND:${formatIcsUtcTimestamp(new Date(endMs))}`);
+    // Local time with its zone: a series anchored in UTC would shift an hour when clocks change.
+    lines.push(`DTSTART;TZID=${timeZone}:${formatIcsLocalTimestamp(startMs, timeZone)}`);
+    lines.push(`DTEND;TZID=${timeZone}:${formatIcsLocalTimestamp(endMs, timeZone)}`);
     lines.push(`SUMMARY:${title}`);
     if (desc) lines.push(`DESCRIPTION:${desc}`);
 
@@ -258,13 +267,8 @@ export function generateIcs(
     if (rruleStr) {
       if (endDate) {
         // Set UNTIL to endDate + 1 day, end of day, as a full UTC DATE-TIME —
-        // RRULE requires UNTIL's value type to match DTSTART's, which is now
-        // a UTC DATE-TIME rather than a bare DATE.
-        const untilDayStr = dayStrOfInstant(
-          dbStringToUtcMillis(`${endDate} 00:00:00`) + 24 * 60 * 60 * 1000,
-          SERVER_TIMEZONE
-        );
-        const untilMs = dbStringToUtcMillis(`${untilDayStr} 23:59:59`);
+        // RRULE requires for a DTSTART with a TZID.
+        const untilMs = instantForWallClock(`${shiftDateStr(endDate, 1)}T23:59:59`, timeZone);
         const untilStr = formatIcsUtcTimestamp(new Date(untilMs));
 
         if (rruleStr.includes('UNTIL=')) {

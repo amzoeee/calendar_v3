@@ -4,7 +4,7 @@ import { events as eventsTable, tags as tagsTable } from '@/db/schema';
 import { and, asc, eq, lte } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import LifetimeClient from './LifetimeClient';
-import { dateToServerDbString, dbStringToUtcMillis } from '@/lib/timezone';
+import { dateToDbString, dbStringToUtcMillis } from '@/lib/timezone';
 import { normalizeTitle } from '@/lib/titleParts';
 import { parseRange, type LifetimeEvents } from '@/lib/lifetime';
 import { todayForViewer } from '@/lib/server-timezone';
@@ -25,7 +25,7 @@ export default async function LifetimePage({ searchParams }: PageProps) {
   }
 
   const now = new Date();
-  const nowStr = dateToServerDbString(now);
+  const nowStr = dateToDbString(now);
   const nowMin = Math.floor(now.getTime() / MS_PER_MIN);
 
   const dbTags = await db

@@ -110,7 +110,7 @@ export async function getTagsByTask(taskIds: number[]): Promise<Record<number, n
  * dated ones in that span and open ASAP ones (on today).
  */
 export async function getCalendarTasks(userId: number, from: string, to: string): Promise<CalendarTasksByDay> {
-  // Deadlines are Pacific strings; a day of padding covers any viewer offset.
+  // Deadlines are UTC; a day of padding covers any viewer offset.
   const lo = `${shiftDateStr(from, -1)} 00:00:00`;
   const hi = `${shiftDateStr(to, 2)} 00:00:00`;
 

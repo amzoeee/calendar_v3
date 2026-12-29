@@ -52,7 +52,7 @@ export async function getStats({
   const from = range.start < firstWeekStart ? range.start : firstWeekStart;
   const to = range.end > lastWeek.end ? range.end : lastWeek.end;
 
-  // Stored times are Pacific and days are the viewer's, so fetch a day extra
+  // Stored times are UTC and days are the viewer's, so fetch a day extra
   // each way and let segmentsByDay do the exact cut.
   const rows = await db
     .select({

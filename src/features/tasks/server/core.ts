@@ -10,15 +10,15 @@
 import { db } from '@/db';
 import { taskBoards, tasks, taskCompletions, taskTags, tags } from '@/db/schema';
 import { eq, and, sql, isNull, inArray } from 'drizzle-orm';
-import { dateToServerDbString, browserDatetimeToServerDbString, dateStrInTimeZone } from '@/lib/timezone';
+import { dateToDbString, dbStringToWallClock, wallClockToDbString, dateStrInTimeZone } from '@/lib/timezone';
 import { computeRemindAt, END_OF_DAY, displayTitle } from '@/lib/taskSchedule';
 import { expandRrule } from '@/lib/recurring';
 import { MAX_TASK_DEPTH, type NewTaskDetails } from '@/lib/tasks';
 import { logTaskEvents, logTaskUpdates, taskEventSnapshots, type TaskActor } from './events';
 
-// "Now" as a Pacific wall-clock string, the same convention events use.
+// "Now" as a DB string.
 function now(): string {
-  return dateToServerDbString(new Date());
+  return dateToDbString(new Date());
 }
 
 /**
@@ -182,10 +182,11 @@ export async function restoreTasks(
 function nextTaskOccurrence(
   currentDue: string,
   rrule: string,
-  todayStr: string
+  todayStr: string,
+  tz: string
 ): string | null {
-  for (const [start] of expandRrule(currentDue, currentDue, rrule, 400)) {
-    if (start > currentDue && start.split(' ')[0] > todayStr) return start;
+  for (const [start] of expandRrule(currentDue, currentDue, rrule, tz, 400)) {
+    if (start > currentDue && dbStringToWallClock(start, tz).slice(0, 10) > todayStr) return start;
   }
   return null;
 }
@@ -243,7 +244,7 @@ async function rollForward(
   }
 
   const todayStr = dateStrInTimeZone(tz);
-  const nextDue = nextTaskOccurrence(task.dueDatetime, task.rrule, todayStr);
+  const nextDue = nextTaskOccurrence(task.dueDatetime, task.rrule, todayStr, tz);
   if (!nextDue) return null;
 
   // The reminder is an offset, so it re-derives from the new deadline. That
@@ -332,12 +333,8 @@ export async function setDeadline(
   await logTaskUpdates(userId, before, actor);
 }
 
-/**
- * The reminder columns for a deadline, from offsets typed in the viewer's
- * timezone. `dueDate` is the deadline as typed; `dueDatetime` is it stored.
- */
+/** The reminder columns for a stored deadline, from offsets typed in `tz`. */
 function resolveReminder(
-  dueDate: string,
   dueDatetime: string,
   input: {
     remindOffsetMinutes: number | null;
@@ -352,25 +349,17 @@ function resolveReminder(
     }
   }
 
-  // The time of day needs a date to resolve against, and the deadline's own
-  // date is the one that matters here.
-  let remindTimeOfDay: string | null = null;
-  if (input.remindTimeOfDay) {
-    const asPacific = browserDatetimeToServerDbString(`${dueDate}T${input.remindTimeOfDay}`, tz);
-    remindTimeOfDay = asPacific.split(' ')[1].slice(0, 5);
-  }
-
   return {
     remindAt: computeRemindAt(
       dueDatetime,
       input.remindOffsetMinutes,
       input.remindOffsetDays,
-      remindTimeOfDay,
+      input.remindTimeOfDay,
       tz
     ),
     remindOffsetMinutes: input.remindOffsetMinutes,
     remindOffsetDays: input.remindOffsetDays,
-    remindTimeOfDay,
+    remindTimeOfDay: input.remindTimeOfDay,
   };
 }
 
@@ -439,14 +428,14 @@ export async function createTask(
   // updateTask's schedule uses, so the two can't disagree about what "due
   // Friday" sorts as.
   const dueDatetime = details.dueDate
-    ? browserDatetimeToServerDbString(
+    ? wallClockToDbString(
         `${details.dueDate}T${details.dueTime || END_OF_DAY}`,
         tz
       )
     : null;
   const reminder =
     details.dueDate && dueDatetime
-      ? resolveReminder(details.dueDate, dueDatetime, {
+      ? resolveReminder(dueDatetime, {
           remindOffsetMinutes: details.dueTime ? (details.remindOffsetMinutes ?? null) : null,
           remindOffsetDays: details.dueTime ? null : (details.remindOffsetDays ?? null),
           remindTimeOfDay: details.dueTime ? null : (details.remindTimeOfDay ?? null),
@@ -525,7 +514,7 @@ export async function createTasksBulk(
     const isChild: boolean = parentId !== null;
 
     const dueDatetime = item.dueDate
-      ? browserDatetimeToServerDbString(`${item.dueDate}T${END_OF_DAY}`, tz)
+      ? wallClockToDbString(`${item.dueDate}T${END_OF_DAY}`, tz)
       : null;
 
     // Annotated because lastTopId is assigned from this result and also feeds
@@ -904,7 +893,7 @@ export interface ScheduleInput {
  * The columns for a deadline and reminder.
  *
  * Everything arrives as wall-clock values in the viewer's timezone, the way
- * they were typed, and is converted to the app's Pacific strings here — the
+ * they were typed, and is converted to UTC here — the
  * same round trip event times make.
  *
  * `remindAt` is materialised rather than derived on read. It keeps the
@@ -928,7 +917,7 @@ function scheduleColumns(tz: string, input: ScheduleInput) {
 
   // A day-only deadline is stored at the end of that day, so it still sorts
   // and compares against timed ones without special-casing.
-  const dueDatetime = browserDatetimeToServerDbString(
+  const dueDatetime = wallClockToDbString(
     `${input.dueDate}T${input.dueTime ?? END_OF_DAY}`,
     tz
   );
@@ -936,7 +925,7 @@ function scheduleColumns(tz: string, input: ScheduleInput) {
     dueDatetime,
     dueHasTime: input.dueTime ? 1 : 0,
     dueAsap: 0,
-    ...resolveReminder(input.dueDate, dueDatetime, input, tz),
+    ...resolveReminder(dueDatetime, input, tz),
   };
 }
 

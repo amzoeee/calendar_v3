@@ -4,8 +4,8 @@ import { generateIcs, parseIcsContent } from './ics';
 const event = (over = {}) => ({
   id: 1,
   title: 'Standup',
-  startDatetime: '2026-10-15 09:00:00',
-  endDatetime: '2026-10-15 09:30:00',
+  startDatetime: '2026-10-15 16:00:00',
+  endDatetime: '2026-10-15 16:30:00',
   ...over,
 });
 
@@ -34,16 +34,21 @@ describe('generateIcs', () => {
   it('writes one VEVENT with an RRULE per recurring series', () => {
     const ics = generateIcs([
       event({ id: 1, recurrenceId: 'abc', rrule: 'FREQ=WEEKLY' }),
-      event({ id: 2, recurrenceId: 'abc', startDatetime: '2026-10-22 09:00:00', endDatetime: '2026-10-22 09:30:00' }),
+      event({ id: 2, recurrenceId: 'abc', startDatetime: '2026-10-22 16:00:00', endDatetime: '2026-10-22 16:30:00' }),
     ]);
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
-    expect(lines(ics)).toEqual(expect.arrayContaining(['UID:recurring-abc@calendar-app', 'RRULE:FREQ=WEEKLY']));
+    expect(lines(ics)).toEqual(expect.arrayContaining([
+      'UID:recurring-abc@calendar-app',
+      'DTSTART;TZID=America/Los_Angeles:20261015T090000',
+      'DTEND;TZID=America/Los_Angeles:20261015T093000',
+      'RRULE:FREQ=WEEKLY',
+    ]));
   });
 
   it('caps a series at the export range with a UTC UNTIL', () => {
-    const ics = generateIcs([event({ recurrenceId: 'abc', rrule: 'FREQ=DAILY;COUNT=99' })], 'x', undefined, '2026-10-20');
+    const ics = generateIcs([event({ recurrenceId: 'abc', rrule: 'FREQ=DAILY;COUNT=99' })], 'x', 'America/Los_Angeles', undefined, '2026-10-20');
     const rrule = lines(ics).find((l) => l.startsWith('RRULE:'));
-    expect(rrule).toMatch(/^RRULE:FREQ=DAILY;UNTIL=\d{8}T\d{6}Z$/);
+    expect(rrule).toBe('RRULE:FREQ=DAILY;UNTIL=20261022T065959Z');
   });
 });
 
@@ -54,9 +59,10 @@ describe('parseIcsContent', () => {
       {
         title: 'a, b; c',
         description: 'x\ny',
-        start_datetime: '2026-10-15 09:00:00',
-        end_datetime: '2026-10-15 09:30:00',
+        start_datetime: '2026-10-15 16:00:00',
+        end_datetime: '2026-10-15 16:30:00',
         rrule: null,
+        time_zone: 'America/Los_Angeles',
       },
     ]);
   });
@@ -65,17 +71,18 @@ describe('parseIcsContent', () => {
     const [e] = parseIcsContent(
       'BEGIN:VEVENT\r\nDTSTART;TZID=America/New_York:20260627T123000\r\nDTEND;TZID=America/New_York:20260627T133000\r\nSUMMARY:x\r\nEND:VEVENT'
     );
-    expect([e.start_datetime, e.end_datetime]).toEqual(['2026-06-27 09:30:00', '2026-06-27 10:30:00']);
+    expect([e.start_datetime, e.end_datetime]).toEqual(['2026-06-27 16:30:00', '2026-06-27 17:30:00']);
+    expect(e.time_zone).toBe('America/New_York');
   });
 
   it('reads floating times in the importing browser’s zone', () => {
     const [e] = parseIcsContent('BEGIN:VEVENT\nDTSTART:20260627T120000\nSUMMARY:x\nEND:VEVENT', 'Europe/London');
-    expect([e.start_datetime, e.end_datetime]).toEqual(['2026-06-27 04:00:00', '2026-06-27 05:00:00']);
+    expect([e.start_datetime, e.end_datetime]).toEqual(['2026-06-27 11:00:00', '2026-06-27 12:00:00']);
   });
 
   it('defaults all-day events to 9am–5pm', () => {
     const [e] = parseIcsContent('BEGIN:VEVENT\nDTSTART;VALUE=DATE:20260627\nSUMMARY:x\nEND:VEVENT');
-    expect([e.start_datetime, e.end_datetime]).toEqual(['2026-06-27 09:00:00', '2026-06-27 17:00:00']);
+    expect([e.start_datetime, e.end_datetime]).toEqual(['2026-06-27 16:00:00', '2026-06-28 00:00:00']);
   });
 
   it('unfolds continuation lines', () => {

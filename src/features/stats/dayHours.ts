@@ -1,5 +1,5 @@
 import { coveredMinutes } from '@/lib/coveredMinutes';
-import { dayStrOfInstant, dbStringToUtcMillis, shiftDateStr } from '@/lib/timezone';
+import { dayStrOfInstant, dbStringToUtcMillis, instantForWallClock, shiftDateStr } from '@/lib/timezone';
 
 export const UNTAGGED = 'Untagged';
 
@@ -33,7 +33,7 @@ export function segmentsByDay(
   const midnights = new Map<string, number>();
   const midnight = (day: string) => {
     let ms = midnights.get(day);
-    if (ms === undefined) midnights.set(day, (ms = dbStringToUtcMillis(`${day} 00:00:00`, timeZone)));
+    if (ms === undefined) midnights.set(day, (ms = instantForWallClock(`${day}T00:00`, timeZone)));
     return ms;
   };
 

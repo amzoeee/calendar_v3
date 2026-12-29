@@ -15,6 +15,7 @@ import {
 } from '@/lib/pending-import';
 import { redeemLinkCode, setLinkTimeZone, unlinkDiscordAccount } from '@/lib/discord-link';
 import { isValidTimeZone } from '@/lib/mcp-tokens';
+import { getViewerTimeZone } from '@/lib/server-timezone';
 import { track } from '@/lib/usage';
 import type { EventSnapshot } from '@/features/events/server/actions';
 
@@ -136,7 +137,7 @@ export async function overridePendingDateAction(formData: FormData) {
   const newDate = formData.get('newDate') as string;
   if (!newDate) throw new Error('New date is required');
 
-  await recalculatePendingEventsDate(session.userId, newDate);
+  await recalculatePendingEventsDate(session.userId, newDate, await getViewerTimeZone());
   revalidatePath('/calendar', 'layout');
 }
 

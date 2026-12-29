@@ -62,7 +62,7 @@ import {
   restoreTaskDeadlineAction,
   setTaskReminderActiveAction,
 } from '@/features/tasks/server/actions';
-import { dateToServerDbString, pacificDbStringToDate } from '@/lib/timezone';
+import { dateToDbString, dbStringToDate } from '@/lib/timezone';
 import { formatDue, displayTitle } from '@/lib/taskSchedule';
 import { useTaskDrag, type DropTarget } from '@/features/tasks/useTaskDrag';
 import Select from '@/app/components/Select';
@@ -345,7 +345,7 @@ export default function TasksClient({
     const optimistic = cascade
       ? flattenTaskTree([node]).filter((n) => Boolean(n.completedAt) !== completed).map((n) => n.id)
       : [node.id];
-    patchLocal(optimistic, { completedAt: completed ? dateToServerDbString(new Date()) : null });
+    patchLocal(optimistic, { completedAt: completed ? dateToDbString(new Date()) : null });
 
     startTransition(async () => {
       const { changed, rolled } = await toggleTaskCompletionAction(node.id, completed, cascade);
@@ -363,7 +363,7 @@ export default function TasksClient({
                 : `Completed “${name}”`,
           undo: () => {
             patchLocal(changed, {
-              completedAt: completed ? null : dateToServerDbString(new Date()),
+              completedAt: completed ? null : dateToDbString(new Date()),
             });
             run(() => setTaskCompletionAction(changed, !completed, rolled));
           },
@@ -403,7 +403,7 @@ export default function TasksClient({
   };
 
   const setReminderActive = (row: TaskRow, active: boolean) => {
-    patchLocal([row.id], { remindAt: active ? dateToServerDbString(new Date()) : null });
+    patchLocal([row.id], { remindAt: active ? dateToDbString(new Date()) : null });
     run(() => setTaskReminderActiveAction(row.id, active));
   };
 
@@ -443,7 +443,7 @@ export default function TasksClient({
       if (moved) {
         patchLocal([row.id], { dueDatetime: moved.due });
         const landed = formatDue(
-          pacificDbStringToDate(moved.due),
+          dbStringToDate(moved.due),
           row.dueHasTime === 1,
           new Date()
         );

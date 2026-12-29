@@ -3,7 +3,7 @@ import { events as eventsTable } from '@/db/schema';
 import { and, asc, eq, gte, lt, lte } from 'drizzle-orm';
 import { getTags } from '@/features/tags/server/queries';
 import { buildMatchIndex, EXACT, matchEvents, RELATED, type Focus, type LifetimeEvents } from '@/lib/lifetime';
-import { dateToServerDbString, dayStrOfInstant, dbStringToUtcMillis } from '@/lib/timezone';
+import { dateToDbString, dayStrOfInstant, dbStringToUtcMillis } from '@/lib/timezone';
 import { normalizeTitle } from '@/lib/titleParts';
 import { formatToolTime } from './time';
 
@@ -22,7 +22,7 @@ interface Row {
 // Matches the Lifetime page: titles interned by normalised form and shown in
 // their most common spelling, durations cut off at now.
 async function loadRange(userId: number, startDb: string, endDb: string) {
-  const nowStr = dateToServerDbString(new Date());
+  const nowStr = dateToDbString(new Date());
   const nowMin = Math.floor(Date.now() / MS_PER_MIN);
   const tags = await getTags(userId);
   const rows = await db

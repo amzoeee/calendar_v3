@@ -4,7 +4,8 @@ import { track } from '@/lib/usage';
 import { getApprovedEvents } from '@/features/events/server/queries';
 import { getTags } from '@/features/tags/server/queries';
 import { generateIcs, IcsExportEvent } from '@/lib/ics';
-import { dbStringToUtcMillis } from '@/lib/timezone';
+import { getViewerTimeZone } from '@/lib/server-timezone';
+import { dbStringToUtcMillis, instantForWallClock } from '@/lib/timezone';
 import JSZip from 'jszip';
 
 interface EventWithDetails {
@@ -20,15 +21,16 @@ interface EventWithDetails {
 
 function filterEventsByDate(
   eventList: EventWithDetails[],
-  startDate?: string | null,
-  endDate?: string | null
+  startDate: string | null,
+  endDate: string | null,
+  timeZone: string
 ): EventWithDetails[] {
   if (!startDate && !endDate) {
     return eventList;
   }
 
-  const rangeStart = startDate ? dbStringToUtcMillis(`${startDate} 00:00:00`) : null;
-  const rangeEnd = endDate ? dbStringToUtcMillis(`${endDate} 23:59:59`) : null;
+  const rangeStart = startDate ? instantForWallClock(`${startDate}T00:00`, timeZone) : null;
+  const rangeEnd = endDate ? instantForWallClock(`${endDate}T23:59:59`, timeZone) : null;
 
   // Group events by recurrenceId
   const recurringGroups: Record<string, EventWithDetails[]> = {};
@@ -68,8 +70,8 @@ function filterEventsByDate(
     const instancesInRange: EventWithDetails[] = [];
 
     for (const event of group) {
-      const eventStart = new Date(event.startDatetime.replace(' ', 'T')).getTime();
-      const eventEnd = new Date(event.endDatetime.replace(' ', 'T')).getTime();
+      const eventStart = dbStringToUtcMillis(event.startDatetime);
+      const eventEnd = dbStringToUtcMillis(event.endDatetime);
 
       let inRange = true;
       if (rangeStart && eventEnd < rangeStart) inRange = false;
@@ -102,6 +104,7 @@ export async function GET(request: NextRequest) {
   const startDate = searchParams.get('start_date');
   const endDate = searchParams.get('end_date');
 
+  const timeZone = await getViewerTimeZone();
   const userTags = await getTags(session.userId);
 
   // `tags=1,2,3`, or the older single `tag=1`. Neither means every tag.
@@ -121,8 +124,8 @@ export async function GET(request: NextRequest) {
   if (tagFilterName) {
     const rawEvents = await getApprovedEvents(session.userId, tagFilterName);
 
-    const filtered = filterEventsByDate(rawEvents, startDate, endDate);
-    const icsContent = generateIcs(filtered as IcsExportEvent[], tagFilterName, startDate || undefined, endDate || undefined);
+    const filtered = filterEventsByDate(rawEvents, startDate, endDate, timeZone);
+    const icsContent = generateIcs(filtered as IcsExportEvent[], tagFilterName, timeZone, startDate || undefined, endDate || undefined);
 
     const safeFilename = `trackurtime-${tagFilterName.replace(/\s+/g, '_')}.ics`;
     return new NextResponse(icsContent, {
@@ -140,10 +143,10 @@ export async function GET(request: NextRequest) {
   for (const tag of selectedTags) {
     const rawEvents = await getApprovedEvents(session.userId, tag.name);
 
-    const filtered = filterEventsByDate(rawEvents, startDate, endDate);
+    const filtered = filterEventsByDate(rawEvents, startDate, endDate, timeZone);
     if (filtered.length > 0) {
       hasContent = true;
-      const ics = generateIcs(filtered as IcsExportEvent[], tag.name, startDate || undefined, endDate || undefined);
+      const ics = generateIcs(filtered as IcsExportEvent[], tag.name, timeZone, startDate || undefined, endDate || undefined);
       const safeFilename = `trackurtime-${tag.name.replace(/\s+/g, '_')}.ics`;
       zip.file(safeFilename, ics);
     }

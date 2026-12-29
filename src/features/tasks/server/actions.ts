@@ -5,7 +5,7 @@ import { taskBoards, tasks } from '@/db/schema';
 import { eq, and, sql, isNotNull, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
-import { dateToServerDbString } from '@/lib/timezone';
+import { dateToDbString } from '@/lib/timezone';
 import { getViewerTimeZone } from '@/lib/server-timezone';
 import { expandRrule } from '@/lib/recurring';
 import { type NewTaskDetails, type SortMode } from '@/lib/tasks';
@@ -41,9 +41,9 @@ function refresh() {
   revalidatePath('/tasks', 'layout');
 }
 
-// "Now" as a Pacific wall-clock string, the same convention events use.
+// "Now" as a DB string.
 function now(): string {
-  return dateToServerDbString(new Date());
+  return dateToDbString(new Date());
 }
 
 // ==========================================
@@ -294,18 +294,19 @@ export async function postponeOccurrenceAction(
   // One step needs the current deadline and the one after it. A couple spare,
   // because a rule can name the same instant twice.
   const currentDue = task.dueDatetime;
-  const next = expandRrule(currentDue, currentDue, task.rrule, 4)
+  const tz = await getViewerTimeZone();
+  const next = expandRrule(currentDue, currentDue, task.rrule, tz, 4)
     .map(([start]) => start)
     .find((start) => start > currentDue);
   // A finite rule (COUNT, UNTIL) can have nothing left to move to.
   if (!next) return null;
 
-  await setDeadline(session.userId, await getViewerTimeZone(), taskId, next, WEB);
+  await setDeadline(session.userId, tz, taskId, next, WEB);
   refresh();
   return { previousDue: currentDue, due: next };
 }
 
-/** A stored wall-clock deadline, "YYYY-MM-DD HH:MM:SS". */
+/** A stored deadline, "YYYY-MM-DD HH:MM:SS". */
 const DB_DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 /**

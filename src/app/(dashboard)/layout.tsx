@@ -59,7 +59,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
   const calendarView = parseCalendarView((await cookies()).get(CALENDAR_VIEW_COOKIE)?.value);
 
   // Tasks due today, overdue or ASAP, for the badge on the Tasks tab.
-  // Deadlines are Pacific strings but "today" is the viewer's day, so the
+  // Deadlines are UTC but "today" is the viewer's day, so the
   // query casts a wide net by one day on each side and the exact comparison
   // happens per row in the viewer's own timezone — the same shape the stats
   // page uses for the same reason.
@@ -88,7 +88,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
       (r) => dayStrOfInstant(dbStringToUtcMillis(r.dueDatetime!), viewerTimeZone) <= todayStr
     ).length;
 
-  // Today's events for the sidebar strip. Stored times are Pacific strings, so
+  // Today's events for the sidebar strip. Stored times are UTC, so
   // the range is padded a day each way and the client keeps the viewer's today.
   const todayEvents = await getEventsOverlapping(
     session.userId,
