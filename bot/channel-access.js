@@ -6,8 +6,7 @@
 // it" (a personal allow) and "never sees it" (a
 // personal deny — which overrides an allow, so hiding wins). Editing a
 // picker REPLACES its list: deselecting someone is how they're forgotten.
-// One button toggles the channel between open-to-the-server and
-// hidden-from-everyone-not-on-the-list.
+// Both take people and roles. One button hides the channel from @everyone.
 
 const CHANNEL_ACCESS_PREFIX = 'channel-access:';
 const ACCESS_SEE_ID = `${CHANNEL_ACCESS_PREFIX}see`;
@@ -20,12 +19,14 @@ const ACCESS_PUBLIC_ID = `${CHANNEL_ACCESS_PREFIX}public`;
  * `allowed` and `denied` are display strings (mentions), already split out
  * from the channel's permission overwrites.
  */
-function accessSummary({ everyoneHidden, allowed, denied }) {
+function accessSummary({ everyoneHidden, everyoneSees = !everyoneHidden, allowed, denied }) {
   const lines = [];
   lines.push(
     everyoneHidden
-      ? "🔒 **this channel is private** — only you, the people it's shared with, me and admins can see it"
-      : '🌐 **this channel is public** — everyone in the server can see it',
+      ? "🔒 **hidden from @everyone** — only you, me, admins and whoever it's shared with can see it"
+      : everyoneSees
+        ? '🌐 **@everyone can see this channel**'
+        : '🌐 **not hidden from @everyone** — anyone whose server role lets them see channels can see it',
   );
   if (allowed.length > 0) lines.push(`shared with: ${allowed.join(', ')}`);
   if (denied.length > 0) lines.push(`blocked: ${denied.join(', ')}`);
@@ -55,7 +56,7 @@ function diffSelection(currentIds, selectedIds, { callerId, botId }) {
 function seeLine(addMentions, removeMentions) {
   const parts = [];
   if (addMentions.length > 0) {
-    parts.push(`✅ shared with ${addMentions.join(', ')} — they can see it even while it's private`);
+    parts.push(`✅ shared with ${addMentions.join(', ')} — they can see it even while it's hidden from @everyone`);
   }
   if (removeMentions.length > 0) {
     parts.push(`removed ${removeMentions.join(', ')} from the shared list`);

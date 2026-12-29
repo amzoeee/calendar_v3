@@ -8,7 +8,7 @@ const { accessSummary, adminNote, diffSelection, hideLine, seeLine } = createReq
 describe('accessSummary', () => {
   it('says the channel is open when @everyone is not denied', () => {
     const text = accessSummary({ everyoneHidden: false, allowed: [], denied: [] });
-    expect(text).toContain('public** — everyone in the server can see it');
+    expect(text).toContain('@everyone can see this channel');
     expect(text).not.toContain('shared with:');
   });
 
@@ -18,9 +18,15 @@ describe('accessSummary', () => {
       allowed: ['<@1>', '<@2>'],
       denied: ['<@3>'],
     });
-    expect(text).toContain('private**');
+    expect(text).toContain('hidden from @everyone**');
     expect(text).toContain('shared with: <@1>, <@2>');
     expect(text).toContain('blocked: <@3>');
+  });
+
+  it('does not claim everyone can see it when the server hides channels by default', () => {
+    const text = accessSummary({ everyoneHidden: false, everyoneSees: false, allowed: [], denied: [] });
+    expect(text).toContain('anyone whose server role');
+    expect(text).not.toContain('@everyone can see this channel');
   });
 
   it('notes the one discord rule that applies either way', () => {

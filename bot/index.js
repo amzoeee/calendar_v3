@@ -883,11 +883,11 @@ const channelAccessRows = (state) => [
     state.everyoneHidden
       ? new ButtonBuilder()
           .setCustomId(ACCESS_PUBLIC_ID)
-          .setLabel('🌐 make it public')
+          .setLabel('🌐 show to @everyone')
           .setStyle(ButtonStyle.Secondary)
       : new ButtonBuilder()
           .setCustomId(ACCESS_PRIVATE_ID)
-          .setLabel('🔒 make it private')
+          .setLabel('🔒 hide from @everyone')
           .setStyle(ButtonStyle.Secondary),
   ),
 ];
@@ -924,7 +924,9 @@ function channelAccessState(channel, callerId, botId) {
     (views ? allowedIds : deniedIds).push(overwrite.id);
   }
 
-  return { everyoneHidden, allowedIds, deniedIds, allowed, denied, roleIds };
+  // Servers can turn View Channel off for @everyone and grant it by role instead.
+  const everyoneSees = channel.permissionsFor(channel.guild.roles.everyone).has(PermissionFlagsBits.ViewChannel);
+  return { everyoneHidden, everyoneSees, allowedIds, deniedIds, allowed, denied, roleIds };
 }
 
 // Editing overwrites takes Manage Roles (shown as "Manage Permissions" on a
@@ -1000,11 +1002,11 @@ async function handleChannelAccessComponent(interaction) {
   if (action === 'private') {
     await keepOwnAccess(channel, [callerId, me.id]);
     await channel.permissionOverwrites.edit(everyone, { ViewChannel: false });
-    note = '\n\n🔒 done — now only you, your shared list, me and admins can see it';
+    note = '\n\n🔒 done, hidden from @everyone';
   } else if (action === 'public') {
     await channel.permissionOverwrites.edit(everyone, { ViewChannel: null });
     await dropEmptyOverwrite(channel, everyone.id);
-    note = "\n\n🌐 done — the whole server can see it again (blocked people still can't)";
+    note = "\n\n🌐 done, not hidden from @everyone anymore (blocked people still can't see it)";
   } else if (action === 'see' || action === 'hide') {
     const state = channelAccessState(channel, callerId, me.id);
     const current = action === 'see' ? state.allowedIds : state.deniedIds;
@@ -1036,8 +1038,8 @@ async function handleChannelAccessComponent(interaction) {
     const removeMentions = remove.map(mention);
     if (action === 'see') {
       note = seeLine(addMentions, removeMentions);
-      if (add.length > 0 && !state.everyoneHidden) {
-        note += '\n-# the channel is still public, so everyone can see it anyway — "make it private" turns your shared list into the only way in';
+      if (touched.length > 0 && state.everyoneSees) {
+        note += '\n-# @everyone can still see this channel, hide it from them to make the shared list the only way in';
       }
     } else {
       note = hideLine(addMentions, removeMentions, skipped.length);
