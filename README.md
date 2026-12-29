@@ -48,66 +48,27 @@ To run the tests, use `npm test`, or `npm run test:watch` to rerun on save.
 
 ## Backups
 
-The deployed app backs its database up on its own. Every couple of days it
-writes a timestamped copy of `calendar.db` to a folder on the server, outside
-the calendar folder and outside the Docker volume holding the live database, so
-a bad migration or an accidental `docker compose down -v` can't take the copies
-with it.
+The Docker deployment copies the database to a folder on the host about every
+two days and never deletes old copies. `npm run dev` doesn't write backups.
 
-Old backups are **never** deleted -- every snapshot is kept. The database is
-small (a few MB), so a year of them is a couple hundred MB.
+### Setup
 
-This only runs in the Docker deployment. Running the app locally with
-`npm run dev` never writes backups.
+1. Create the folder with `mkdir -p ~/calendar-backups`. On a Linux host, also
+   run `sudo chown 1001:1001 ~/calendar-backups` so the container can write to
+   it. Skip that on Docker Desktop, where it would block the writes.
+2. Set the full path in `.env` (`~` doesn't work here):
 
-### One-time setup on the server
+   ```
+   BACKUP_HOST_DIR=/home/your-user/calendar-backups
+   ```
 
-Create the folder:
+3. Run `docker compose up -d`, then check with
+   `docker compose logs app | grep backup`. It should say `[backup] enabled`;
+   if it says `[backup] disabled`, the message gives the reason.
 
-```bash
-mkdir -p ~/calendar-backups
-```
+### Restoring
 
-**Leave it owned by your own user.** The container runs as uid 1001, but under
-Docker Desktop (macOS/Windows) the write is carried out on the host as *your*
-desktop user, so chowning the folder to 1001 takes write access away rather than
-granting it. Only on a plain Linux host, where the container writes as its own
-uid, do you need:
-
-```bash
-sudo chown 1001:1001 ~/calendar-backups   # Linux hosts only, not Docker Desktop
-```
-
-Then add the full path to your `.env` (Compose doesn't understand `~`):
-
-```
-BACKUP_HOST_DIR=/home/your-user/calendar-backups
-```
-
-Bring the stack up and check it took:
-
-```bash
-docker compose up -d
-docker compose logs app | grep backup
-```
-
-You should see `[backup] enabled` on startup, and `[backup] wrote ...` about
-half a minute later the first time. Afterwards each start logs either a skip
-with the age of the newest backup, or a fresh one once that age passes two days.
-
-If instead it logs `[backup] disabled`, the message names the cause. The two
-likely ones:
-
-- **`BACKUP_DIR is not set`** -- the container predates the backup feature.
-  Watchtower updates the image but never re-reads `docker-compose.yml`, so it
-  keeps recreating the container with its original settings. `git pull &&
-  docker compose up -d app` rebuilds it from the current file.
-- **`cannot write to BACKUP_DIR`** -- fix the folder's ownership as above, then
-  `docker compose restart app`.
-
-### Restoring from a backup
-
-Pick the snapshot you want from `~/calendar-backups`, then swap it in:
+Swap in the backup you want, using its filename:
 
 ```bash
 docker compose stop app
@@ -116,9 +77,8 @@ docker run --rm -v calendar_v3_calendar-data:/data -v ~/calendar-backups:/backup
 docker compose up -d app
 ```
 
-Replace the filename with the backup you chose. Check the volume's real name
-with `docker volume ls` first if the stack wasn't started from a folder called
-`calendar_v3` -- Compose prefixes volume names with the folder name.
+If the project folder isn't called `calendar_v3`, find the volume's name with
+`docker volume ls`.
 
 ---
 
