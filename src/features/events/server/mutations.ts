@@ -3,7 +3,7 @@ import { events } from '@/db/schema';
 import { and, eq, inArray } from 'drizzle-orm';
 
 // Session-free event writes, shared by the server actions and the MCP tools.
-// Times are DB strings (Pacific wall clock); callers convert first.
+// Times are DB strings (UTC); callers convert first.
 
 export type EventRow = typeof events.$inferSelect;
 

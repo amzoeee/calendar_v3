@@ -1,8 +1,11 @@
 import { clockLabel, clockRangeLabel } from '@/lib/clockLabel';
 
-// The server (and the DB) always stores/interprets wall-clock strings as Pacific time.
-// Browsers can be in any timezone, so form input needs to be converted from the
-// browser's timezone to Pacific before it's treated as the app's "local" time.
+// Stored times are UTC, as "YYYY-MM-DD HH:MM:SS" strings: the format SQLite's
+// CURRENT_TIMESTAMP writes, and one that sorts by time. A wall clock (what
+// someone types or reads) only means something with a time zone, so every
+// conversion between the two names one.
+
+// Used when nobody's own zone is known.
 export const DEFAULT_TIMEZONE = 'America/Los_Angeles';
 
 // Constructing an Intl.DateTimeFormat is expensive — it dominated the cost of
@@ -41,6 +44,8 @@ const DATE_PARTS: Intl.DateTimeFormatOptions = {
   day: '2-digit',
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function getOffsetMillis(utcMillis: number, timeZone: string): number {
   const dtf = getFormatter('en-US', timeZone, DATE_TIME_PARTS);
   const parts = dtf.formatToParts(new Date(utcMillis));
@@ -51,25 +56,32 @@ function getOffsetMillis(utcMillis: number, timeZone: string): number {
   return asUtc - utcMillis;
 }
 
-// Given a wall-clock "YYYY-MM-DDTHH:MM" string meant as local time in `timeZone`,
-// return the UTC instant it refers to (DST-correct via Intl).
-function zonedDatetimeToUtcMillis(dateTimeLocal: string, timeZone: string): number {
+// Every UTC instant a wall-clock "YYYY-MM-DDTHH:MM" in `timeZone` names, in
+// order: two in the hour that repeats when clocks go back, otherwise one. A
+// time skipped when clocks go forward reads as if they hadn't yet (RFC 5545),
+// so 2:30 becomes 3:30.
+export function instantsForWallClock(dateTimeLocal: string, timeZone: string): number[] {
   const [datePart, timePart] = dateTimeLocal.split('T');
   const [year, month, day] = datePart.split('-').map(Number);
   const [hour, minute, second] = (timePart || '00:00').split(':').map(Number);
-  const guess = Date.UTC(year, month - 1, day, hour, minute, second || 0);
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute, second || 0);
 
-  const offset1 = getOffsetMillis(guess, timeZone);
-  let utcMillis = guess - offset1;
-  const offset2 = getOffsetMillis(utcMillis, timeZone);
-  if (offset2 !== offset1) {
-    utcMillis = guess - offset2;
-  }
-  return utcMillis;
+  // The offsets in force either side of any change near this time.
+  const before = getOffsetMillis(asUtc - DAY_MS, timeZone);
+  const after = getOffsetMillis(asUtc + DAY_MS, timeZone);
+  if (before === after) return [asUtc - before];
+
+  const valid = [before, after].filter((offset) => getOffsetMillis(asUtc - offset, timeZone) === offset);
+  return (valid.length ? valid : [before]).map((offset) => asUtc - offset).sort((a, b) => a - b);
 }
 
-// Format a UTC instant as a "YYYY-MM-DD HH:MM:SS" wall-clock string in `timeZone`.
-function utcMillisToDbString(utcMillis: number, timeZone: string): string {
+// UTC instant (ms) for a wall clock in `timeZone`; the first one if it repeats.
+export function instantForWallClock(dateTimeLocal: string, timeZone: string): number {
+  return instantsForWallClock(dateTimeLocal, timeZone)[0];
+}
+
+// A UTC instant as a "YYYY-MM-DD HH:MM:SS" wall clock in `timeZone`.
+function wallClockOfInstant(utcMillis: number, timeZone: string): string {
   const dtf = getFormatter('en-CA', timeZone, DATE_TIME_PARTS);
   const parts = dtf.formatToParts(new Date(utcMillis));
   const map: Record<string, string> = {};
@@ -78,32 +90,19 @@ function utcMillisToDbString(utcMillis: number, timeZone: string): string {
   return `${map.year}-${map.month}-${map.day} ${hour}:${map.minute}:${map.second}`;
 }
 
-// Convert a "YYYY-MM-DDTHH:MM" value from a <input type="date">/<input type="time">
-// pair, entered in `browserTimeZone`, into a "YYYY-MM-DD HH:MM:SS" string in the
-// server's timezone (Pacific), suitable for storage in the DB.
-export function wallClockToDbString(dateTimeLocal: string, browserTimeZone: string): string {
-  const utcMillis = zonedDatetimeToUtcMillis(dateTimeLocal, browserTimeZone || DEFAULT_TIMEZONE);
-  return utcMillisToDbString(utcMillis, DEFAULT_TIMEZONE);
+// A "YYYY-MM-DDTHH:MM" wall clock in `timeZone` as a DB string.
+export function wallClockToDbString(dateTimeLocal: string, timeZone: string): string {
+  return dateToDbString(new Date(instantForWallClock(dateTimeLocal, timeZone || DEFAULT_TIMEZONE)));
 }
 
-// Convert a "YYYY-MM-DD HH:MM:SS" DB string (stored in `fromTimeZone`) into the
-// equivalent wall-clock string in `toTimeZone`.
-export function convertDbString(dbString: string, fromTimeZone: string, toTimeZone: string): string {
-  const dateTimeLocal = dbString.replace(' ', 'T');
-  const utcMillis = zonedDatetimeToUtcMillis(dateTimeLocal, fromTimeZone);
-  return utcMillisToDbString(utcMillis, toTimeZone);
+// A DB string as a "YYYY-MM-DD HH:MM:SS" wall clock in `timeZone`.
+export function dbStringToWallClock(dbString: string, timeZone: string): string {
+  return wallClockOfInstant(dbStringToUtcMillis(dbString), timeZone);
 }
 
-// UTC instant (ms) that a Pacific-stored "YYYY-MM-DD HH:MM:SS" DB string refers to.
-export function dbStringToUtcMillis(dbString: string, fromTimeZone: string = DEFAULT_TIMEZONE): number {
-  const dateTimeLocal = dbString.replace(' ', 'T');
-  return zonedDatetimeToUtcMillis(dateTimeLocal, fromTimeZone);
-}
-
-// UTC instant (ms) that a "YYYY-MM-DDTHH:MM" wall-clock value refers to when
-// read as local time in `timeZone`.
-export function instantForWallClock(dateTimeLocal: string, timeZone: string): number {
-  return zonedDatetimeToUtcMillis(dateTimeLocal, timeZone);
+// UTC instant (ms) of a DB string.
+export function dbStringToUtcMillis(dbString: string): number {
+  return Date.parse(`${dbString.replace(' ', 'T')}Z`);
 }
 
 // "YYYY-MM-DD" calendar day that a UTC instant falls on, as observed in `timeZone`.
@@ -111,19 +110,14 @@ export function dayStrOfInstant(ms: number, timeZone: string): string {
   return getFormatter('en-CA', timeZone, DATE_PARTS).format(new Date(ms));
 }
 
-// A real Date instant for a Pacific-stored DB string. Since Date getters
-// (getHours/getDate/toLocaleTimeString/...) always report the *host's* local
-// time, calling this in the browser and using those getters on the result
-// automatically displays the event in the viewer's own timezone.
+// A DB string as a Date. Date getters report the host's local time, so in the
+// browser they already read in the viewer's own timezone.
 export function dbStringToDate(dbString: string): Date {
-  return new Date(dbStringToUtcMillis(dbString, DEFAULT_TIMEZONE));
+  return new Date(dbStringToUtcMillis(dbString));
 }
 
-// Format a real Date instant as a "YYYY-MM-DD HH:MM:SS" Pacific DB string.
-// Unlike calling .getHours() etc. directly, this is correct regardless of
-// what timezone the server host's own clock happens to be set to.
 export function dateToDbString(d: Date): string {
-  return utcMillisToDbString(d.getTime(), DEFAULT_TIMEZONE);
+  return d.toISOString().slice(0, 19).replace('T', ' ');
 }
 
 // Add N calendar days to a "YYYY-MM-DD" string. Pure calendar arithmetic —
@@ -199,14 +193,7 @@ export function formatEventTimeRange(start: Date, end: Date): string {
   return `${dateLabel(start)} ${time(start)} – ${dateLabel(end)} ${time(end)}`;
 }
 
-// Add N hours to a "YYYY-MM-DD HH:MM:SS" DB string (plain wall-clock arithmetic,
-// no timezone lookup needed since it never crosses timezones).
+// Add N hours to a DB string.
 export function addHoursToDbString(dbString: string, hours: number): string {
-  const [datePart, timePart] = dbString.split(' ');
-  const [year, month, day] = datePart.split('-').map(Number);
-  const [hour, minute, second] = timePart.split(':').map(Number);
-  const ms = Date.UTC(year, month - 1, day, hour, minute, second) + hours * 60 * 60 * 1000;
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  return dateToDbString(new Date(dbStringToUtcMillis(dbString) + hours * 60 * 60 * 1000));
 }

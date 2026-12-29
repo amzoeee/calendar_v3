@@ -50,7 +50,8 @@ export function positionEventsForDay(
 
     const startMin = new Date(clippedStart).getHours() * 60 + new Date(clippedStart).getMinutes();
     const endMin = new Date(clippedEnd).getHours() * 60 + new Date(clippedEnd).getMinutes();
-    const duration = endMin - startMin;
+    // Across the hour that repeats when clocks go back, the end can read earlier than the start.
+    const duration = endMin > startMin ? endMin - startMin : Math.round((clippedEnd - clippedStart) / 60_000);
 
     processed.push({
       id: ev.id,

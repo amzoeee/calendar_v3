@@ -21,13 +21,13 @@ const titles = (byDay: ReturnType<typeof bucketCalendarTasks>, day: string) => (
 
 describe('bucketCalendarTasks', () => {
   it('puts a day-only deadline on its day in the viewer’s timezone', () => {
-    // Set in New York as Nov 18 23:59 → stored as Pacific 20:59.
-    const rows = [row({ title: 'NY', dueDatetime: '2026-11-18 20:59:00' })];
+    // Nov 18 23:59 in New York.
+    const rows = [row({ title: 'NY', dueDatetime: '2026-11-19 04:59:00' })];
     expect(titles(bucketCalendarTasks(rows, { ...week, timeZone: 'America/New_York' }), '2026-11-18')).toEqual(['NY']);
   });
 
   it('moves a late Pacific deadline to the next day further east', () => {
-    const rows = [row({ title: 'Late', dueDatetime: '2026-11-18 22:00:00', dueHasTime: 1 })];
+    const rows = [row({ title: 'Late', dueDatetime: '2026-11-19 06:00:00', dueHasTime: 1 })];
     const byDay = bucketCalendarTasks(rows, { ...week, timeZone: 'America/New_York' });
     expect(titles(byDay, '2026-11-19')).toEqual(['Late']);
     expect(byDay['2026-11-19'][0].time).toBe('1am');
@@ -49,17 +49,17 @@ describe('bucketCalendarTasks', () => {
   });
 
   it('skips undated tasks and days outside the range', () => {
-    const rows = [row({}), row({ dueDatetime: '2026-11-22 23:59:00' })];
+    const rows = [row({}), row({ dueDatetime: '2026-11-23 07:59:00' })];
     expect(bucketCalendarTasks(rows, { ...week, timeZone: 'America/Los_Angeles' })).toEqual({});
   });
 
   it('orders ASAP, timed, day-only, then done', () => {
     const day = '2026-11-19';
     const rows = [
-      row({ title: 'done', dueDatetime: `${day} 08:00:00`, dueHasTime: 1, completedAt: `${day} 07:00:00` }),
-      row({ title: 'day-only', dueDatetime: `${day} 23:59:00` }),
-      row({ title: 'at 3', dueDatetime: `${day} 15:00:00`, dueHasTime: 1 }),
-      row({ title: 'at 9', dueDatetime: `${day} 09:00:00`, dueHasTime: 1 }),
+      row({ title: 'done', dueDatetime: `${day} 16:00:00`, dueHasTime: 1, completedAt: `${day} 15:00:00` }),
+      row({ title: 'day-only', dueDatetime: '2026-11-20 07:59:00' }),
+      row({ title: 'at 3', dueDatetime: `${day} 23:00:00`, dueHasTime: 1 }),
+      row({ title: 'at 9', dueDatetime: `${day} 17:00:00`, dueHasTime: 1 }),
       row({ title: 'asap', dueAsap: 1 }),
     ];
     expect(titles(bucketCalendarTasks(rows, { ...week, timeZone: 'America/Los_Angeles' }), day)).toEqual([
@@ -72,7 +72,7 @@ describe('bucketCalendarTasks', () => {
   });
 
   it('fills in a rolling counter', () => {
-    const rows = [row({ title: 'PS {n}', counterValue: 4, dueDatetime: '2026-11-19 23:59:00' })];
+    const rows = [row({ title: 'PS {n}', counterValue: 4, dueDatetime: '2026-11-20 07:59:00' })];
     expect(titles(bucketCalendarTasks(rows, { ...week, timeZone: 'America/Los_Angeles' }), '2026-11-19')).toEqual(['PS 4']);
   });
 });

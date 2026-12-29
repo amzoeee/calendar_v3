@@ -45,8 +45,8 @@ export default async function WeeklyPage({ params }: PageProps) {
   const { first, last } = getWeekRange(date, weekStart);
 
   // Pad query range to cover the entire week (first day 00:00:00 to last day 23:59:59).
-  // The DB stores Pacific-time strings, but this week is the viewer's own —
-  // widen by a day on each side so an event whose Pacific string falls just
+  // The DB stores UTC, but this week is the viewer's own —
+  // widen by a day on each side so an event whose UTC date falls just
   // outside the week (while still belonging to it in the viewer's timezone)
   // isn't silently excluded. The client filters per-viewer-day from there.
   const pad = (n: number) => String(n).padStart(2, '0');

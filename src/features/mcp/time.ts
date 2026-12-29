@@ -1,12 +1,11 @@
 import {
   wallClockToDbString,
-  convertDbString,
   dateToDbString,
   dbStringToUtcMillis,
-  DEFAULT_TIMEZONE,
+  dbStringToWallClock,
 } from '@/lib/timezone';
 
-// Tool times are ISO strings in the token's zone; the DB holds Pacific wall clock.
+// Tool times are ISO strings in the token's zone; the DB holds UTC.
 
 const WALL_CLOCK = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2})?)?$/;
 const HAS_OFFSET = /T.*(Z|[+-]\d{2}:?\d{2})$/i;
@@ -27,7 +26,7 @@ export function parseToolTime(input: string, timeZone: string): string {
 /** A DB string as `YYYY-MM-DDTHH:MM±HH:MM` in `timeZone`. */
 export function formatToolTime(dbString: string, timeZone: string): string {
   const ms = dbStringToUtcMillis(dbString);
-  const local = convertDbString(dbString, DEFAULT_TIMEZONE, timeZone);
+  const local = dbStringToWallClock(dbString, timeZone);
   const [date, time] = local.split(' ');
   const [y, mo, d] = date.split('-').map(Number);
   const [h, mi, sec] = time.split(':').map(Number);

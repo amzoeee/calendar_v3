@@ -31,9 +31,9 @@ export default async function DailyPage({ params }: PageProps) {
     redirect(`/calendar/${today}`);
   }
 
-  // The DB stores Pacific-time strings, but `date` is the viewer's own
+  // The DB stores UTC, but `date` is the viewer's own
   // calendar day — widen the fetch by a day on each side so an event whose
-  // Pacific string falls on the adjacent day (while still belonging to this
+  // UTC date falls on the adjacent day (while still belonging to this
   // day in the viewer's timezone) isn't silently excluded from the query.
   // The client does the real per-viewer-day filtering once it has the data.
   const startStr = `${shiftDateStr(date, -1)} 00:00:00`;
