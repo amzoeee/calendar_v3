@@ -29,9 +29,11 @@ const {
   accessSummary,
   adminNote,
   diffSelection,
+  failedLine,
   hideLine,
   overflowNote,
   seeLine,
+  stillSeesLine,
 } = require('./channel-access');
 const { createReminders, formatLength, parseLength } = require('./remind');
 
@@ -1004,13 +1006,23 @@ async function handleChannelAccessComponent(interaction) {
   let note = '';
 
   if (action === 'private') {
-    await keepOwnAccess(channel, [callerId, me.id]);
-    await channel.permissionOverwrites.edit(everyone, { ViewChannel: false });
-    note = '\n\n🔒 done, hidden from @everyone';
+    try {
+      await keepOwnAccess(channel, [callerId, me.id]);
+      await channel.permissionOverwrites.edit(everyone, { ViewChannel: false });
+      note = '\n\n🔒 done, hidden from @everyone';
+    } catch (error) {
+      logError('channel-access private', error, callerId);
+      note = `\n${failedLine(['this'])}`;
+    }
   } else if (action === 'public') {
-    await channel.permissionOverwrites.edit(everyone, { ViewChannel: null });
-    await dropEmptyOverwrite(channel, everyone.id);
-    note = "\n\n🌐 done, not hidden from @everyone anymore (blocked people still can't see it)";
+    try {
+      await channel.permissionOverwrites.edit(everyone, { ViewChannel: null });
+      await dropEmptyOverwrite(channel, everyone.id);
+      note = "\n\n🌐 done, not hidden from @everyone anymore (blocked people still can't see it)";
+    } catch (error) {
+      logError('channel-access public', error, callerId);
+      note = `\n${failedLine(['this'])}`;
+    }
   } else if (action === 'see' || action === 'hide') {
     const state = channelAccessState(channel, callerId, me.id);
     const current = action === 'see' ? state.allowedIds : state.deniedIds;
@@ -1028,35 +1040,64 @@ async function handleChannelAccessComponent(interaction) {
       touchedUsers.length > 0 ? await interaction.guild.members.fetch({ user: touchedUsers }) : new Map();
 
     const losesView = action === 'see' ? remove : add;
-    if (losesView.some(isRole)) await keepOwnAccess(channel, [callerId, me.id]);
+    const failed = new Set();
+    if (losesView.some(isRole)) {
+      try {
+        await keepOwnAccess(channel, [callerId, me.id]);
+      } catch (error) {
+        logError('channel-access own access', error, callerId);
+        // Without their own entries, losing a role could lock them out.
+        losesView.filter(isRole).forEach((id) => failed.add(id));
+      }
+    }
 
     for (const id of touched) {
+      if (failed.has(id)) continue;
       const adding = add.includes(id);
-      // The type is explicit because someone who left the server isn't cached.
-      await channel.permissionOverwrites.edit(
-        id,
-        { ViewChannel: adding ? action === 'see' : null },
-        { type: isRole(id) ? OverwriteType.Role : OverwriteType.Member },
-      );
-      if (!adding) await dropEmptyOverwrite(channel, id);
+      try {
+        // The type is explicit because someone who left the server isn't cached.
+        await channel.permissionOverwrites.edit(
+          id,
+          { ViewChannel: adding ? action === 'see' : null },
+          { type: isRole(id) ? OverwriteType.Role : OverwriteType.Member },
+        );
+        if (!adding) await dropEmptyOverwrite(channel, id);
+      } catch (error) {
+        failed.add(id);
+        logError('channel-access edit', error, callerId);
+      }
     }
 
     const mention = (id) => (isRole(id) ? `<@&${id}>` : `<@${id}>`);
-    const addMentions = add.map(mention);
-    const removeMentions = remove.map(mention);
+    const mentionsOf = (ids) => ids.filter((id) => !failed.has(id)).map(mention);
+    const addMentions = mentionsOf(add);
+    const removeMentions = mentionsOf(remove);
+    const nothingWorked = failed.size > 0 && failed.size === touched.length;
     if (action === 'see') {
-      note = seeLine(addMentions, removeMentions);
+      note = nothingWorked ? '\n' : seeLine(addMentions, removeMentions);
+      await channel.fetch();
+      const stillIn = remove.filter((id) => {
+        const member = members.get(id);
+        return (
+          member &&
+          !state.everyoneSees &&
+          !member.permissions.has(PermissionFlagsBits.Administrator) &&
+          channel.permissionsFor(member).has(PermissionFlagsBits.ViewChannel)
+        );
+      });
+      note += stillSeesLine(mentionsOf(stillIn));
       if (touched.length > 0 && state.everyoneSees) {
         note += '\n-# @everyone can still see this channel, hide it from them to make the shared list the only way in';
       }
     } else {
-      note = hideLine(addMentions, removeMentions, skipped.length);
+      note = nothingWorked ? '\n' : hideLine(addMentions, removeMentions, skipped.length);
       const admins = add
         .map((id) => members.get(id))
         .filter((member) => member && member.permissions.has(PermissionFlagsBits.Administrator))
         .map((member) => `**${member.displayName}**`);
       note += adminNote(admins);
     }
+    note += failedLine([...failed].map(mention));
     if (interaction.values.includes(everyone.id)) note += '\n(use the button for @everyone)';
   }
 

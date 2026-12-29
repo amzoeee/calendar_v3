@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { accessSummary, adminNote, diffSelection, hideLine, overflowNote, seeLine } = createRequire(
+const { accessSummary, adminNote, diffSelection, failedLine, hideLine, overflowNote, seeLine, stillSeesLine } = createRequire(
   import.meta.url,
 )('./channel-access.js');
 
@@ -85,6 +85,18 @@ describe('seeLine', () => {
 
   it('says so when nothing changed', () => {
     expect(seeLine([], [])).toContain('no change');
+  });
+});
+
+describe('warnings', () => {
+  it('are silent when there is nobody to warn about', () => {
+    expect(failedLine([])).toBe('');
+    expect(stillSeesLine([])).toBe('');
+  });
+
+  it('name who and what to try', () => {
+    expect(failedLine(['<@1>'])).toMatch(/couldn't change <@1>.*Manage Permissions/s);
+    expect(stillSeesLine(['<@1>'])).toMatch(/<@1> can still see it.*block/s);
   });
 });
 

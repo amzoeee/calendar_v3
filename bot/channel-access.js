@@ -74,6 +74,21 @@ function seeLine(addMentions, removeMentions) {
   return `\n\n${parts.join('\n')}`;
 }
 
+/** For entries Discord refused to change, usually over a permission the bot lacks. */
+function failedLine(mentions) {
+  if (mentions.length === 0) return '';
+  return (
+    `\n⚠️ couldn't change ${mentions.join(', ')}, there may be a permission in that entry i don't have, ` +
+    'try giving my role **Manage Permissions** on this channel itself'
+  );
+}
+
+/** For people taken off the shared list who a role still lets in. */
+function stillSeesLine(mentions) {
+  if (mentions.length === 0) return '';
+  return `\n⚠️ ${mentions.join(', ')} can still see it through a role, block them to keep them out`;
+}
+
 /** The same for the blocked list. */
 function hideLine(addMentions, removeMentions, skippedCount = 0) {
   const parts = [];
@@ -111,7 +126,9 @@ module.exports = {
   accessSummary,
   adminNote,
   diffSelection,
+  failedLine,
   hideLine,
   overflowNote,
   seeLine,
+  stillSeesLine,
 };
