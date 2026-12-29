@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 // The module also holds the DB writers; only the pure expansion is under test.
 vi.mock('../db', () => ({ db: {} }));
 
+const LA = 'America/Los_Angeles';
 const { expandRrule } = await import('./recurring');
 
-const starts = (rrule: string, start = '2026-10-12 09:00:00', end = '2026-10-12 10:00:00') =>
-  expandRrule(start, end, rrule).map(([s]) => s.slice(0, 10));
+const starts = (rrule: string, start = '2026-10-12 09:00:00', end = '2026-10-12 10:00:00', zone = 'UTC') =>
+  expandRrule(start, end, rrule, zone).map(([s]) => s.slice(0, 10));
 
 describe('expandRrule', () => {
   it('honours COUNT', () => {
@@ -14,7 +15,7 @@ describe('expandRrule', () => {
   });
 
   it('keeps each instance’s duration', () => {
-    expect(expandRrule('2026-10-12 23:30:00', '2026-10-13 00:15:00', 'FREQ=DAILY;COUNT=2')).toEqual([
+    expect(expandRrule('2026-10-12 23:30:00', '2026-10-13 00:15:00', 'FREQ=DAILY;COUNT=2', 'UTC')).toEqual([
       ['2026-10-12 23:30:00', '2026-10-13 00:15:00'],
       ['2026-10-13 23:30:00', '2026-10-14 00:15:00'],
     ]);
@@ -54,7 +55,22 @@ describe('expandRrule', () => {
     expect(starts('FREQ=YEARLY;COUNT=2')).toEqual(['2026-10-12', '2027-10-12']);
   });
 
+  it('stays at the same local time when clocks change', () => {
+    // 9am in LA: 16:00 UTC, then 17:00 once clocks go back on Nov 1.
+    expect(expandRrule('2026-10-31 16:00:00', '2026-10-31 17:00:00', 'FREQ=DAILY;COUNT=2', LA)).toEqual([
+      ['2026-10-31 16:00:00', '2026-10-31 17:00:00'],
+      ['2026-11-01 17:00:00', '2026-11-01 18:00:00'],
+    ]);
+  });
+
+  it('reads weekdays and UNTIL in the zone, not in UTC', () => {
+    // Monday 9pm in LA is Tuesday in UTC.
+    expect(starts('FREQ=WEEKLY;BYDAY=MO;COUNT=2', '2026-10-13 04:00:00', '2026-10-13 05:00:00', LA)).toEqual(['2026-10-13', '2026-10-20']);
+    expect(starts('FREQ=DAILY;UNTIL=20261014', '2026-10-13 04:00:00', '2026-10-13 05:00:00', LA)).toHaveLength(3);
+    expect(starts('FREQ=DAILY;UNTIL=20261014T040000Z', '2026-10-13 04:00:00', '2026-10-13 05:00:00', LA)).toHaveLength(2);
+  });
+
   it('caps open-ended rules', () => {
-    expect(expandRrule('2026-10-12 09:00:00', '2026-10-12 10:00:00', 'FREQ=DAILY', 5)).toHaveLength(5);
+    expect(expandRrule('2026-10-12 09:00:00', '2026-10-12 10:00:00', 'FREQ=DAILY', 'UTC', 5)).toHaveLength(5);
   });
 });
