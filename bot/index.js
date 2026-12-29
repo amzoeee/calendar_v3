@@ -961,6 +961,7 @@ async function handleChannelAccess(interaction) {
     return;
   }
 
+  await channel.fetch();
   const state = channelAccessState(channel, interaction.user.id, interaction.guild.members.me.id);
   await interaction.editReply({
     content: accessSummary(state),
@@ -994,6 +995,7 @@ async function handleChannelAccessComponent(interaction) {
     return;
   }
 
+  await channel.fetch();
   const action = interaction.customId.slice(CHANNEL_ACCESS_PREFIX.length);
   const everyone = channel.guild.roles.everyone;
   const callerId = interaction.user.id;
@@ -1052,6 +1054,8 @@ async function handleChannelAccessComponent(interaction) {
     if (interaction.values.includes(everyone.id)) note += '\n(use the button for @everyone)';
   }
 
+  // discord.js only updates its cache once Discord's own event arrives.
+  await channel.fetch();
   const after = channelAccessState(channel, callerId, me.id);
   await interaction.editReply({
     content: accessSummary(after) + note,
