@@ -58,7 +58,8 @@ export async function POST(request: NextRequest) {
           event.description,
           tag,
           session.userId,
-          event.rrule
+          event.rrule,
+          event.time_zone
         );
         count += recurCount;
       } else {
