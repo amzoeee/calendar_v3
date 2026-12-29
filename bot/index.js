@@ -25,10 +25,12 @@ const {
   ACCESS_PUBLIC_ID,
   ACCESS_SEE_ID,
   CHANNEL_ACCESS_PREFIX,
+  PICKER_MAX,
   accessSummary,
   adminNote,
   diffSelection,
   hideLine,
+  overflowNote,
   seeLine,
 } = require('./channel-access');
 const { createReminders, formatLength, parseLength } = require('./remind');
@@ -851,7 +853,7 @@ async function handleManualFetch(interaction) {
 }
 
 const pickerDefaults = (ids, roleIds) =>
-  ids.slice(0, 25).map((id) => ({
+  ids.slice(0, PICKER_MAX).map((id) => ({
     id,
     type: roleIds.has(id) ? SelectMenuDefaultValueType.Role : SelectMenuDefaultValueType.User,
   }));
@@ -868,7 +870,7 @@ const channelAccessRows = (state) => [
       .setCustomId(ACCESS_SEE_ID)
       .setPlaceholder('share with… (pick who can see it)')
       .setMinValues(0)
-      .setMaxValues(25)
+      .setMaxValues(PICKER_MAX)
       .setDefaultValues(pickerDefaults(state.allowedIds, state.roleIds)),
   ),
   new ActionRowBuilder().addComponents(
@@ -876,7 +878,7 @@ const channelAccessRows = (state) => [
       .setCustomId(ACCESS_HIDE_ID)
       .setPlaceholder('block… (pick who can never see it)')
       .setMinValues(0)
-      .setMaxValues(25)
+      .setMaxValues(PICKER_MAX)
       .setDefaultValues(pickerDefaults(state.deniedIds, state.roleIds)),
   ),
   new ActionRowBuilder().addComponents(
@@ -964,7 +966,7 @@ async function handleChannelAccess(interaction) {
   await channel.fetch();
   const state = channelAccessState(channel, interaction.user.id, interaction.guild.members.me.id);
   await interaction.editReply({
-    content: accessSummary(state),
+    content: accessSummary(state) + overflowNote(state.allowedIds.length, state.deniedIds.length),
     components: channelAccessRows(state),
     allowedMentions: { parse: [] },
   });
@@ -1014,7 +1016,11 @@ async function handleChannelAccessComponent(interaction) {
     const current = action === 'see' ? state.allowedIds : state.deniedIds;
     const botRoleId = me.roles.botRole?.id;
     const picked = interaction.values.filter((id) => id !== everyone.id && id !== botRoleId);
-    const { add, remove, skipped } = diffSelection(current, picked, { callerId, botId: me.id });
+    const { add, remove, skipped } = diffSelection(current, picked, {
+      callerId,
+      botId: me.id,
+      shownIds: interaction.component?.data?.default_values?.map(({ id }) => id) ?? current.slice(0, PICKER_MAX),
+    });
     const isRole = (id) => interaction.roles.has(id) || state.roleIds.has(id);
     const touched = [...add, ...remove];
     const touchedUsers = touched.filter((id) => !isRole(id));
@@ -1058,7 +1064,7 @@ async function handleChannelAccessComponent(interaction) {
   await channel.fetch();
   const after = channelAccessState(channel, callerId, me.id);
   await interaction.editReply({
-    content: accessSummary(after) + note,
+    content: accessSummary(after) + note + overflowNote(after.allowedIds.length, after.deniedIds.length),
     components: channelAccessRows(after),
     allowedMentions: { parse: [] },
   });

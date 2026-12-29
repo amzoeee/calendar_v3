@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { accessSummary, adminNote, diffSelection, hideLine, seeLine } = createRequire(
+const { accessSummary, adminNote, diffSelection, hideLine, overflowNote, seeLine } = createRequire(
   import.meta.url,
 )('./channel-access.js');
 
@@ -53,6 +53,17 @@ describe('diffSelection', () => {
     const { add, remove } = diffSelection(['a', 'b'], [], who);
     expect(add).toEqual([]);
     expect(remove).toEqual(['a', 'b']);
+  });
+
+  it('leaves anything the picker never showed alone', () => {
+    const { add, remove } = diffSelection(['a', 'b', 'c'], ['b'], { ...who, shownIds: ['a', 'b'] });
+    expect(add).toEqual([]);
+    expect(remove).toEqual(['a']);
+  });
+
+  it('only mentions the picker limit once a list passes it', () => {
+    expect(overflowNote(25, 0)).toBe('');
+    expect(overflowNote(0, 26)).toContain('only fits 25');
   });
 
   it('never adds or removes the caller or the bot, and reports them as skipped', () => {

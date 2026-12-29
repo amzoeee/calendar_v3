@@ -9,10 +9,18 @@
 // Both take people and roles. One button hides the channel from @everyone.
 
 const CHANNEL_ACCESS_PREFIX = 'channel-access:';
+// Discord's cap on a select menu.
+const PICKER_MAX = 25;
 const ACCESS_SEE_ID = `${CHANNEL_ACCESS_PREFIX}see`;
 const ACCESS_HIDE_ID = `${CHANNEL_ACCESS_PREFIX}hide`;
 const ACCESS_PRIVATE_ID = `${CHANNEL_ACCESS_PREFIX}private`;
 const ACCESS_PUBLIC_ID = `${CHANNEL_ACCESS_PREFIX}public`;
+
+/** Said when a list is longer than its picker. */
+function overflowNote(sharedCount, blockedCount) {
+  if (Math.max(sharedCount, blockedCount) <= PICKER_MAX) return '';
+  return `\n-# a picker only fits ${PICKER_MAX}, anyone past that stays on the list until there's room to show them`;
+}
 
 /**
  * The header of the /channel-access reply: who sees the channel right now.
@@ -35,19 +43,20 @@ function accessSummary({ everyoneHidden, everyoneSees = !everyoneHidden, allowed
 }
 
 /**
- * What an edited picker means: the selection replaces the list, so what's
- * new gets added and what's gone gets removed. Both lists ignore the caller
+ * What an edited picker means: the selection replaces what the picker showed
+ * (`shownIds`), so anything it had no room for stays on the list. Both lists ignore the caller
  * and the bot — hiding the channel from yourself locks you out of the very
  * channel you manage, hiding it from the bot breaks /fetch, and neither
  * needs an allow entry to see it.
  */
-function diffSelection(currentIds, selectedIds, { callerId, botId }) {
+function diffSelection(currentIds, selectedIds, { callerId, botId, shownIds = currentIds }) {
   const protectedIds = new Set([callerId, botId]);
   const current = new Set(currentIds.filter((id) => !protectedIds.has(id)));
+  const shown = new Set(shownIds);
   const target = new Set(selectedIds.filter((id) => !protectedIds.has(id)));
   return {
     add: [...target].filter((id) => !current.has(id)),
-    remove: [...current].filter((id) => !target.has(id)),
+    remove: [...current].filter((id) => shown.has(id) && !target.has(id)),
     skipped: selectedIds.filter((id) => protectedIds.has(id)),
   };
 }
@@ -98,9 +107,11 @@ module.exports = {
   ACCESS_PUBLIC_ID,
   ACCESS_SEE_ID,
   CHANNEL_ACCESS_PREFIX,
+  PICKER_MAX,
   accessSummary,
   adminNote,
   diffSelection,
   hideLine,
+  overflowNote,
   seeLine,
 };
