@@ -187,3 +187,11 @@ sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
 | ICS import/export | Move events to and from Google Calendar, Apple Calendar and other apps |
 | Tasks | Multiple to-do lists with subtasks, deadlines, reminders and repeats; due tasks show on the calendar |
 | Admin page | Feature usage, error log and password resets, for the users in `ADMIN_USERNAMES` |
+
+## Screenshots
+
+![Lifetime view: every logged event by day and time of day](docs/screenshots/lifetime.webp)
+
+![Stats page: a year of hours by tag, one bar per month](docs/screenshots/stats-year.webp)
+
+![Stats page: the last 6 months, one bar per week](docs/screenshots/stats-trend.webp)
