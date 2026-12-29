@@ -26,18 +26,19 @@ export default function MiniCalendar({ weekStart = DEFAULT_WEEK_START }: { weekS
   const segments = pathname.split('/').filter(Boolean);
   const isDateView = DATE_VIEWS.includes(segments[0]);
   const view = isDateView ? segments[0] : 'calendar';
-  const selectedStr =
-    segments[1] && DATE_RE.test(segments[1]) ? segments[1] : toDateStr(new Date());
+  // Lifetime is under Stats but has no date.
+  const hasDate = DATE_RE.test(segments[1] ?? '');
+  const selectedStr = hasDate ? segments[1] : toDateStr(new Date());
 
   // Don't render on pages without a date, unless explicitly opted in.
   if (!isDateView && !DATELESS_VIEWS.includes(segments[0])) return null;
 
-  const showsWeek = view === 'weekly' || (view === 'stats' && (searchParams.get('period') ?? 'week') === 'week');
+  const showsWeek = hasDate && (view === 'weekly' || (view === 'stats' && (searchParams.get('period') ?? 'week') === 'week'));
 
   const handleDayClick = (dateStr: string) => {
     track('nav.mini_calendar');
     // Stats keeps its period and weekday filter.
-    const query = view === 'stats' && DATE_RE.test(segments[1] ?? '') ? window.location.search : '';
+    const query = view === 'stats' && hasDate ? window.location.search : '';
     router.push(`/${view}/${dateStr}${query}`);
   };
 
