@@ -16,7 +16,7 @@ import { selectStateOf } from '@/app/components/Select';
 import { useUndo } from '@/app/components/UndoToast';
 import type { PositionedEvent } from '@/lib/overlap';
 import { changeWhen, isOvernight, type WhenFields } from './whenFields';
-import { formatDateInputValue, formatTimeInputValue, getBrowserTimeZone, pacificDbStringToDate } from '@/lib/timezone';
+import { formatDateInputValue, formatTimeInputValue, getBrowserTimeZone, dbStringToDate } from '@/lib/timezone';
 import { deletedEventsMessage } from '@/lib/undoMessages';
 
 export interface EditFields extends WhenFields {
@@ -45,8 +45,8 @@ export function useEventEditor({ beforeMutate }: { beforeMutate?: () => void } =
   const setFields = (next: EditFields) => setForm({ fields: next, overnight: isOvernight(next) });
 
   const open = (ev: PositionedEvent) => {
-    const start = pacificDbStringToDate(ev.startDatetime);
-    const end = pacificDbStringToDate(ev.endDatetime);
+    const start = dbStringToDate(ev.startDatetime);
+    const end = dbStringToDate(ev.endDatetime);
     setEvent(ev);
     setIsNew(false);
     setFields({

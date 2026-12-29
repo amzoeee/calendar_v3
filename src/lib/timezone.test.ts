@@ -1,38 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import {
   addHoursToDbString,
-  browserDatetimeToServerDbString,
+  wallClockToDbString,
   convertDbString,
   dayStrOfInstant,
   dbStringToUtcMillis,
   formatClockTime,
   formatEventTimeRange,
-  SERVER_TIMEZONE,
+  DEFAULT_TIMEZONE,
   shiftDateStr,
 } from './timezone';
 
-describe('browserDatetimeToServerDbString', () => {
+describe('wallClockToDbString', () => {
   it('converts a browser wall clock into Pacific', () => {
-    expect(browserDatetimeToServerDbString('2026-07-01T12:00', 'America/New_York')).toBe('2026-07-01 09:00:00');
+    expect(wallClockToDbString('2026-07-01T12:00', 'America/New_York')).toBe('2026-07-01 09:00:00');
   });
 
   it('crosses the date line', () => {
-    expect(browserDatetimeToServerDbString('2026-01-16T08:00', 'Asia/Tokyo')).toBe('2026-01-15 15:00:00');
+    expect(wallClockToDbString('2026-01-16T08:00', 'Asia/Tokyo')).toBe('2026-01-15 15:00:00');
   });
 
   it('is a no-op for Pacific input', () => {
-    expect(browserDatetimeToServerDbString('2026-03-08T03:30', SERVER_TIMEZONE)).toBe('2026-03-08 03:30:00');
+    expect(wallClockToDbString('2026-03-08T03:30', DEFAULT_TIMEZONE)).toBe('2026-03-08 03:30:00');
   });
 });
 
 describe('convertDbString', () => {
   it('converts between zones', () => {
-    expect(convertDbString('2026-01-15 23:00:00', SERVER_TIMEZONE, 'Asia/Tokyo')).toBe('2026-01-16 16:00:00');
+    expect(convertDbString('2026-01-15 23:00:00', DEFAULT_TIMEZONE, 'Asia/Tokyo')).toBe('2026-01-16 16:00:00');
   });
 
   it('round-trips', () => {
-    const there = convertDbString('2026-11-01 12:15:00', SERVER_TIMEZONE, 'Europe/London');
-    expect(convertDbString(there, 'Europe/London', SERVER_TIMEZONE)).toBe('2026-11-01 12:15:00');
+    const there = convertDbString('2026-11-01 12:15:00', DEFAULT_TIMEZONE, 'Europe/London');
+    expect(convertDbString(there, 'Europe/London', DEFAULT_TIMEZONE)).toBe('2026-11-01 12:15:00');
   });
 });
 
@@ -48,7 +48,7 @@ describe('dbStringToUtcMillis', () => {
 
 describe('dayStrOfInstant', () => {
   it('uses the given zone, not UTC', () => {
-    expect(dayStrOfInstant(Date.UTC(2026, 0, 1, 6), SERVER_TIMEZONE)).toBe('2025-12-31');
+    expect(dayStrOfInstant(Date.UTC(2026, 0, 1, 6), DEFAULT_TIMEZONE)).toBe('2025-12-31');
     expect(dayStrOfInstant(Date.UTC(2026, 0, 1, 6), 'UTC')).toBe('2026-01-01');
   });
 });

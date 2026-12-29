@@ -5,7 +5,7 @@ import { taskBoards, tasks } from '@/db/schema';
 import { eq, and, sql, isNotNull, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
-import { dateToServerDbString } from '@/lib/timezone';
+import { dateToDbString } from '@/lib/timezone';
 import { getViewerTimeZone } from '@/lib/server-timezone';
 import { expandRrule } from '@/lib/recurring';
 import { type NewTaskDetails, type SortMode } from '@/lib/tasks';
@@ -43,7 +43,7 @@ function refresh() {
 
 // "Now" as a Pacific wall-clock string, the same convention events use.
 function now(): string {
-  return dateToServerDbString(new Date());
+  return dateToDbString(new Date());
 }
 
 // ==========================================

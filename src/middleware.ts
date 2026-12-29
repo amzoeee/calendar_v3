@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { dateStrInTimeZone, SERVER_TIMEZONE } from '@/lib/timezone';
+import { dateStrInTimeZone, DEFAULT_TIMEZONE } from '@/lib/timezone';
 
 export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -17,7 +17,7 @@ export function middleware(request: NextRequest) {
   const sessionCookie = request.cookies.get('calendar_session');
   // Mirrored from the browser by <TimezoneSync>; absent on a user's very
   // first request, in which case we fall back to the server's own timezone.
-  const viewerTimeZone = request.cookies.get('tz')?.value || SERVER_TIMEZONE;
+  const viewerTimeZone = request.cookies.get('tz')?.value || DEFAULT_TIMEZONE;
   const today = () => dateStrInTimeZone(viewerTimeZone, 0);
 
   // If session cookie exists and user is on a public page, redirect to today's daily view

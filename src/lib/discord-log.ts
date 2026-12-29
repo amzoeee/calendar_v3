@@ -4,15 +4,15 @@ import { eq, and, ne, isNotNull, desc, sql, or, isNull, lt, gt, gte } from 'driz
 import { dropUnapprovedStages } from './discord-markers';
 import { planPendingMerge } from './merge-pending';
 import { tagMatchKey } from './titleParts';
-import { dateStrInTimeZone, instantForWallClock, dayStrOfInstant, dateToServerDbString, dbStringToUtcMillis, pacificDbStringToDate, shiftDateStr, SERVER_TIMEZONE } from './timezone';
+import { dateStrInTimeZone, instantForWallClock, dayStrOfInstant, dateToDbString, dbStringToUtcMillis, dbStringToDate, shiftDateStr, DEFAULT_TIMEZONE } from './timezone';
 
 // A day's midnight-to-midnight bounds in `timeZone`, as server DB strings.
 function dayBounds(dateStr: string, timeZone: string): { start: string; end: string } {
-  const midnight = (d: string) => dateToServerDbString(new Date(instantForWallClock(`${d}T00:00`, timeZone)));
+  const midnight = (d: string) => dateToDbString(new Date(instantForWallClock(`${d}T00:00`, timeZone)));
   return { start: midnight(dateStr), end: midnight(shiftDateStr(dateStr, 1)) };
 }
 
-export function parseDiscordDate(line: string, browserTimeZone: string = SERVER_TIMEZONE): string | null {
+export function parseDiscordDate(line: string, browserTimeZone: string = DEFAULT_TIMEZONE): string | null {
   const match = line.match(/^.*?\s*[-—]\s*(.+)$/i);
   if (!match) return null;
 
@@ -128,7 +128,7 @@ export function getNextOccurrence(
   hour: number,
   minute: number,
   exact24h: number | null,
-  browserTimeZone: string = SERVER_TIMEZONE
+  browserTimeZone: string = DEFAULT_TIMEZONE
 ): Date {
   const validOptions = occurrences(baseDt, [0, 1, 2], hour, minute, exact24h, browserTimeZone)
     .filter((opt) => opt.getTime() > baseDt.getTime());
@@ -143,7 +143,7 @@ export function getPreviousOccurrence(
   hour: number,
   minute: number,
   exact24h: number | null,
-  browserTimeZone: string = SERVER_TIMEZONE
+  browserTimeZone: string = DEFAULT_TIMEZONE
 ): Date {
   const validOptions = occurrences(baseDt, [0, -1, -2], hour, minute, exact24h, browserTimeZone)
     .filter((opt) => opt.getTime() <= baseDt.getTime());
@@ -191,7 +191,7 @@ export async function getLastEventEndTime(
   userId: number,
   targetDateStr: string,
   continueFromLatest: boolean,
-  browserTimeZone: string = SERVER_TIMEZONE
+  browserTimeZone: string = DEFAULT_TIMEZONE
 ): Promise<Date> {
   // targetDateStr is a plain "YYYY-MM-DD" day, not a full datetime string, so
   // resolve it explicitly rather than with `new Date(targetDateStr)`, which the
@@ -223,7 +223,7 @@ export async function getLastEventEndTime(
     .limit(1);
 
   if (rows.length > 0) {
-    const dt = pacificDbStringToDate(rows[0].endDatetime);
+    const dt = dbStringToDate(rows[0].endDatetime);
     if (continueFromLatest) {
       return dt;
     } else {
@@ -243,8 +243,8 @@ export async function getExistingEventsForRange(
 ): Promise<{ start: Date; end: Date }[]> {
   // Overlap with the range itself. Bounding by startDt's UTC date instead
   // checked the wrong Pacific day from 4-5pm on, missing evening events.
-  const startStr = dateToServerDbString(startDt);
-  const endStr = dateToServerDbString(endDt);
+  const startStr = dateToDbString(startDt);
+  const endStr = dateToDbString(endDt);
 
   const rows = await db
     .select({
@@ -263,15 +263,15 @@ export async function getExistingEventsForRange(
     .orderBy(events.startDatetime);
 
   return rows.map((r) => ({
-    start: pacificDbStringToDate(r.startDatetime),
-    end: pacificDbStringToDate(r.endDatetime),
+    start: dbStringToDate(r.startDatetime),
+    end: dbStringToDate(r.endDatetime),
   }));
 }
 
 export async function hasNonRepeatingEvents(
   userId: number,
   targetDateStr: string,
-  browserTimeZone: string = SERVER_TIMEZONE,
+  browserTimeZone: string = DEFAULT_TIMEZONE,
 ): Promise<boolean> {
   const { start: startStr, end: endStr } = dayBounds(targetDateStr, browserTimeZone);
 
@@ -347,8 +347,8 @@ export async function recalculatePendingEventsDate(userId: number, newDateStr: s
     await db
       .update(events)
       .set({
-        startDatetime: dateToServerDbString(startTime),
-        endDatetime: dateToServerDbString(endTime),
+        startDatetime: dateToDbString(startTime),
+        endDatetime: dateToDbString(endTime),
       })
       .where(eq(events.id, pev.id));
 
@@ -360,7 +360,7 @@ export async function parseLogText(
   text: string,
   userId: number,
   dateOverride?: string | null,
-  browserTimeZone: string = SERVER_TIMEZONE,
+  browserTimeZone: string = DEFAULT_TIMEZONE,
   // Used only when the log carries no date of its own. The bot supplies the
   // date of the oldest message it scraped, so a channel log that is just bare
   // times still lands on the right day instead of being rejected.
@@ -512,8 +512,8 @@ export async function parseLogText(
     if (startTime.getTime() < endTime.getTime()) {
       const tag = predictTag(tagIndex, act.title);
       eventsResult.push({
-        start: dateToServerDbString(startTime),
-        end: dateToServerDbString(endTime),
+        start: dateToDbString(startTime),
+        end: dateToDbString(endTime),
         title: act.title,
         tag: tag || '',
         line: act.line,
@@ -575,7 +575,7 @@ export async function stageLogForUser(
   userId: number,
   text: string,
   dateOverride?: string | null,
-  browserTimeZone: string = SERVER_TIMEZONE,
+  browserTimeZone: string = DEFAULT_TIMEZONE,
   fallbackDate?: string | null,
   leadingZeroIs24h: boolean = true,
   markerAt?: number | null,

@@ -10,7 +10,7 @@
 import { db } from '@/db';
 import { taskBoards, tasks, taskCompletions, taskTags, tags } from '@/db/schema';
 import { eq, and, sql, isNull, inArray } from 'drizzle-orm';
-import { dateToServerDbString, browserDatetimeToServerDbString, dateStrInTimeZone } from '@/lib/timezone';
+import { dateToDbString, wallClockToDbString, dateStrInTimeZone } from '@/lib/timezone';
 import { computeRemindAt, END_OF_DAY, displayTitle } from '@/lib/taskSchedule';
 import { expandRrule } from '@/lib/recurring';
 import { MAX_TASK_DEPTH, type NewTaskDetails } from '@/lib/tasks';
@@ -18,7 +18,7 @@ import { logTaskEvents, logTaskUpdates, taskEventSnapshots, type TaskActor } fro
 
 // "Now" as a Pacific wall-clock string, the same convention events use.
 function now(): string {
-  return dateToServerDbString(new Date());
+  return dateToDbString(new Date());
 }
 
 /**
@@ -356,7 +356,7 @@ function resolveReminder(
   // date is the one that matters here.
   let remindTimeOfDay: string | null = null;
   if (input.remindTimeOfDay) {
-    const asPacific = browserDatetimeToServerDbString(`${dueDate}T${input.remindTimeOfDay}`, tz);
+    const asPacific = wallClockToDbString(`${dueDate}T${input.remindTimeOfDay}`, tz);
     remindTimeOfDay = asPacific.split(' ')[1].slice(0, 5);
   }
 
@@ -439,7 +439,7 @@ export async function createTask(
   // updateTask's schedule uses, so the two can't disagree about what "due
   // Friday" sorts as.
   const dueDatetime = details.dueDate
-    ? browserDatetimeToServerDbString(
+    ? wallClockToDbString(
         `${details.dueDate}T${details.dueTime || END_OF_DAY}`,
         tz
       )
@@ -525,7 +525,7 @@ export async function createTasksBulk(
     const isChild: boolean = parentId !== null;
 
     const dueDatetime = item.dueDate
-      ? browserDatetimeToServerDbString(`${item.dueDate}T${END_OF_DAY}`, tz)
+      ? wallClockToDbString(`${item.dueDate}T${END_OF_DAY}`, tz)
       : null;
 
     // Annotated because lastTopId is assigned from this result and also feeds
@@ -928,7 +928,7 @@ function scheduleColumns(tz: string, input: ScheduleInput) {
 
   // A day-only deadline is stored at the end of that day, so it still sorts
   // and compares against timed ones without special-casing.
-  const dueDatetime = browserDatetimeToServerDbString(
+  const dueDatetime = wallClockToDbString(
     `${input.dueDate}T${input.dueTime ?? END_OF_DAY}`,
     tz
   );

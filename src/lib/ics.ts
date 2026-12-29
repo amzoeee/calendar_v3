@@ -1,4 +1,4 @@
-import { instantForWallClock, dbStringToUtcMillis, dateToServerDbString, dayStrOfInstant, SERVER_TIMEZONE } from './timezone';
+import { instantForWallClock, dbStringToUtcMillis, dateToDbString, dayStrOfInstant, DEFAULT_TIMEZONE } from './timezone';
 
 export interface ParsedIcsEvent {
   title: string;
@@ -77,7 +77,7 @@ function formatIcsUtcTimestamp(d: Date): string {
 // `browserTimeZone` is the importing user's browser timezone, used only for
 // values that carry no explicit zone info (a bare "floating" DTSTART/DTEND,
 // or an all-day date) — an explicit TZID or trailing 'Z' always wins.
-export function parseIcsContent(icsContent: string, browserTimeZone: string = SERVER_TIMEZONE): ParsedIcsEvent[] {
+export function parseIcsContent(icsContent: string, browserTimeZone: string = DEFAULT_TIMEZONE): ParsedIcsEvent[] {
   const lines = unfoldIcs(icsContent);
   const events: ParsedIcsEvent[] = [];
 
@@ -120,8 +120,8 @@ export function parseIcsContent(icsContent: string, browserTimeZone: string = SE
         events.push({
           title,
           description,
-          start_datetime: dateToServerDbString(startDt),
-          end_datetime: dateToServerDbString(endDt),
+          start_datetime: dateToDbString(startDt),
+          end_datetime: dateToDbString(endDt),
           rrule: currentEvent.rrule || null,
         });
       }
@@ -236,7 +236,7 @@ export function generateIcs(
       if (requestedStartMs > startMs) {
         // Adjust start to the requested day, keeping the same Pacific hour/minute.
         const [, masterTime] = master.startDatetime.split(' ');
-        const requestedDayStr = dayStrOfInstant(requestedStartMs, SERVER_TIMEZONE);
+        const requestedDayStr = dayStrOfInstant(requestedStartMs, DEFAULT_TIMEZONE);
         const duration = endMs - startMs;
         startMs = dbStringToUtcMillis(`${requestedDayStr} ${masterTime}`);
         endMs = startMs + duration;
@@ -262,7 +262,7 @@ export function generateIcs(
         // a UTC DATE-TIME rather than a bare DATE.
         const untilDayStr = dayStrOfInstant(
           dbStringToUtcMillis(`${endDate} 00:00:00`) + 24 * 60 * 60 * 1000,
-          SERVER_TIMEZONE
+          DEFAULT_TIMEZONE
         );
         const untilMs = dbStringToUtcMillis(`${untilDayStr} 23:59:59`);
         const untilStr = formatIcsUtcTimestamp(new Date(untilMs));

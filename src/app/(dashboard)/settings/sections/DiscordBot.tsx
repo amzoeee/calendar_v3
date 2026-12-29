@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Select from '@/app/components/Select';
 import { linkDiscordAction, setDiscordLinkTimeZoneAction, unlinkDiscordAction } from '@/features/import/server/actions';
-import { getBrowserTimeZone, SERVER_TIMEZONE, timeZoneOptions } from '@/lib/timezone';
+import { getBrowserTimeZone, DEFAULT_TIMEZONE, timeZoneOptions } from '@/lib/timezone';
 import { ConnectionRow, ErrorText, FIELD, Field, FieldRow, Group, ResultBanner, SELECT } from '../controls';
 
 export interface DiscordLinkView {
@@ -78,7 +78,7 @@ export default function DiscordBot({ links }: { links: DiscordLinkView[] }) {
 
   // A link without a zone is read in the server's, so that's what it shows.
   const zoneOptions = useMemo(
-    () => timeZoneOptions(links.map((link) => link.timeZone ?? SERVER_TIMEZONE)),
+    () => timeZoneOptions(links.map((link) => link.timeZone ?? DEFAULT_TIMEZONE)),
     [links],
   );
 
@@ -100,7 +100,7 @@ export default function DiscordBot({ links }: { links: DiscordLinkView[] }) {
               <ConnectionRow key={link.discordUserId} name={name}>
                 <div className="w-47">
                   <Select
-                    value={link.timeZone ?? SERVER_TIMEZONE}
+                    value={link.timeZone ?? DEFAULT_TIMEZONE}
                     options={zoneOptions}
                     onChange={(zone) => handleZoneChange(link.discordUserId, zone)}
                     aria-label={`Timezone for ${name}`}

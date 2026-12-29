@@ -1,4 +1,4 @@
-import { pacificDbStringToDate } from '@/lib/timezone';
+import { dbStringToDate } from '@/lib/timezone';
 import type { EventMatch, SearchPage, TagMatch } from './types';
 
 export type ResultRow = { kind: 'tag'; tag: TagMatch } | { kind: 'event'; event: EventMatch; start: Date };
@@ -18,7 +18,7 @@ export function resultSections({ tags, events }: SearchPage): ResultSection[] {
   if (tags.length) sections.push({ label: 'Tags', from: 0, rows: tags.map((tag) => ({ kind: 'tag', tag })) });
 
   events.forEach((event, i) => {
-    const start = pacificDbStringToDate(event.startDatetime);
+    const start = dbStringToDate(event.startDatetime);
     const label = monthLabel(start);
     if (sections.at(-1)?.label !== label) sections.push({ label, from: tags.length + i, rows: [] });
     sections.at(-1)!.rows.push({ kind: 'event', event, start });

@@ -7,10 +7,10 @@
 import {
   shiftDateStr,
   dbStringToUtcMillis,
-  dateToServerDbString,
+  dateToDbString,
   convertDbString,
-  browserDatetimeToServerDbString,
-  SERVER_TIMEZONE,
+  wallClockToDbString,
+  DEFAULT_TIMEZONE,
 } from './timezone';
 
 /** A date-only deadline is stored at the end of its day so it still sorts. */
@@ -87,11 +87,11 @@ export function splitOffset(offset: number, units: RemindUnit[]): { amount: numb
  * maps back onto the deadline's local date.
  */
 export function localRemindTime(pacificTime: string, dueDatetime: string, timeZone: string): string {
-  const localDue = convertDbString(dueDatetime, SERVER_TIMEZONE, timeZone).slice(0, 10);
+  const localDue = convertDbString(dueDatetime, DEFAULT_TIMEZONE, timeZone).slice(0, 10);
   for (const shift of [0, -1, 1]) {
     const local = convertDbString(
       `${shiftDateStr(localDue, shift)} ${pacificTime}:00`,
-      SERVER_TIMEZONE,
+      DEFAULT_TIMEZONE,
       timeZone
     );
     if (local.startsWith(localDue)) return local.slice(11, 16);
@@ -124,9 +124,9 @@ export function computeRemindAt(
   if (!dueDatetime) return null;
 
   if (offsetDays != null && timeOfDay) {
-    const localDue = convertDbString(dueDatetime, SERVER_TIMEZONE, timeZone).slice(0, 10);
+    const localDue = convertDbString(dueDatetime, DEFAULT_TIMEZONE, timeZone).slice(0, 10);
     const localTime = localRemindTime(timeOfDay, dueDatetime, timeZone);
-    return browserDatetimeToServerDbString(
+    return wallClockToDbString(
       `${shiftDateStr(localDue, -offsetDays)}T${localTime}`,
       timeZone
     );
@@ -134,7 +134,7 @@ export function computeRemindAt(
 
   if (offsetMinutes != null) {
     const ms = dbStringToUtcMillis(dueDatetime) - offsetMinutes * 60_000;
-    return dateToServerDbString(new Date(ms));
+    return dateToDbString(new Date(ms));
   }
 
   return null;

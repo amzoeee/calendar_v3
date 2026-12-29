@@ -21,7 +21,7 @@ import {
 import type { TaskActor } from '@/features/tasks/server/events';
 import type { McpCaller } from '@/lib/mcp-tokens';
 import { localRemindTime, repeatLabel } from '@/lib/taskSchedule';
-import { convertDbString, dateStrInTimeZone, dateToServerDbString, dbStringToUtcMillis, SERVER_TIMEZONE } from '@/lib/timezone';
+import { convertDbString, dateStrInTimeZone, dateToDbString, dbStringToUtcMillis, DEFAULT_TIMEZONE } from '@/lib/timezone';
 import type { UsageName } from '@/lib/usage-catalog';
 import type { ToolResult } from './server';
 import { formatToolTime, parseToolTime } from './time';
@@ -97,7 +97,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   const tz = () => caller.timeZone;
   const changed = () => revalidatePath('/tasks', 'layout');
 
-  const localOf = (dbString: string) => convertDbString(dbString, SERVER_TIMEZONE, tz());
+  const localOf = (dbString: string) => convertDbString(dbString, DEFAULT_TIMEZONE, tz());
 
   function isOverdue(r: Pick<TaskRow, 'completedAt' | 'dueDatetime' | 'dueHasTime'>, nowDb: string, today: string) {
     if (r.completedAt || !r.dueDatetime) return false;
@@ -110,7 +110,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     const tagOrder = new Map(allTags.map((t, i) => [t.id, i]));
     const tagName = new Map(allTags.map((t) => [t.id, t.name]));
     const links = await getTagsByTask(rows.map((r) => r.id));
-    const nowDb = dateToServerDbString(new Date());
+    const nowDb = dateToDbString(new Date());
     const today = dateStrInTimeZone(tz());
 
     return rows.map((r) => {
@@ -140,7 +140,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         starred: r.isStarred === 1,
         completed_at: r.completedAt ? formatToolTime(r.completedAt, tz()) : null,
         // created_at is UTC (CURRENT_TIMESTAMP), unlike the other columns.
-        created_at: r.createdAt ? formatToolTime(dateToServerDbString(new Date(`${r.createdAt.replace(' ', 'T')}Z`)), tz()) : null,
+        created_at: r.createdAt ? formatToolTime(dateToDbString(new Date(`${r.createdAt.replace(' ', 'T')}Z`)), tz()) : null,
       };
     });
   }
@@ -376,7 +376,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         .select({ completedAt: tasks.completedAt, dueDatetime: tasks.dueDatetime, dueHasTime: tasks.dueHasTime })
         .from(tasks)
         .where(and(eq(tasks.userId, userId), isNull(tasks.completedAt)));
-      const nowDb = dateToServerDbString(new Date());
+      const nowDb = dateToDbString(new Date());
       const today = dateStrInTimeZone(tz());
 
       return {

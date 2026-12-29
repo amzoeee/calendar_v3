@@ -1,9 +1,9 @@
 import {
-  browserDatetimeToServerDbString,
+  wallClockToDbString,
   convertDbString,
-  dateToServerDbString,
+  dateToDbString,
   dbStringToUtcMillis,
-  SERVER_TIMEZONE,
+  DEFAULT_TIMEZONE,
 } from '@/lib/timezone';
 
 // Tool times are ISO strings in the token's zone; the DB holds Pacific wall clock.
@@ -17,17 +17,17 @@ export function parseToolTime(input: string, timeZone: string): string {
   if (HAS_OFFSET.test(s)) {
     const ms = Date.parse(s);
     if (Number.isNaN(ms)) throw new Error(`Can't read "${input}" as a time.`);
-    return dateToServerDbString(new Date(ms));
+    return dateToDbString(new Date(ms));
   }
   const m = WALL_CLOCK.exec(s);
   if (!m) throw new Error(`Can't read "${input}" as a time. Use YYYY-MM-DDTHH:MM or YYYY-MM-DD.`);
-  return browserDatetimeToServerDbString(`${m[1]}T${m[2] ?? '00:00'}`, timeZone);
+  return wallClockToDbString(`${m[1]}T${m[2] ?? '00:00'}`, timeZone);
 }
 
 /** A DB string as `YYYY-MM-DDTHH:MM±HH:MM` in `timeZone`. */
 export function formatToolTime(dbString: string, timeZone: string): string {
   const ms = dbStringToUtcMillis(dbString);
-  const local = convertDbString(dbString, SERVER_TIMEZONE, timeZone);
+  const local = convertDbString(dbString, DEFAULT_TIMEZONE, timeZone);
   const [date, time] = local.split(' ');
   const [y, mo, d] = date.split('-').map(Number);
   const [h, mi, sec] = time.split(':').map(Number);
@@ -41,7 +41,7 @@ export function formatToolTime(dbString: string, timeZone: string): string {
 export function nowContext(timeZone: string) {
   const now = new Date();
   return {
-    now: formatToolTime(dateToServerDbString(now), timeZone),
+    now: formatToolTime(dateToDbString(now), timeZone),
     weekday: now.toLocaleDateString('en-US', { weekday: 'long', timeZone }),
     timezone: timeZone,
   };

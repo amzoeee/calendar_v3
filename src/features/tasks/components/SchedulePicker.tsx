@@ -4,7 +4,7 @@ import { chip } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { type TaskRow } from '@/lib/tasks';
 import {
-  pacificDbStringToDate,
+  dbStringToDate,
   formatDateInputValue,
   formatTimeInputValue,
   getBrowserTimeZone,
@@ -39,7 +39,7 @@ export default function SchedulePicker({
   }) => void;
 }) {
   const [asap, setAsap] = useState(task.dueAsap === 1);
-  const initialDue = task.dueDatetime ? pacificDbStringToDate(task.dueDatetime) : null;
+  const initialDue = task.dueDatetime ? dbStringToDate(task.dueDatetime) : null;
   const [dueDate, setDueDate] = useState(initialDue ? formatDateInputValue(initialDue) : '');
   const [dueTime, setDueTime] = useState(
     initialDue && task.dueHasTime ? formatTimeInputValue(initialDue) : ''

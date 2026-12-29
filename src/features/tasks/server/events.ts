@@ -5,7 +5,7 @@
 import { db } from '@/db';
 import { taskBoards, taskEvents, tasks, taskTags, tags, TASK_EVENT_KINDS, type TaskEventSnapshot } from '@/db/schema';
 import { and, eq, inArray } from 'drizzle-orm';
-import { dateToServerDbString } from '@/lib/timezone';
+import { dateToDbString } from '@/lib/timezone';
 import { displayTitle } from '@/lib/taskSchedule';
 
 export type TaskEventKind = (typeof TASK_EVENT_KINDS)[number];
@@ -59,7 +59,7 @@ export async function taskEventSnapshots(userId: number, ids: number[]): Promise
 
 async function insertEvents(userId: number, snapshots: Map<number, TaskEventSnapshot>, kind: TaskEventKind, actor: TaskActor) {
   if (snapshots.size === 0) return;
-  const at = dateToServerDbString(new Date());
+  const at = dateToDbString(new Date());
   await db.insert(taskEvents).values(
     [...snapshots].map(([taskId, snapshot]) => ({
       userId,

@@ -6,7 +6,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { deleteRecurringSeries, updateRecurringSeries } from '@/lib/recurring';
-import { browserDatetimeToServerDbString, addHoursToDbString } from '@/lib/timezone';
+import { wallClockToDbString, addHoursToDbString } from '@/lib/timezone';
 import { replaceInTitle, retitleKeepingBrackets } from '@/lib/titleParts';
 import { track } from '@/lib/usage';
 import { dropStagesIfNothingPending, type StageRow } from '@/lib/discord-markers';
@@ -29,8 +29,8 @@ export async function addEventAction(data: {
 
   // Convert HTML local date+time inputs (entered in the browser's timezone) to
   // DB format (YYYY-MM-DD HH:MM:SS) in the server's timezone (Pacific).
-  const startStr = browserDatetimeToServerDbString(data.startDatetime, data.timeZone);
-  let endStr = browserDatetimeToServerDbString(data.endDatetime, data.timeZone);
+  const startStr = wallClockToDbString(data.startDatetime, data.timeZone);
+  let endStr = wallClockToDbString(data.endDatetime, data.timeZone);
 
   if (endStr <= startStr) {
     endStr = addHoursToDbString(startStr, 1); // default 1 hour
@@ -65,8 +65,8 @@ export async function updateEventAction(
   const description = data.description || '';
   const tag = data.tag || null;
 
-  const startStr = browserDatetimeToServerDbString(data.startDatetime, data.timeZone);
-  let endStr = browserDatetimeToServerDbString(data.endDatetime, data.timeZone);
+  const startStr = wallClockToDbString(data.startDatetime, data.timeZone);
+  let endStr = wallClockToDbString(data.endDatetime, data.timeZone);
 
   if (endStr <= startStr) {
     endStr = addHoursToDbString(startStr, 1);

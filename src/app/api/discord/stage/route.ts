@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { isAuthorizedBotRequest, resolveLinkedUser } from '@/lib/discord-link';
 import { parseLogText, stageLogForUser } from '@/lib/discord-log';
 import { recordStage } from '@/lib/discord-markers';
-import { dayStrOfInstant, dbStringToUtcMillis, SERVER_TIMEZONE } from '@/lib/timezone';
+import { dayStrOfInstant, dbStringToUtcMillis, DEFAULT_TIMEZONE } from '@/lib/timezone';
 
 // Called by the bot's /fetch with the log text it scraped out of a channel.
 // Everything lands as pending, exactly like a pasted log — nothing reaches the
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
   // Discord exposes no timezone, so the link carries the one from the browser
   // that established it. Links made before that was recorded read as the
   // server's zone, which is what the whole app did until now.
-  const timeZone = link.timeZone || SERVER_TIMEZONE;
+  const timeZone = link.timeZone || DEFAULT_TIMEZONE;
   const fallbackDate = Number.isNaN(fallbackAt) ? null : dayStrOfInstant(fallbackAt, timeZone);
 
   const markerAt = Number.isNaN(fallbackAt) ? null : fallbackAt;

@@ -3,7 +3,7 @@ import { clockLabel, clockRangeLabel } from '@/lib/clockLabel';
 // The server (and the DB) always stores/interprets wall-clock strings as Pacific time.
 // Browsers can be in any timezone, so form input needs to be converted from the
 // browser's timezone to Pacific before it's treated as the app's "local" time.
-export const SERVER_TIMEZONE = 'America/Los_Angeles';
+export const DEFAULT_TIMEZONE = 'America/Los_Angeles';
 
 // Constructing an Intl.DateTimeFormat is expensive — it dominated the cost of
 // every date conversion here, and the calendar views convert two dates per
@@ -81,9 +81,9 @@ function utcMillisToDbString(utcMillis: number, timeZone: string): string {
 // Convert a "YYYY-MM-DDTHH:MM" value from a <input type="date">/<input type="time">
 // pair, entered in `browserTimeZone`, into a "YYYY-MM-DD HH:MM:SS" string in the
 // server's timezone (Pacific), suitable for storage in the DB.
-export function browserDatetimeToServerDbString(dateTimeLocal: string, browserTimeZone: string): string {
-  const utcMillis = zonedDatetimeToUtcMillis(dateTimeLocal, browserTimeZone || SERVER_TIMEZONE);
-  return utcMillisToDbString(utcMillis, SERVER_TIMEZONE);
+export function wallClockToDbString(dateTimeLocal: string, browserTimeZone: string): string {
+  const utcMillis = zonedDatetimeToUtcMillis(dateTimeLocal, browserTimeZone || DEFAULT_TIMEZONE);
+  return utcMillisToDbString(utcMillis, DEFAULT_TIMEZONE);
 }
 
 // Convert a "YYYY-MM-DD HH:MM:SS" DB string (stored in `fromTimeZone`) into the
@@ -95,7 +95,7 @@ export function convertDbString(dbString: string, fromTimeZone: string, toTimeZo
 }
 
 // UTC instant (ms) that a Pacific-stored "YYYY-MM-DD HH:MM:SS" DB string refers to.
-export function dbStringToUtcMillis(dbString: string, fromTimeZone: string = SERVER_TIMEZONE): number {
+export function dbStringToUtcMillis(dbString: string, fromTimeZone: string = DEFAULT_TIMEZONE): number {
   const dateTimeLocal = dbString.replace(' ', 'T');
   return zonedDatetimeToUtcMillis(dateTimeLocal, fromTimeZone);
 }
@@ -115,15 +115,15 @@ export function dayStrOfInstant(ms: number, timeZone: string): string {
 // (getHours/getDate/toLocaleTimeString/...) always report the *host's* local
 // time, calling this in the browser and using those getters on the result
 // automatically displays the event in the viewer's own timezone.
-export function pacificDbStringToDate(dbString: string): Date {
-  return new Date(dbStringToUtcMillis(dbString, SERVER_TIMEZONE));
+export function dbStringToDate(dbString: string): Date {
+  return new Date(dbStringToUtcMillis(dbString, DEFAULT_TIMEZONE));
 }
 
 // Format a real Date instant as a "YYYY-MM-DD HH:MM:SS" Pacific DB string.
 // Unlike calling .getHours() etc. directly, this is correct regardless of
 // what timezone the server host's own clock happens to be set to.
-export function dateToServerDbString(d: Date): string {
-  return utcMillisToDbString(d.getTime(), SERVER_TIMEZONE);
+export function dateToDbString(d: Date): string {
+  return utcMillisToDbString(d.getTime(), DEFAULT_TIMEZONE);
 }
 
 // Add N calendar days to a "YYYY-MM-DD" string. Pure calendar arithmetic —
@@ -147,7 +147,7 @@ export function getBrowserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
-    return SERVER_TIMEZONE;
+    return DEFAULT_TIMEZONE;
   }
 }
 

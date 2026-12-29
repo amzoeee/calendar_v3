@@ -5,7 +5,7 @@ import {
   formatDateInputValue,
   formatEventTimeRange,
   formatTimeInputValue,
-  pacificDbStringToDate,
+  dbStringToDate,
 } from '@/lib/timezone';
 import { eventTagColor, type SubtagDisplay } from '@/lib/tags';
 
@@ -41,8 +41,8 @@ export function positionEventsForDay(
   const processed: PositionedEvent[] = [];
 
   for (const ev of events) {
-    const startDt = pacificDbStringToDate(ev.startDatetime);
-    const endDt = pacificDbStringToDate(ev.endDatetime);
+    const startDt = dbStringToDate(ev.startDatetime);
+    const endDt = dbStringToDate(ev.endDatetime);
 
     const clippedStart = Math.max(startDt.getTime(), dayStart);
     const clippedEnd = Math.min(endDt.getTime(), dayEnd);
