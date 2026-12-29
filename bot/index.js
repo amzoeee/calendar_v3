@@ -966,7 +966,7 @@ async function handleChannelAccess(interaction) {
   }
   if (!botCanManage(channel)) {
     await interaction.editReply(
-      "i can't edit this channel's permissions — give my role **Manage Permissions** (Manage Roles) on this channel first",
+      "can't edit this channel's perms - need **Manage Permissions** in this channel or **Manage Roles** server-wide",
     );
     return;
   }
@@ -1002,7 +1002,7 @@ async function handleChannelAccessComponent(interaction) {
     await interaction
       .editReply({
         content:
-          "i can't edit this channel's permissions anymore — give my role **Manage Permissions** (Manage Roles) on this channel and run `/channel-access` again",
+          "can't edit this channel's perms - need **Manage Permissions** in this channel or **Manage Roles** server-wide, then run `/channel-access` again",
         components: [],
       })
       .catch(() => {});

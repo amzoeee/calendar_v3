@@ -37,14 +37,14 @@ function accessSummary({ everyoneHidden, everyoneSees = !everyoneHidden, allowed
   const lines = [];
   lines.push(
     everyoneHidden
-      ? "🔒 **hidden from @everyone** — only you, me, admins and whoever it's shared with can see it"
+      ? "🔒 **hidden from @everyone** — only you, the bot, admins and whoever it's shared with can see it"
       : everyoneSees
         ? '🌐 **@everyone can see this channel**'
         : '🌐 **not hidden from @everyone** — anyone whose server role lets them see channels can see it',
   );
   if (allowed.length > 0) lines.push(`shared with: ${shorten(allowed, 10)}`);
   if (denied.length > 0) lines.push(`blocked: ${shorten(denied, 10)}`);
-  lines.push('', "-# server admins can always see every channel — that's discord's rule, not mine");
+  lines.push('', "-# server admins can always see every channel");
   return lines.join('\n');
 }
 
@@ -84,8 +84,8 @@ function seeLine(addMentions, removeMentions) {
 function failedLine(mentions) {
   if (mentions.length === 0) return '';
   return (
-    `\n⚠️ couldn't change ${shorten(mentions)}, there may be a permission in that entry i don't have, ` +
-    'try giving my role **Manage Permissions** on this channel itself'
+    `\n⚠️ couldn't change ${shorten(mentions)}, that entry may include a permission the bot doesn't have, ` +
+    'try giving it **Manage Permissions** in this channel'
   );
 }
 
@@ -101,7 +101,7 @@ function hideLine(addMentions, removeMentions, skippedCount = 0) {
   if (addMentions.length > 0) parts.push(`🚫 blocked ${shorten(addMentions)} — they can't see this channel anymore`);
   if (removeMentions.length > 0) parts.push(`unblocked ${shorten(removeMentions)}`);
   if (skippedCount > 0) {
-    parts.push("(you and i can't be blocked — you'd lock yourself out, and /fetch has to read this channel)");
+    parts.push("(you and the bot can't be blocked — you'd lock yourself out, and /fetch has to read this channel)");
   }
   if (parts.length === 0) return "\n\nno change — that's the same list as before";
   return `\n\n${parts.join('\n')}`;
@@ -118,7 +118,7 @@ function adminNote(adminNames) {
   const verb = adminNames.length === 1 ? 'is a server admin' : 'are server admins';
   return (
     `\n${who} ${verb} — discord shows admins every channel no matter what. ` +
-    'i also can\'t mute it for them (muting is personal), but they can right-click the channel → notification settings → mute it themselves.'
+    'muting is personal so it can\'t be done for them, but they can right-click the channel → notification settings → mute it themselves.'
   );
 }
 
