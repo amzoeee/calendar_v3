@@ -72,7 +72,7 @@ function IcsImport({ tags }: { tags: SettingsTag[] }) {
               />
             </div>
           </Field>
-          <Field label="Tag">
+          <Field label="Tag" half>
             <TagSelect tags={tags} value={tag} onChange={setTag} name="import_tag" className={SELECT} />
           </Field>
           <button type="submit" className={BUTTON}>
@@ -142,7 +142,7 @@ function IcsExport({ tags }: { tags: SettingsTag[] }) {
         <Field label="From (optional)" htmlFor="export-from">
           <DateInput id="export-from" value={from} onChange={setFrom} className={FIELD} />
         </Field>
-        <Field label="To (optional)" htmlFor="export-to">
+        <Field label="To (optional)" htmlFor="export-to" half>
           <DateInput id="export-to" value={to} onChange={setTo} className={FIELD} />
         </Field>
         <button type="button" onClick={handleExport} disabled={selected.size === 0} className={BUTTON}>

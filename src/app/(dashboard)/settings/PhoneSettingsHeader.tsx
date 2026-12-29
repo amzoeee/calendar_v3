@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { PHONE_ICON_BUTTON, PHONE_TITLE } from '@/app/components/phone/styles';
 
@@ -11,7 +11,7 @@ export default function PhoneSettingsHeader() {
   return (
     <header className="md:hidden shrink-0 h-13 flex items-center gap-1 px-1.5">
       <button type="button" onClick={back} aria-label="Back" className={PHONE_ICON_BUTTON}>
-        <ArrowLeft className="h-5 w-5" />
+        <ChevronLeft className="h-5.5 w-5.5" />
       </button>
       <h1 className={PHONE_TITLE}>Settings</h1>
     </header>

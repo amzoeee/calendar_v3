@@ -56,7 +56,7 @@ function PasswordForm() {
       <form onSubmit={handleSubmit}>
         <FieldRow>
           {inputs.map(({ id, label, value, set, autoComplete }) => (
-            <Field key={id} label={label} htmlFor={id}>
+            <Field key={id} label={label} htmlFor={id} half>
               <input
                 id={id}
                 type="password"

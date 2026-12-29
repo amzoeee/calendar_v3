@@ -60,14 +60,29 @@ export function SettingRow({ label, htmlFor, children }: { label: string; htmlFo
   );
 }
 
-/** Fields side by side with their button at the end; stacked on phones. */
+/** Fields side by side with their button at the end. On phones a field takes the whole line unless it's `half`. */
 export function FieldRow({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col sm:flex-row sm:items-end gap-3">{children}</div>;
+  return (
+    <div className="flex max-sm:flex-wrap items-end gap-3 max-sm:*:data-[field=full]:basis-full max-sm:*:data-[field=half]:basis-[34%]">
+      {children}
+    </div>
+  );
 }
 
-export function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
+export function Field({
+  label,
+  htmlFor,
+  half = false,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  /** Shares its line with the next field or button on phones. */
+  half?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+    <div data-field={half ? 'half' : 'full'} className="flex-1 min-w-0 flex flex-col gap-1.5">
       <label className="block text-[13px] text-muted-foreground" htmlFor={htmlFor}>
         {label}
       </label>
