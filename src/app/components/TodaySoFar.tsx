@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { usePathname, useRouter } from 'next/navigation';
 import type { EventRowLike } from '@/features/events/positionEvents';
 import { useTodaySummary, type TagRows } from '@/features/today/useTodaySummary';
@@ -42,7 +43,7 @@ export default function TodaySoFar({ events, tags, subtagDisplay }: { events: Ev
         <button
           type="button"
           onClick={() => logGap(gap.startMin)}
-          className="w-full h-9 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary transition cursor-pointer"
+          className={`${button('secondary')} w-full`}
         >
           Log {clockLabel(gap.startMin)} to now
         </button>

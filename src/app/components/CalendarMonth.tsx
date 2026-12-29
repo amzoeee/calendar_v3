@@ -1,5 +1,6 @@
 'use client';
 
+import { iconButton } from '@/app/components/buttonStyles';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DEFAULT_WEEK_START, weekdayOrder, type WeekStart } from '@/lib/week';
@@ -169,7 +170,7 @@ export default function CalendarMonth({
           onClick={togglePicker}
           aria-label="Choose month and year"
           aria-expanded={pickerOpen}
-          className={`${s.header} -ml-0.5 mr-auto font-semibold text-foreground select-none rounded px-1.5 py-0.5 hover:bg-muted transition cursor-pointer`}
+          className={`${s.header} -ml-0.5 mr-auto font-semibold text-foreground select-none rounded-lg px-1.5 py-0.5 hover:bg-muted transition cursor-pointer`}
         >
           {monthLabel}
         </button>
@@ -177,7 +178,7 @@ export default function CalendarMonth({
           type="button"
           onClick={() => goMonth(-1)}
           aria-label="Previous month"
-          className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+          className={iconButton('sm')}
         >
           <ChevronLeft className={s.chevron} />
         </button>
@@ -185,7 +186,7 @@ export default function CalendarMonth({
           type="button"
           onClick={() => goMonth(1)}
           aria-label="Next month"
-          className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+          className={iconButton('sm')}
         >
           <ChevronRight className={s.chevron} />
         </button>
@@ -202,7 +203,7 @@ export default function CalendarMonth({
                 type="button"
                 onClick={() => setPickerYear((y) => y - 1)}
                 aria-label="Previous year"
-                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+                className={iconButton('sm')}
               >
                 <ChevronLeft className={s.chevron} />
               </button>
@@ -211,7 +212,7 @@ export default function CalendarMonth({
                 type="button"
                 onClick={() => setPickerYear((y) => y + 1)}
                 aria-label="Next year"
-                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+                className={iconButton('sm')}
               >
                 <ChevronRight className={s.chevron} />
               </button>
@@ -229,7 +230,7 @@ export default function CalendarMonth({
                     onClick={() => pickMonth(i)}
                     aria-label={`${m} ${pickerYear}`}
                     aria-current={isShown ? 'date' : undefined}
-                    className={`${s.month} rounded font-medium transition cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                    className={`${s.month} rounded-lg font-medium transition cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
                       isThisMonth
                         ? 'bg-primary text-primary-foreground'
                         : isShown

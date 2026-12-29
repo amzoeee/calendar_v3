@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useRouter } from 'next/navigation';
 import DateInput from './DateInput';
 import { useLogImport } from '@/features/import/useLogImport';
@@ -39,7 +40,7 @@ export default function ImportLogPanel() {
         type="button"
         onClick={log.send}
         disabled={!log.canSend}
-        className="w-full h-9 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:brightness-110 disabled:opacity-50 transition cursor-pointer disabled:cursor-default"
+        className={`${button('primary')} w-full`}
       >
         Send to review
       </button>

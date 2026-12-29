@@ -1,3 +1,4 @@
+import { segment, SEGMENTS } from '@/app/components/buttonStyles';
 import type { PhoneView } from './phoneView';
 
 const VIEWS: { key: PhoneView; label: string }[] = [
@@ -8,16 +9,14 @@ const VIEWS: { key: PhoneView; label: string }[] = [
 
 export default function PhoneViewSwitch({ view, onChange }: { view: PhoneView; onChange: (view: PhoneView) => void }) {
   return (
-    <div role="group" aria-label="View" className="shrink-0 flex p-0.75 rounded-[9px] bg-card border border-border">
+    <div role="group" aria-label="View" className={SEGMENTS}>
       {VIEWS.map(({ key, label }) => (
         <button
           key={key}
           type="button"
           onClick={() => onChange(key)}
           aria-pressed={view === key}
-          className={`h-7 px-2 rounded-md text-xs font-medium cursor-pointer ${
-            view === key ? 'bg-secondary text-foreground' : 'text-muted-foreground'
-          }`}
+          className={`${segment(view === key)} px-2 text-xs`}
         >
           {label}
         </button>

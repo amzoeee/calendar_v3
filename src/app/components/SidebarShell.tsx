@@ -1,5 +1,6 @@
 'use client';
 
+import { iconButton } from '@/app/components/buttonStyles';
 import { useState, type ReactNode } from 'react';
 import { PanelLeft } from 'lucide-react';
 import { SIDEBAR_COOKIE } from './sidebarState';
@@ -22,7 +23,7 @@ export default function SidebarShell({ initialCollapsed, footer, children }: { i
       className={`group/sidebar hidden md:flex flex-col shrink-0 bg-sidebar border-r border-border ${collapsed ? 'w-17' : 'w-66'}`}
     >
       <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className={`h-16 flex items-center ${collapsed ? 'justify-center' : 'justify-between pl-6 pr-4'}`}>
+        <div className={`h-16 flex items-center ${collapsed ? 'justify-center' : 'justify-between pl-6 pr-3.5'}`}>
           {!collapsed && <span className="text-lg font-semibold tracking-tight text-foreground">trackurtime</span>}
           <button
             type="button"
@@ -30,7 +31,7 @@ export default function SidebarShell({ initialCollapsed, footer, children }: { i
             aria-label={label}
             aria-expanded={!collapsed}
             title={label}
-            className="h-8 w-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition cursor-pointer"
+            className={iconButton()}
           >
             <PanelLeft className="h-[18px] w-[18px]" />
           </button>

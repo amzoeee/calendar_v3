@@ -1,5 +1,6 @@
 'use client';
 
+import { segment, SEGMENTS } from '@/app/components/buttonStyles';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { CALENDAR_VIEW_COOKIE, calendarHref, type CalendarView } from './calendarView';
@@ -16,15 +17,13 @@ export default function CalendarViewSwitch({ active, date }: { active: CalendarV
   }, [active]);
 
   return (
-    <div className="hidden md:flex items-center gap-0.5 p-0.5 bg-card border border-border rounded-lg">
+    <div className={`${SEGMENTS} max-md:hidden`}>
       {VIEWS.map(({ key, label }) => (
         <Link
           key={key}
           href={calendarHref(key, date)}
           aria-current={active === key ? 'page' : undefined}
-          className={`px-3 py-1 text-sm font-medium rounded-md transition ${
-            active === key ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground'
-          }`}
+          className={`${segment(active === key)} px-3 text-sm`}
         >
           {label}
         </Link>

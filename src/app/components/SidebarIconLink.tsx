@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { SIDEBAR_ICON_BUTTON } from './sidebarStyles';
+import { iconButton } from './buttonStyles';
 
 /** An icon link in the sidebar's footer, lit while its page is open. */
 export default function SidebarIconLink({ href, label, children }: { href: string; label: string; children: ReactNode }) {
@@ -14,7 +14,7 @@ export default function SidebarIconLink({ href, label, children }: { href: strin
       aria-label={label}
       title={label}
       aria-current={active ? 'page' : undefined}
-      className={`${SIDEBAR_ICON_BUTTON} ${active ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+      className={`${iconButton('md', active ? 'strong' : 'quiet')} ${active ? 'bg-secondary' : ''}`}
     >
       {children}
     </Link>

@@ -34,7 +34,7 @@ import {
   Shield,
 } from 'lucide-react';
 import SidebarIconLink from '@/app/components/SidebarIconLink';
-import { SIDEBAR_ICON_BUTTON } from '@/app/components/sidebarStyles';
+import { iconButton } from '@/app/components/buttonStyles';
 import { logoutAction } from '@/features/auth/server/actions';
 
 interface DashboardLayoutProps {
@@ -121,7 +121,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
               <Settings className="h-[18px] w-[18px]" />
             </SidebarIconLink>
             <form action={logoutAction}>
-              <button type="submit" aria-label="Sign out" title="Sign out" className={`${SIDEBAR_ICON_BUTTON} text-muted-foreground cursor-pointer`}>
+              <button type="submit" aria-label="Sign out" title="Sign out" className={iconButton()}>
                 <LogOut className="h-[18px] w-[18px]" />
               </button>
             </form>

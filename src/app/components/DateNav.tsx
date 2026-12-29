@@ -1,6 +1,7 @@
+import { button, iconButton } from '@/app/components/buttonStyles';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-const ARROW = 'p-2 rounded-lg hover:bg-secondary text-foreground transition cursor-pointer';
+const ARROW = iconButton('md', 'strong');
 
 /** Today, previous and next, for PageHeader. `unit` names what the arrows move by. */
 export default function DateNav({ unit, onToday, onPage }: { unit: string; onToday: () => void; onPage: (n: 1 | -1) => void }) {
@@ -9,7 +10,7 @@ export default function DateNav({ unit, onToday, onPage }: { unit: string; onTod
       <button
         type="button"
         onClick={onToday}
-        className="h-9 px-3 mr-1 rounded-lg bg-card border border-border text-sm font-medium hover:bg-secondary transition cursor-pointer"
+        className={`${button('secondary')} mr-1`}
       >
         Today
       </button>

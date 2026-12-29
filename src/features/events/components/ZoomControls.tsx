@@ -1,3 +1,4 @@
+import { iconButton, segment, SEGMENTS } from '@/app/components/buttonStyles';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 
 /** Timeline zoom for the calendar header (desktop). */
@@ -11,10 +12,10 @@ export default function ZoomControls({
   resetZoom: () => void;
 }) {
   return (
-    <div className="hidden md:flex items-center gap-1.5 bg-card border border-border rounded-lg p-0.5">
+    <div className={`${SEGMENTS} max-md:hidden`}>
       <button
         onClick={() => changeZoom(-15)}
-        className="p-1 rounded hover:bg-secondary text-foreground cursor-pointer"
+        className={iconButton('sm', 'strong')}
         title="Zoom out (Cmd -)"
         aria-label="Zoom out"
       >
@@ -22,14 +23,14 @@ export default function ZoomControls({
       </button>
       <button
         onClick={resetZoom}
-        className="text-xs font-medium text-muted-foreground px-1 hover:text-foreground cursor-pointer"
+        className={`${segment(false)} px-1 text-xs`}
         title="Reset zoom (Cmd 0)"
       >
         {Math.round((zoomLevel / 60) * 100)}%
       </button>
       <button
         onClick={() => changeZoom(15)}
-        className="p-1 rounded hover:bg-secondary text-foreground cursor-pointer"
+        className={iconButton('sm', 'strong')}
         title="Zoom in (Cmd +)"
         aria-label="Zoom in"
       >
