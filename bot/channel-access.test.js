@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { accessSummary, adminNote, diffSelection, hideLine, randomRoleName, roleLine, seeLine } = createRequire(
+const { accessSummary, adminNote, diffSelection, hideLine, seeLine } = createRequire(
   import.meta.url,
 )('./channel-access.js');
 
@@ -58,9 +58,8 @@ describe('diffSelection', () => {
 });
 
 describe('seeLine', () => {
-  it('credits the viewer role when there is one', () => {
-    expect(seeLine(['<@1>'], [], 'log crew')).toContain('**log crew** role');
-    expect(seeLine(['<@1>'], [], null)).not.toContain('role');
+  it('words an addition plainly', () => {
+    expect(seeLine(['<@1>'], [])).toContain('shared with <@1>');
   });
 
   it('words a removal plainly', () => {
@@ -102,40 +101,5 @@ describe('adminNote', () => {
 
   it('points admins at muting, which only they can do', () => {
     expect(adminNote(['**a**'])).toContain('mute');
-  });
-});
-
-describe('randomRoleName', () => {
-  it('spans 000000000 through 999999999, always nine digits', () => {
-    expect(randomRoleName(() => 0)).toBe('000000000');
-    expect(randomRoleName(() => 0.000000042)).toBe('000000042');
-    expect(randomRoleName(() => 0.5)).toBe('500000000');
-    expect(randomRoleName(() => 0.999999999)).toBe('999999999');
-  });
-
-  it('uses Math.random by default and stays in range', () => {
-    for (let i = 0; i < 50; i++) {
-      expect(randomRoleName()).toMatch(/^\d{9}$/);
-    }
-  });
-});
-
-describe('roleLine', () => {
-  it('explains an auto-created role and how to rename it', () => {
-    const text = roleLine('auto', '407138256');
-    expect(text).toContain('**407138256**');
-    expect(text).toContain('random name');
-    expect(text).toContain('role-name');
-  });
-
-  it('shows a rename as old → new, or says the name already matches', () => {
-    expect(roleLine('renamed', 'new crew', 'old crew')).toContain('**old crew** → **new crew**');
-    expect(roleLine('renamed', 'log crew', 'log crew')).toContain('already called **log crew**');
-  });
-
-  it('asks for a hand when several roles could be the viewer role', () => {
-    const text = roleLine('ambiguous', 'log crew', '**a**, **b**');
-    expect(text).toContain('**a**, **b**');
-    expect(text).toContain("can't tell which");
   });
 });

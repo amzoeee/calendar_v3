@@ -28,8 +28,6 @@ const {
   adminNote,
   diffSelection,
   hideLine,
-  randomRoleName,
-  roleLine,
   seeLine,
 } = require('./channel-access');
 const { createReminders, formatLength, parseLength } = require('./remind');
@@ -161,13 +159,7 @@ const commands = [
     // or per member in Server Settings → Integrations, e.g. so each person
     // can run it in their own log channel. Overwrites only exist in guilds.
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
-    .setContexts(InteractionContextType.Guild)
-    .addStringOption((option) =>
-      option
-        .setName('role-name')
-        .setDescription("name (or rename) this channel's viewer role — allowed people get it instead of one-off entries")
-        .setMaxLength(100),
-    ),
+    .setContexts(InteractionContextType.Guild),
   remindCommand('log', "ping you in this channel whenever you go this long without logging"),
   remindCommand('fetch', 'ping you in this channel whenever you go this long without running fetch'),
 ].map((command) => command.toJSON());
@@ -896,7 +888,6 @@ const channelAccessRows = (state) => [
 /** Reads the channel's overwrites into the plain shape the UI works from. */
 function channelAccessState(channel, callerId, botId) {
   const everyoneId = channel.guild.roles.everyone.id;
-  const viewerRoleIds = new Set(viewerRolesOf(channel).map((role) => role.id));
   const allowedIds = [];
   const deniedIds = [];
   const allowed = [];
@@ -917,9 +908,7 @@ function channelAccessState(channel, callerId, botId) {
       if (overwrite.id === callerId || overwrite.id === botId) continue;
       (views ? allowedIds : deniedIds).push(overwrite.id);
       (views ? allowed : denied).push(`<@${overwrite.id}>`);
-    } else if (!viewerRoleIds.has(overwrite.id)) {
-      // The viewer role is machinery; other roles someone granted by hand
-      // still deserve a mention in the summary.
+    } else {
       (views ? allowed : denied).push(`<@&${overwrite.id}>`);
     }
   }
@@ -946,54 +935,6 @@ async function dropEmptyOverwrite(channel, id) {
   }
 }
 
-/**
- * The channel's viewer-role candidates: ordinary roles the channel grants
- * ViewChannel to. The bot keeps no state of its own, so "the viewer role" is
- * read off the channel every time — exactly one candidate means it's that
- * one; none or several and the role features stand back.
- */
-function viewerRolesOf(channel) {
-  const everyoneId = channel.guild.roles.everyone.id;
-  const roles = [];
-  for (const overwrite of channel.permissionOverwrites.cache.values()) {
-    if (overwrite.type !== OverwriteType.Role || overwrite.id === everyoneId) continue;
-    if (!overwrite.allow.has(PermissionFlagsBits.ViewChannel)) continue;
-    const role = channel.guild.roles.cache.get(overwrite.id);
-    // A managed role belongs to an integration and can't be handed out.
-    if (role && !role.managed) roles.push(role);
-  }
-  return roles;
-}
-
-/** A new role, granted view access on the channel, ready to hand out. */
-async function createViewerRole(channel, name) {
-  const role = await channel.guild.roles.create({
-    name,
-    permissions: [],
-    reason: 'viewer role created via /channel-access',
-  });
-  await channel.permissionOverwrites.edit(role, { ViewChannel: true });
-  return role;
-}
-
-/** Creates or renames the channel's viewer role; returns the line to show. */
-async function ensureViewerRole(channel, name) {
-  const roles = viewerRolesOf(channel);
-  if (roles.length > 1) {
-    return roleLine('ambiguous', name, roles.map((role) => `**${role.name}**`).join(', '));
-  }
-  if (roles.length === 1) {
-    const oldName = roles[0].name;
-    if (oldName !== name) await roles[0].setName(name, 'renamed via /channel-access');
-    return roleLine('renamed', name, oldName);
-  }
-  await createViewerRole(channel, name);
-  return roleLine('created', name);
-}
-
-const ROLE_TROUBLE =
-  "\ncouldn't touch the viewer role for some of that — my role has to sit above it in Server Settings → Roles";
-
 async function handleChannelAccess(interaction) {
   const channel = interaction.channel;
   if (!channel?.permissionOverwrites) {
@@ -1007,28 +948,9 @@ async function handleChannelAccess(interaction) {
     return;
   }
 
-  let note = '';
-  const roleName = interaction.options.getString('role-name')?.trim();
-  if (roleName) {
-    // Creating or renaming a role is a server-level act, not a channel one,
-    // so it needs the guild-wide permission, not just the channel override.
-    if (!interaction.guild.members.me.permissions.has(PermissionFlagsBits.ManageRoles)) {
-      await interaction.editReply(
-        'naming a viewer role needs me to have the server-wide **Manage Roles** permission, not just this channel\'s',
-      );
-      return;
-    }
-    try {
-      note = await ensureViewerRole(channel, roleName);
-    } catch (error) {
-      logError('/channel-access role-name', error, interaction.user.id);
-      note = ROLE_TROUBLE;
-    }
-  }
-
   const state = channelAccessState(channel, interaction.user.id, interaction.guild.members.me.id);
   await interaction.editReply({
-    content: accessSummary(state) + note,
+    content: accessSummary(state),
     components: channelAccessRows(state),
     allowedMentions: { parse: [] },
   });
@@ -1074,32 +996,6 @@ async function handleChannelAccessComponent(interaction) {
     const touched = [...add, ...remove];
     const members = touched.length > 0 ? await interaction.guild.members.fetch({ user: touched }) : new Map();
 
-    // Everyone on the "can always see it" list also holds the viewer role,
-    // the list's visible name on their profiles; the personal allow entry
-    // underneath is what the pickers read back. The first addition sets the
-    // role up by itself, named a random nine-digit number until its owner
-    // renames it; if the role can't be made (say the bot lacks the
-    // server-wide Manage Roles), the entries alone still do the job.
-    const candidates = viewerRolesOf(channel);
-    let viewerRole = candidates.length === 1 ? candidates[0] : null;
-    let autoNote = '';
-    if (action === 'see' && add.length > 0 && candidates.length === 0) {
-      try {
-        viewerRole = await createViewerRole(channel, randomRoleName());
-        autoNote = roleLine('auto', viewerRole.name);
-      } catch (error) {
-        logError('channel-access auto role', error, callerId);
-      }
-    }
-
-    let roleTrouble = false;
-    const setRole = async (member, on) => {
-      if (!viewerRole || !member || member.roles.cache.has(viewerRole.id) === on) return;
-      await member.roles[on ? 'add' : 'remove'](viewerRole, 'via /channel-access').catch(() => {
-        roleTrouble = true;
-      });
-    };
-
     for (const id of touched) {
       const member = members.get(id);
       // Someone who has left the server can still be edited by id; the
@@ -1112,16 +1008,12 @@ async function handleChannelAccessComponent(interaction) {
           // ViewChannel: true also clears a leftover deny, so adding
           // someone to this list un-hides them in the same stroke.
           await channel.permissionOverwrites.edit(target, { ViewChannel: true }, typeHint);
-          await setRole(member, true);
         } else {
           await channel.permissionOverwrites.edit(target, { ViewChannel: null }, typeHint);
           await dropEmptyOverwrite(channel, id);
-          await setRole(member, false);
         }
       } else if (adding) {
-        // Hiding beats allowing: the deny replaces any allow, role included.
         await channel.permissionOverwrites.edit(target, { ViewChannel: false }, typeHint);
-        await setRole(member, false);
       } else {
         await channel.permissionOverwrites.edit(target, { ViewChannel: null }, typeHint);
         await dropEmptyOverwrite(channel, id);
@@ -1131,7 +1023,7 @@ async function handleChannelAccessComponent(interaction) {
     const addMentions = add.map((id) => `<@${id}>`);
     const removeMentions = remove.map((id) => `<@${id}>`);
     if (action === 'see') {
-      note = seeLine(addMentions, removeMentions, viewerRole ? viewerRole.name : null);
+      note = seeLine(addMentions, removeMentions);
       if (add.length > 0 && !state.everyoneHidden) {
         note += '\n-# the channel is still public, so everyone can see it anyway — "make it private" turns your shared list into the only way in';
       }
@@ -1143,8 +1035,6 @@ async function handleChannelAccessComponent(interaction) {
         .map((member) => `**${member.displayName}**`);
       note += adminNote(admins);
     }
-    note += autoNote;
-    if (roleTrouble) note += ROLE_TROUBLE;
   }
 
   const after = channelAccessState(channel, callerId, me.id);

@@ -3,7 +3,7 @@
 // decision-making and wording, so it can be tested.
 //
 // The model: two lists, shown as pre-filled people-pickers. "can always see
-// it" (a personal allow, plus the viewer role) and "never sees it" (a
+// it" (a personal allow) and "never sees it" (a
 // personal deny — which overrides an allow, so hiding wins). Editing a
 // picker REPLACES its list: deselecting someone is how they're forgotten.
 // One button toggles the channel between open-to-the-server and
@@ -52,15 +52,10 @@ function diffSelection(currentIds, selectedIds, { callerId, botId }) {
 }
 
 /** One or two lines saying what an edit to the shared-with list did. */
-function seeLine(addMentions, removeMentions, roleName = null) {
+function seeLine(addMentions, removeMentions) {
   const parts = [];
   if (addMentions.length > 0) {
-    const list = addMentions.join(', ');
-    parts.push(
-      roleName
-        ? `✅ shared with ${list} — they got the **${roleName}** role and can see it even while it's private`
-        : `✅ shared with ${list} — they can see it even while it's private`,
-    );
+    parts.push(`✅ shared with ${addMentions.join(', ')} — they can see it even while it's private`);
   }
   if (removeMentions.length > 0) {
     parts.push(`removed ${removeMentions.join(', ')} from the shared list`);
@@ -96,44 +91,6 @@ function adminNote(adminNames) {
   );
 }
 
-/**
- * A fresh viewer role's name: a zero-padded nine-digit number, 000000000
- * through 999999999. Random so the name gives nothing away about the channel
- * or its owner until they rename it to something of their own — and long
- * enough that two channels' roles won't collide by accident. `random` is
- * injectable for tests.
- */
-function randomRoleName(random = Math.random) {
-  return String(Math.floor(random() * 1_000_000_000)).padStart(9, '0');
-}
-
-function roleLine(outcome, name, extra = null) {
-  if (outcome === 'auto') {
-    return (
-      `\n-# everyone on the shared list holds the **${name}** role — a random name so it reveals nothing. ` +
-      '`/channel-access role-name:` renames it'
-    );
-  }
-  if (outcome === 'created') {
-    return (
-      `\n\nok, made the **${name}** role — everyone on the shared list holds it, ` +
-      'and anyone holding it can see this channel'
-    );
-  }
-  if (outcome === 'renamed') {
-    return extra === name
-      ? `\n\nthe viewer role is already called **${name}**`
-      : `\n\nok, renamed the viewer role **${extra}** → **${name}**`;
-  }
-  if (outcome === 'ambiguous') {
-    return (
-      `\n\nseveral roles can see this channel (${extra}) — i can't tell which is the viewer role, ` +
-      'so tidy that up by hand first: keep one and clear the others from the channel permissions'
-    );
-  }
-  return '';
-}
-
 module.exports = {
   ACCESS_HIDE_ID,
   ACCESS_PRIVATE_ID,
@@ -144,7 +101,5 @@ module.exports = {
   adminNote,
   diffSelection,
   hideLine,
-  randomRoleName,
-  roleLine,
   seeLine,
 };
