@@ -16,6 +16,12 @@ const ACCESS_HIDE_ID = `${CHANNEL_ACCESS_PREFIX}hide`;
 const ACCESS_PRIVATE_ID = `${CHANNEL_ACCESS_PREFIX}private`;
 const ACCESS_PUBLIC_ID = `${CHANNEL_ACCESS_PREFIX}public`;
 
+/** A comma-separated list that stops at `max`, so a reply stays under Discord's 2000 characters. */
+function shorten(names, max = 5) {
+  const rest = names.length - max;
+  return names.slice(0, max).join(', ') + (rest > 0 ? ` and ${rest} more` : '');
+}
+
 /** Said when a list is longer than its picker. */
 function overflowNote(sharedCount, blockedCount) {
   if (Math.max(sharedCount, blockedCount) <= PICKER_MAX) return '';
@@ -36,8 +42,8 @@ function accessSummary({ everyoneHidden, everyoneSees = !everyoneHidden, allowed
         ? '🌐 **@everyone can see this channel**'
         : '🌐 **not hidden from @everyone** — anyone whose server role lets them see channels can see it',
   );
-  if (allowed.length > 0) lines.push(`shared with: ${allowed.join(', ')}`);
-  if (denied.length > 0) lines.push(`blocked: ${denied.join(', ')}`);
+  if (allowed.length > 0) lines.push(`shared with: ${shorten(allowed, 10)}`);
+  if (denied.length > 0) lines.push(`blocked: ${shorten(denied, 10)}`);
   lines.push('', "-# server admins can always see every channel — that's discord's rule, not mine");
   return lines.join('\n');
 }
@@ -65,10 +71,10 @@ function diffSelection(currentIds, selectedIds, { callerId, botId, shownIds = cu
 function seeLine(addMentions, removeMentions) {
   const parts = [];
   if (addMentions.length > 0) {
-    parts.push(`✅ shared with ${addMentions.join(', ')} — they can see it even while it's hidden from @everyone`);
+    parts.push(`✅ shared with ${shorten(addMentions)} — they can see it even while it's hidden from @everyone`);
   }
   if (removeMentions.length > 0) {
-    parts.push(`removed ${removeMentions.join(', ')} from the shared list`);
+    parts.push(`removed ${shorten(removeMentions)} from the shared list`);
   }
   if (parts.length === 0) return "\n\nno change — that's the same list as before";
   return `\n\n${parts.join('\n')}`;
@@ -78,7 +84,7 @@ function seeLine(addMentions, removeMentions) {
 function failedLine(mentions) {
   if (mentions.length === 0) return '';
   return (
-    `\n⚠️ couldn't change ${mentions.join(', ')}, there may be a permission in that entry i don't have, ` +
+    `\n⚠️ couldn't change ${shorten(mentions)}, there may be a permission in that entry i don't have, ` +
     'try giving my role **Manage Permissions** on this channel itself'
   );
 }
@@ -86,14 +92,14 @@ function failedLine(mentions) {
 /** For people taken off the shared list who a role still lets in. */
 function stillSeesLine(mentions) {
   if (mentions.length === 0) return '';
-  return `\n⚠️ ${mentions.join(', ')} can still see it through a role, block them to keep them out`;
+  return `\n⚠️ ${shorten(mentions)} can still see it through a role, block them to keep them out`;
 }
 
 /** The same for the blocked list. */
 function hideLine(addMentions, removeMentions, skippedCount = 0) {
   const parts = [];
-  if (addMentions.length > 0) parts.push(`🚫 blocked ${addMentions.join(', ')} — they can't see this channel anymore`);
-  if (removeMentions.length > 0) parts.push(`unblocked ${removeMentions.join(', ')}`);
+  if (addMentions.length > 0) parts.push(`🚫 blocked ${shorten(addMentions)} — they can't see this channel anymore`);
+  if (removeMentions.length > 0) parts.push(`unblocked ${shorten(removeMentions)}`);
   if (skippedCount > 0) {
     parts.push("(you and i can't be blocked — you'd lock yourself out, and /fetch has to read this channel)");
   }
@@ -108,7 +114,7 @@ function hideLine(addMentions, removeMentions, skippedCount = 0) {
  */
 function adminNote(adminNames) {
   if (adminNames.length === 0) return '';
-  const who = adminNames.join(', ');
+  const who = shorten(adminNames);
   const verb = adminNames.length === 1 ? 'is a server admin' : 'are server admins';
   return (
     `\n${who} ${verb} — discord shows admins every channel no matter what. ` +
@@ -130,5 +136,6 @@ module.exports = {
   hideLine,
   overflowNote,
   seeLine,
+  shorten,
   stillSeesLine,
 };

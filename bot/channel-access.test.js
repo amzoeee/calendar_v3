@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { accessSummary, adminNote, diffSelection, failedLine, hideLine, overflowNote, seeLine, stillSeesLine } = createRequire(
+const { accessSummary, adminNote, diffSelection, failedLine, hideLine, overflowNote, seeLine, shorten, stillSeesLine } = createRequire(
   import.meta.url,
 )('./channel-access.js');
 
@@ -85,6 +85,13 @@ describe('seeLine', () => {
 
   it('says so when nothing changed', () => {
     expect(seeLine([], [])).toContain('no change');
+  });
+});
+
+describe('shorten', () => {
+  it('stops a long list and counts the rest', () => {
+    expect(shorten(['a', 'b'], 2)).toBe('a, b');
+    expect(shorten(['a', 'b', 'c', 'd'], 2)).toBe('a, b and 2 more');
   });
 });
 
