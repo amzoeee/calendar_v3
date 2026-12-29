@@ -3,7 +3,7 @@
 import CheckMark from '@/app/components/CheckMark';
 import { MENU_ITEM } from '@/app/components/buttonStyles';
 import { type Dispatch, type SetStateAction } from 'react';
-import { Bell, Check, Star } from 'lucide-react';
+import { Bell, Star } from 'lucide-react';
 import { type TaskTag } from '../types';
 
 /**

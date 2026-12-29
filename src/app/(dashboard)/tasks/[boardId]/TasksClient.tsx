@@ -17,7 +17,6 @@ import { useSwipeNavigation } from '@/lib/useSwipeNavigation';
 import {
   Bell,
   BellOff,
-  Check,
   CornerDownRight,
   ListChecks,
   Plus,

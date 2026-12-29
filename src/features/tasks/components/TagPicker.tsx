@@ -1,8 +1,8 @@
 'use client';
 
+import CheckMark from '@/app/components/CheckMark';
 import { MENU_ITEM } from '@/app/components/buttonStyles';
 import { useState } from 'react';
-import { Check } from 'lucide-react';
 import { type TaskTag } from '../types';
 
 /**
@@ -48,13 +48,7 @@ export default function TagPicker({
               onClick={() => onChange(on ? selected.filter((x) => x !== t.id) : [...selected, t.id])}
               className={MENU_ITEM}
             >
-              <span
-                className={`h-3.5 w-3.5 shrink-0 rounded-sm border flex items-center justify-center ${
-                  on ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'
-                }`}
-              >
-                {on && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-              </span>
+              <CheckMark on={on} />
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: t.color }}
