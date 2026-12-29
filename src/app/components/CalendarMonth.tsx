@@ -163,7 +163,7 @@ export default function CalendarMonth({
   return (
     <>
       {/* Header: month + prev/next */}
-      <div className="relative flex items-center gap-1 mb-2">
+      <div className="relative flex items-center gap-1 mb-1">
         <button
           type="button"
           ref={pickerButtonRef}
