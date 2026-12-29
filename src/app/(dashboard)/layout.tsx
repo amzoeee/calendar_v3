@@ -5,7 +5,6 @@ import { events, tasks } from '@/db/schema';
 import { eq, and, sql, isNotNull, isNull, lte } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
-import Link from 'next/link';
 import MiniCalendar from '@/app/components/MiniCalendar';
 import SidebarNav from '@/app/components/SidebarNav';
 import SidebarShell from '@/app/components/SidebarShell';
@@ -34,10 +33,9 @@ import {
   Settings,
   Shield,
 } from 'lucide-react';
+import SidebarIconLink from '@/app/components/SidebarIconLink';
+import { SIDEBAR_ICON_BUTTON } from '@/app/components/sidebarStyles';
 import { logoutAction } from '@/features/auth/server/actions';
-
-const PROFILE_BUTTON =
-  'h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -115,15 +113,15 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
             </div>
             <p className="flex-1 min-w-0 ml-2 text-sm font-medium truncate group-data-[collapsed=true]/sidebar:hidden">{session.username}</p>
             {isAdmin(session.username) && (
-              <Link href="/admin" aria-label="Admin" title="Admin" className={PROFILE_BUTTON}>
+              <SidebarIconLink href="/admin" label="Admin">
                 <Shield className="h-[18px] w-[18px]" />
-              </Link>
+              </SidebarIconLink>
             )}
-            <Link href="/settings" aria-label="Settings" title="Settings" className={PROFILE_BUTTON}>
+            <SidebarIconLink href="/settings" label="Settings">
               <Settings className="h-[18px] w-[18px]" />
-            </Link>
+            </SidebarIconLink>
             <form action={logoutAction}>
-              <button type="submit" aria-label="Sign out" title="Sign out" className={`${PROFILE_BUTTON} cursor-pointer`}>
+              <button type="submit" aria-label="Sign out" title="Sign out" className={`${SIDEBAR_ICON_BUTTON} text-muted-foreground cursor-pointer`}>
                 <LogOut className="h-[18px] w-[18px]" />
               </button>
             </form>
