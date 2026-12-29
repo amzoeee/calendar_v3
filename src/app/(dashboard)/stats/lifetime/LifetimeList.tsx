@@ -1,5 +1,6 @@
 'use client';
 
+import { BARE_ICON } from '@/app/components/buttonStyles';
 import { useMemo } from 'react';
 import { Search, X } from 'lucide-react';
 import { hoursLabel, topTitles } from '@/lib/lifetime';
@@ -78,7 +79,7 @@ export default function LifetimeList({
           className="flex-1 min-w-0 bg-transparent text-[13px] placeholder:text-muted-foreground focus:outline-none"
         />
         {query && (
-          <button type="button" onClick={() => onQuery('')} aria-label="Clear search" className="text-muted-foreground hover:text-foreground cursor-pointer">
+          <button type="button" onClick={() => onQuery('')} aria-label="Clear search" className={BARE_ICON}>
             <X className="h-3.5 w-3.5" />
           </button>
         )}

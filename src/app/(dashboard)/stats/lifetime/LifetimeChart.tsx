@@ -1,5 +1,6 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DAY_START_HOUR,
@@ -432,7 +433,7 @@ export default function LifetimeChart({
       {view && (
         <button
           onClick={() => setView(null)}
-          className="absolute top-3 right-3 px-2.5 py-1 text-xs font-semibold rounded-md border border-border bg-secondary/90 text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+          className={`${button('secondary', 'sm')} absolute top-3 right-3`}
         >
           Fit all
         </button>

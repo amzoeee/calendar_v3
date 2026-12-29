@@ -1,3 +1,4 @@
+import { iconButton } from '@/app/components/buttonStyles';
 import { Eye, EyeOff } from 'lucide-react';
 import { hoursLabel } from '@/lib/lifetime';
 
@@ -51,7 +52,7 @@ export default function TagRows({
               onClick={() => onToggle(tag)}
               aria-pressed={off}
               aria-label={off ? `Show ${name}` : `Hide ${name}`}
-              className={`shrink-0 h-8.5 w-8.5 grid place-items-center text-muted-foreground hover:text-foreground cursor-pointer ${
+              className={`${iconButton()} ${
                 off ? '' : 'md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'
               }`}
             >

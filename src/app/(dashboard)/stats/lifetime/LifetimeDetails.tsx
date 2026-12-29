@@ -1,5 +1,6 @@
 'use client';
 
+import { button, chip } from '@/app/components/buttonStyles';
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -14,7 +15,6 @@ import { MonthlyBars, WeekdayBars } from './StatBars';
 import type { LifetimeModel, LifetimeTag } from './useLifetimeData';
 
 const MS_PER_DAY = 86_400_000;
-const QUIET = 'h-8 px-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:bg-card hover:text-foreground cursor-pointer';
 
 const dateLabel = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
@@ -99,13 +99,13 @@ export default function LifetimeDetails({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 -mt-1 -mx-2 mb-2">
-        <button type="button" onClick={onBack} className={`${QUIET} min-w-0 flex items-center gap-1 pl-1!`}>
+      <div className="flex items-center justify-between gap-2 -mt-1 -mx-3 mb-2">
+        <button type="button" onClick={onBack} className={`${button('quiet', 'sm')} min-w-0 pl-2!`}>
           <ChevronLeft className="h-4 w-4 shrink-0" />
           <span className="truncate">{backLabel}</span>
         </button>
         {bulkTarget && (
-          <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} className={`${QUIET} shrink-0`}>
+          <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} className={button('quiet', 'sm')}>
             Rename or retag
           </button>
         )}
@@ -124,7 +124,7 @@ export default function LifetimeDetails({
           </div>
           <Link
             href={`/calendar/${picked.date}?event=${data.ids[event!]}`}
-            className="shrink-0 h-8 px-3 flex items-center rounded-lg border border-ring/60 text-xs md:text-[13px] font-medium hover:bg-muted transition"
+            className={button('secondary', 'sm')}
           >
             Open in calendar
           </Link>
@@ -139,11 +139,7 @@ export default function LifetimeDetails({
               type="button"
               onClick={() => onPart(part === p ? null : p)}
               aria-pressed={part === p}
-              className={`h-7 px-2.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
-                part === p
-                  ? 'bg-primary/15 border-primary text-foreground'
-                  : 'bg-card border-border text-muted-foreground hover:text-foreground'
-              }`}
+              className={chip(part === p)}
             >
               {p}
             </button>
