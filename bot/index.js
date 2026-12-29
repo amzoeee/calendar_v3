@@ -159,11 +159,7 @@ const commands = [
   new SlashCommandBuilder()
     .setName('channel-access')
     .setDescription('choose who in the server can see this channel')
-    // Editing a channel's visibility is a moderation power, so it defaults to
-    // people with Manage Channels. A server admin can open it up per channel
-    // or per member in Server Settings → Integrations, e.g. so each person
-    // can run it in their own log channel. Overwrites only exist in guilds.
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    // Visible to everyone: canUseChannelAccess checks Manage Channels per channel.
     .setContexts(InteractionContextType.Guild),
   remindCommand('log', "ping you in this channel whenever you go this long without logging"),
   remindCommand('fetch', 'ping you in this channel whenever you go this long without running fetch'),
@@ -952,8 +948,18 @@ async function dropEmptyOverwrite(channel, id) {
   }
 }
 
+// memberPermissions counts the channel's own permissions, so Manage Channels on just this one is enough.
+const canUseChannelAccess = (interaction) =>
+  interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels) ?? false;
+
+const ACCESS_REFUSED = 'you need **Manage Channels** on this channel to use this';
+
 async function handleChannelAccess(interaction) {
   const channel = interaction.channel;
+  if (!canUseChannelAccess(interaction)) {
+    await interaction.editReply(ACCESS_REFUSED);
+    return;
+  }
   if (!channel?.permissionOverwrites) {
     await interaction.editReply('this only works in a regular server channel, not a thread or DM');
     return;
@@ -985,6 +991,10 @@ async function keepOwnAccess(channel, ids) {
 /** An edit to one of the /channel-access lists, or its state button. */
 async function handleChannelAccessComponent(interaction) {
   await interaction.deferUpdate();
+  if (!canUseChannelAccess(interaction)) {
+    await interaction.editReply({ content: ACCESS_REFUSED, components: [] });
+    return;
+  }
   const channel = interaction.channel;
   const me = interaction.guild?.members.me;
 
