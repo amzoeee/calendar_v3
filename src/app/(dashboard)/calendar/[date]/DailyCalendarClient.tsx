@@ -273,14 +273,14 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
               Tasks
             </div>
             <div className="flex-1 min-w-0 py-1 pr-[3px]">
-              <CalendarDayTasks date={date} tasks={tasks} />
+              <CalendarDayTasks date={date} tasks={tasks} layout="row" />
             </div>
           </div>
         )}
 
         {tasks.length > 0 && (
           <div className="md:hidden shrink-0 border-b border-border">
-            <CalendarDayTasks date={date} tasks={tasks} plain />
+            <CalendarDayTasks date={date} tasks={tasks} layout="plain" />
           </div>
         )}
 
