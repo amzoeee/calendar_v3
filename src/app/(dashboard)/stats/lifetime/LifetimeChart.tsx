@@ -194,7 +194,7 @@ export default function LifetimeChart({
       if (x < MARGIN.left + 12 || x > MARGIN.left + plotW - 12) continue;
       ctx.fillStyle = GRID;
       ctx.fillRect(x, MARGIN.top, 1, plotBottom - MARGIN.top);
-      ctx.fillStyle = dom === 1 ? textColor : labelColor;
+      ctx.fillStyle = dom === 1 && d.getMonth() === 0 ? textColor : labelColor;
       ctx.fillText(label, x, plotBottom + 6);
     }
 
