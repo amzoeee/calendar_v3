@@ -34,6 +34,26 @@ function appliedMigrationCount(): number {
 }
 
 /**
+ * Migration 0016 turned stored times from Pacific into UTC and set
+ * `user_version`. It never runs by itself on a `drizzle-kit push` database, and
+ * serving one unconverted would show every time hours off, so refuse to start.
+ */
+function assertTimesAreUtc(): void {
+  if (sqlite.pragma('user_version', { simple: true }) !== 0) return;
+  const hasTimes = ['events', 'tasks'].some(
+    (table) => tableExists(table) && sqlite.prepare(`select 1 from ${table} limit 1`).get() !== undefined,
+  );
+  if (!hasTimes) {
+    sqlite.pragma('user_version = 1');
+    return;
+  }
+  throw new Error(
+    `[db] ${sqlite.name} still stores times in Pacific, and this version reads UTC. ` +
+      'Convert it once, as described under "Converting times to UTC" in the README.',
+  );
+}
+
+/**
  * Brings the database up to the current schema on server startup.
  *
  * `new Database(path)` creates the file but nothing in it, so before this a
@@ -56,6 +76,7 @@ export function applyMigrations(): void {
         `migrations, so it was built with \`drizzle-kit push\`. Keep using ` +
         `\`npx drizzle-kit push\` to pick up schema changes.`,
     );
+    assertTimesAreUtc();
     return;
   }
 
