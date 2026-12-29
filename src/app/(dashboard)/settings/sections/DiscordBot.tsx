@@ -1,11 +1,12 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Select from '@/app/components/Select';
 import { linkDiscordAction, setDiscordLinkTimeZoneAction, unlinkDiscordAction } from '@/features/import/server/actions';
 import { getBrowserTimeZone, SERVER_TIMEZONE, timeZoneOptions } from '@/lib/timezone';
-import { BUTTON, ConnectionRow, ErrorText, FIELD, Field, FieldRow, Group, QUIET_BUTTON, ResultBanner, SELECT } from '../controls';
+import { ConnectionRow, ErrorText, FIELD, Field, FieldRow, Group, ResultBanner, SELECT } from '../controls';
 
 export interface DiscordLinkView {
   discordUserId: string;
@@ -106,7 +107,7 @@ export default function DiscordBot({ links }: { links: DiscordLinkView[] }) {
                     className={SELECT}
                   />
                 </div>
-                <button type="button" onClick={() => handleUnlink(link.discordUserId)} className={QUIET_BUTTON}>
+                <button type="button" onClick={() => handleUnlink(link.discordUserId)} className={button('quiet')}>
                   Unlink
                 </button>
               </ConnectionRow>
@@ -125,7 +126,7 @@ export default function DiscordBot({ links }: { links: DiscordLinkView[] }) {
             className={FIELD}
           />
         </Field>
-        <button type="button" onClick={handleLinkDiscord} disabled={isLinking} className={BUTTON}>
+        <button type="button" onClick={handleLinkDiscord} disabled={isLinking} className={button('secondary')}>
           {isLinking ? 'Linking…' : 'Link account'}
         </button>
       </FieldRow>

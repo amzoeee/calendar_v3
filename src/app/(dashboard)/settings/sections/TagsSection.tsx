@@ -1,5 +1,6 @@
 'use client';
 
+import { button, iconButton } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, ArchiveRestore, ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
@@ -13,7 +14,7 @@ import {
   unarchiveTagAction,
 } from '@/features/tags/server/actions';
 import { TAG_SCOPE_BADGES, tagTreeOrder } from '@/lib/tags';
-import { BUTTON, ErrorText, Section } from '../controls';
+import { ErrorText, Section } from '../controls';
 import { layoutAfterDrop, type DropSpot } from '../tagLayout';
 import type { SettingsTag } from '../types';
 import TagDialog from './TagDialog';
@@ -25,7 +26,7 @@ function IconButton({ label, Icon, onClick }: { label: string; Icon: typeof Penc
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="h-8.5 w-8.5 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition cursor-pointer"
+      className={iconButton()}
     >
       <Icon className="h-4 w-4" />
     </button>
@@ -225,7 +226,7 @@ export default function TagsSection({ initialTags }: { initialTags: SettingsTag[
       id="tags"
       title="Tags"
       action={
-        <button type="button" onClick={() => setDialog('new')} className={BUTTON}>
+        <button type="button" onClick={() => setDialog('new')} className={button('secondary')}>
           Add tag
         </button>
       }

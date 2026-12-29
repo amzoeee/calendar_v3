@@ -1,12 +1,13 @@
 'use client';
 
+import { button, fadingChip } from '@/app/components/buttonStyles';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import DateInput from '@/app/components/DateInput';
 import TagSelect from '@/app/components/TagSelect';
 import { useLogImport } from '@/features/import/useLogImport';
 import { getBrowserTimeZone } from '@/lib/timezone';
-import { BUTTON, ErrorText, FIELD, Field, FieldRow, Group, QUIET_BUTTON, ResultBanner, Section, SELECT } from '../controls';
+import { ErrorText, FIELD, Field, FieldRow, Group, ResultBanner, Section, SELECT } from '../controls';
 import type { SettingsTag } from '../types';
 
 function IcsImport({ tags }: { tags: SettingsTag[] }) {
@@ -75,7 +76,7 @@ function IcsImport({ tags }: { tags: SettingsTag[] }) {
           <Field label="Tag" half>
             <TagSelect tags={tags} value={tag} onChange={setTag} name="import_tag" className={SELECT} />
           </Field>
-          <button type="submit" className={BUTTON}>
+          <button type="submit" className={button('secondary')}>
             Import
           </button>
         </FieldRow>
@@ -110,10 +111,10 @@ function IcsExport({ tags }: { tags: SettingsTag[] }) {
       title=".ics export"
       action={
         <div className="flex">
-          <button type="button" onClick={() => setPicked(null)} className={QUIET_BUTTON}>
+          <button type="button" onClick={() => setPicked(null)} className={button('quiet')}>
             All
           </button>
-          <button type="button" onClick={() => setPicked(new Set())} className={QUIET_BUTTON}>
+          <button type="button" onClick={() => setPicked(new Set())} className={button('quiet')}>
             None
           </button>
         </div>
@@ -128,9 +129,7 @@ function IcsExport({ tags }: { tags: SettingsTag[] }) {
               type="button"
               aria-pressed={on}
               onClick={() => toggle(t.id)}
-              className={`h-8 px-3 flex items-center gap-2 rounded-full border border-border bg-card text-[13px] transition cursor-pointer ${
-                on ? 'hover:bg-secondary' : 'opacity-40 line-through'
-              }`}
+              className={fadingChip(on)}
             >
               <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: t.color }} />
               {t.name}
@@ -145,7 +144,7 @@ function IcsExport({ tags }: { tags: SettingsTag[] }) {
         <Field label="To (optional)" htmlFor="export-to" half>
           <DateInput id="export-to" value={to} onChange={setTo} className={FIELD} />
         </Field>
-        <button type="button" onClick={handleExport} disabled={selected.size === 0} className={BUTTON}>
+        <button type="button" onClick={handleExport} disabled={selected.size === 0} className={button('secondary')}>
           {selected.size === 1 ? 'Export .ics' : 'Export .zip'}
         </button>
       </FieldRow>
@@ -173,7 +172,7 @@ function LogImport() {
             <DateInput id="log-date" value={log.date} onChange={log.setDate} className={FIELD} />
           </Field>
         </div>
-        <button type="button" onClick={log.send} disabled={!log.canSend} className={BUTTON}>
+        <button type="button" onClick={log.send} disabled={!log.canSend} className={button('secondary')}>
           {log.busy ? 'Sending…' : 'Send to review'}
         </button>
       </div>

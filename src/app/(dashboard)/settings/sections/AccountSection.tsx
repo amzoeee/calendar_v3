@@ -1,10 +1,11 @@
 'use client';
 
+import { button } from '@/app/components/buttonStyles';
 import { useState } from 'react';
 import Link from 'next/link';
 import { changePasswordAction, logoutAction } from '@/features/auth/server/actions';
 import type { BuildInfo } from '@/lib/version';
-import { BUTTON, ErrorText, FIELD, Field, FieldRow, Group, Section, SettingRow } from '../controls';
+import { ErrorText, FIELD, Field, FieldRow, Group, Section, SettingRow } from '../controls';
 
 // In UTC so the server and client render the same string.
 function formatBuildTime(iso: string): string {
@@ -67,7 +68,7 @@ function PasswordForm() {
               />
             </Field>
           ))}
-          <button type="submit" disabled={isSaving} className={BUTTON}>
+          <button type="submit" disabled={isSaving} className={button('secondary')}>
             {isSaving ? 'Saving…' : 'Change password'}
           </button>
         </FieldRow>
@@ -89,7 +90,7 @@ export default function AccountSection({ username, isAdmin, buildInfo }: { usern
       <PasswordForm />
       <SettingRow label={`Signed in as ${username}`}>
         <form action={logoutAction}>
-          <button type="submit" className={BUTTON}>
+          <button type="submit" className={button('secondary')}>
             Sign out
           </button>
         </form>
@@ -98,7 +99,7 @@ export default function AccountSection({ username, isAdmin, buildInfo }: { usern
       {isAdmin && (
         <div className="md:hidden">
           <SettingRow label="Admin">
-            <Link href="/admin" className={`${BUTTON} inline-flex items-center`}>
+            <Link href="/admin" className={button('secondary')}>
               Open
             </Link>
           </SettingRow>

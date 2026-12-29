@@ -5,12 +5,8 @@ import { X } from 'lucide-react';
 
 // Shared look for the settings page: change a control here, not per section.
 export const FIELD =
-  'block w-full h-9.5 rounded-lg bg-card border border-border px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
+  'block w-full h-9 rounded-lg bg-card border border-border px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
 export const SELECT = `${FIELD} cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`;
-export const BUTTON =
-  'shrink-0 h-9.5 px-4 rounded-lg bg-secondary border border-border text-sm font-medium text-foreground whitespace-nowrap hover:bg-muted transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-export const QUIET_BUTTON =
-  'shrink-0 h-8.5 px-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition cursor-pointer';
 
 /** One category. `id` is what the category list scrolls to. */
 export function Section({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {

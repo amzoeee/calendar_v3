@@ -1,5 +1,6 @@
 'use client';
 
+import { button, iconButton } from '@/app/components/buttonStyles';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
@@ -12,7 +13,7 @@ import {
   revokeMcpTokenAction,
   setMcpTokenTimeZoneAction,
 } from '@/features/mcp/server/actions';
-import { BUTTON, ConnectionRow, ErrorText, FIELD, Field, FieldRow, Group, QUIET_BUTTON, SELECT } from '../controls';
+import { ConnectionRow, ErrorText, FIELD, Field, FieldRow, Group, SELECT } from '../controls';
 
 function formatLastUsed(iso: string | null): string {
   if (!iso) return 'Never used';
@@ -31,7 +32,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
-      className="shrink-0 h-8.5 w-8.5 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer transition"
+      className={iconButton()}
       aria-label={label}
     >
       {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
@@ -119,7 +120,7 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
                   className={SELECT}
                 />
               </div>
-              <button type="button" onClick={() => handleRevoke(t)} className={QUIET_BUTTON}>
+              <button type="button" onClick={() => handleRevoke(t)} className={button('quiet')}>
                 Revoke
               </button>
             </ConnectionRow>
@@ -133,7 +134,7 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
           <CodeRow text={newToken} label="Copy token" />
           <p className="text-[13px] text-muted-foreground">To add it to Claude Code:</p>
           <CodeRow text={addCommand} label="Copy command" />
-          <button type="button" onClick={() => setNewToken(null)} className={QUIET_BUTTON}>
+          <button type="button" onClick={() => setNewToken(null)} className={button('quiet')}>
             Done
           </button>
         </div>
@@ -153,7 +154,7 @@ export default function McpTokens({ tokens }: { tokens: McpTokenView[] }) {
             className={FIELD}
           />
         </Field>
-        <button type="button" onClick={handleCreate} disabled={isCreating} className={BUTTON}>
+        <button type="button" onClick={handleCreate} disabled={isCreating} className={button('secondary')}>
           {isCreating ? 'Creating…' : 'Create token'}
         </button>
       </FieldRow>
