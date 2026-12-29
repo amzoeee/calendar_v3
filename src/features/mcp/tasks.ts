@@ -20,8 +20,8 @@ import {
 } from '@/features/tasks/server/core';
 import type { TaskActor } from '@/features/tasks/server/events';
 import type { McpCaller } from '@/lib/mcp-tokens';
-import { localRemindTime, repeatLabel } from '@/lib/taskSchedule';
-import { convertDbString, dateStrInTimeZone, dateToDbString, dbStringToUtcMillis, DEFAULT_TIMEZONE } from '@/lib/timezone';
+import { repeatLabel } from '@/lib/taskSchedule';
+import { dateStrInTimeZone, dateToDbString, dbStringToUtcMillis, dbStringToWallClock } from '@/lib/timezone';
 import type { UsageName } from '@/lib/usage-catalog';
 import type { ToolResult } from './server';
 import { formatToolTime, parseToolTime } from './time';
@@ -97,7 +97,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
   const tz = () => caller.timeZone;
   const changed = () => revalidatePath('/tasks', 'layout');
 
-  const localOf = (dbString: string) => convertDbString(dbString, DEFAULT_TIMEZONE, tz());
+  const localOf = (dbString: string) => dbStringToWallClock(dbString, tz());
 
   function isOverdue(r: Pick<TaskRow, 'completedAt' | 'dueDatetime' | 'dueHasTime'>, nowDb: string, today: string) {
     if (r.completedAt || !r.dueDatetime) return false;
@@ -139,8 +139,7 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
         remind: remind && { ...remind, active: r.remindAt != null },
         starred: r.isStarred === 1,
         completed_at: r.completedAt ? formatToolTime(r.completedAt, tz()) : null,
-        // created_at is UTC (CURRENT_TIMESTAMP), unlike the other columns.
-        created_at: r.createdAt ? formatToolTime(dateToDbString(new Date(`${r.createdAt.replace(' ', 'T')}Z`)), tz()) : null,
+        created_at: r.createdAt ? formatToolTime(r.createdAt, tz()) : null,
       };
     });
   }
@@ -175,13 +174,13 @@ export function registerTaskTools(server: McpServer, caller: McpCaller, run: Run
     return { date: local.slice(0, 10), time: r.dueHasTime ? local.slice(11, 16) : null };
   }
 
-  /** The task's reminder offset, its time of day read in this timezone. */
+  /** The task's reminder offset, as typed. */
   function currentRemind(r: TaskRow) {
     if (r.remindOffsetMinutes == null && r.remindOffsetDays == null) return null;
     return {
       offset_minutes: r.remindOffsetMinutes,
       offset_days: r.remindOffsetDays,
-      time_of_day: r.remindTimeOfDay && r.dueDatetime ? localRemindTime(r.remindTimeOfDay, r.dueDatetime, tz()) : null,
+      time_of_day: r.remindTimeOfDay,
     };
   }
 

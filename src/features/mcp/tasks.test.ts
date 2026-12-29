@@ -4,7 +4,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
 // The task tools through a real McpServer and client, against an in-memory
 // database built from the migrations. The caller is in New York; the database
-// keeps Pacific wall clock.
+// keeps UTC.
 
 const env = vi.hoisted(() => {
   process.env.DATABASE_PATH = ':memory:';
@@ -100,8 +100,8 @@ describe('add_task', () => {
     });
     // Set by SQLite's own clock (UTC), which fake timers don't reach.
     expect(task.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}-0[45]:00$/);
-    // Stored as Pacific wall clock: the end of the day in New York.
-    expect(db.select().from(tasks).get()!.dueDatetime).toBe('2026-03-06 20:59:00');
+    // Stored as UTC: the end of the day in New York.
+    expect(db.select().from(tasks).get()!.dueDatetime).toBe('2026-03-07 04:59:00');
   });
 
   it('returns the open task with the same title instead, with if_new', async () => {

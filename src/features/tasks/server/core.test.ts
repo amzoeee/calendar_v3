@@ -65,16 +65,16 @@ describe('a repeating task', () => {
     const { changed, rolled } = await actions.toggleTaskCompletionAction(id, true, true);
     expect(task(id)).toMatchObject({
       completedAt: null,
-      dueDatetime: '2026-03-11 17:00:00',
+      dueDatetime: '2026-03-12 00:00:00',
       counterValue: 2,
-      remindAt: '2026-03-11 16:30:00',
+      remindAt: '2026-03-11 23:30:00',
     });
     expect(db.select().from(taskCompletions).all()).toMatchObject([
-      { taskId: id, titleSnapshot: 'Problem Set 1', dueSnapshot: '2026-03-04 17:00:00', completedAt: '2026-03-04 07:00:00' },
+      { taskId: id, titleSnapshot: 'Problem Set 1', dueSnapshot: '2026-03-05 01:00:00', completedAt: '2026-03-04 15:00:00' },
     ]);
 
     await actions.setTaskCompletionAction(changed, false, rolled);
-    expect(task(id)).toMatchObject({ dueDatetime: '2026-03-04 17:00:00', counterValue: 1, remindAt: '2026-03-04 16:30:00' });
+    expect(task(id)).toMatchObject({ dueDatetime: '2026-03-05 01:00:00', counterValue: 1, remindAt: '2026-03-05 00:30:00' });
     expect(db.select().from(taskCompletions).all()).toEqual([]);
 
     // Numbering it changed the title it shows ("Problem Set 1"), so that is logged.
@@ -85,7 +85,7 @@ describe('a repeating task', () => {
       [id, 'uncompleted', 'web'],
     ]);
     // The completion is logged with the deadline that was met, not the next one.
-    expect(log()[2].snapshot).toMatchObject({ title: 'Problem Set 1', due: '2026-03-04 17:00:00', repeat: 'FREQ=WEEKLY;INTERVAL=1' });
+    expect(log()[2].snapshot).toMatchObject({ title: 'Problem Set 1', due: '2026-03-05 01:00:00', repeat: 'FREQ=WEEKLY;INTERVAL=1' });
   });
 });
 
@@ -179,7 +179,7 @@ describe('updates', () => {
     });
     await actions.moveTaskToBoardAction(parent, other);
 
-    expect(task(parent)).toMatchObject({ dueDatetime: '2026-03-10 23:59:00', remindAt: '2026-03-09 09:00:00', boardId: other });
+    expect(task(parent)).toMatchObject({ dueDatetime: '2026-03-11 06:59:00', remindAt: '2026-03-09 16:00:00', boardId: other });
     expect(brief().slice(2)).toEqual([
       [parent, 'updated', 'web'],
       [parent, 'updated', 'web'],
@@ -192,7 +192,7 @@ describe('updates', () => {
 });
 
 describe('the migration backfill', () => {
-  it('logs a created event per task and a completed event per completion, in Pacific time', () => {
+  it('logs a created event per task and a completed event per completion', () => {
     const folder = path.join(process.cwd(), 'drizzle');
     const journal = JSON.parse(fs.readFileSync(path.join(folder, 'meta/_journal.json'), 'utf8'));
     const last = journal.entries.findIndex((e: { tag: string }) => e.tag === '0015_task_events');
@@ -212,7 +212,8 @@ describe('the migration backfill', () => {
       const user = old.insert(users).values({ username: 'a', passwordHash: 'x' }).returning().get().id;
       const b = old.insert(taskBoards).values({ userId: user, name: 'Inbox', orderIndex: 1 }).returning().get().id;
       const t = old.insert(tags).values({ userId: user, name: 'home', color: '#ffffff', orderIndex: 1 }).returning().get().id;
-      // Created in summer (PDT) and winter (PST); created_at is UTC.
+      // Created in summer (PDT) and winter (PST). created_at is UTC, the rest
+      // Pacific until migration 0016.
       const summer = old
         .insert(tasks)
         .values({ userId: user, boardId: b, orderIndex: 0, title: 'Set {n}', counterValue: 3, rrule: 'FREQ=DAILY', createdAt: '2026-07-01 19:00:00' })
@@ -232,16 +233,16 @@ describe('the migration backfill', () => {
       migrate(old, { migrationsFolder: folder });
       const rows = old.select().from(taskEvents).orderBy(asc(taskEvents.id)).all();
       expect(rows.map((r) => [r.taskId, r.kind, r.source, r.at])).toEqual([
-        [winter, 'created', null, '2026-01-10 12:00:00'],
-        [winter, 'completed', null, '2026-01-31 18:00:00'],
-        [summer, 'created', null, '2026-07-01 12:00:00'],
+        [winter, 'created', null, '2026-01-10 20:00:00'],
+        [winter, 'completed', null, '2026-02-01 02:00:00'],
+        [summer, 'created', null, '2026-07-01 19:00:00'],
       ]);
       expect(rows[1].snapshot).toEqual({
         title: 'rent',
         board_id: b,
         board: 'Inbox',
         tags: ['home'],
-        due: '2026-02-01 23:59:00',
+        due: '2026-02-02 07:59:00',
         due_has_time: false,
         repeat: null,
         starred: true,

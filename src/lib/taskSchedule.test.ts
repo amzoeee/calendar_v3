@@ -3,7 +3,6 @@ import {
   computeRemindAt,
   displayTitle,
   dueState,
-  localRemindTime,
   postponeLabel,
   repeatLabel,
   splitOffset,
@@ -17,34 +16,20 @@ describe('computeRemindAt', () => {
     expect(computeRemindAt('2026-07-01 10:00:00', 30, null, null, LA)).toBe('2026-07-01 09:30:00');
   });
 
-  it('counts minutes as real time across the spring-forward gap', () => {
-    // 03:30 PDT minus 2 hours of real time is 00:30 PST.
-    expect(computeRemindAt('2026-03-08 03:30:00', 120, null, null, LA)).toBe('2026-03-08 00:30:00');
-  });
-
   it('steps calendar days and keeps the clock time across DST', () => {
-    expect(computeRemindAt('2026-03-09 18:00:00', null, 1, '18:00', LA)).toBe('2026-03-08 18:00:00');
+    // 6pm PDT on the 8th, the day clocks go forward, then 6pm PST the day before.
+    expect(computeRemindAt('2026-03-10 01:00:00', null, 1, '18:00', LA)).toBe('2026-03-09 01:00:00');
+    expect(computeRemindAt('2026-03-10 01:00:00', null, 2, '18:00', LA)).toBe('2026-03-08 02:00:00');
   });
 
   it('reads the day before in the viewer’s own calendar', () => {
-    // Due 05:00 on the 21st in London. The stored 01:00 Pacific reads as 09:00 there,
-    // so a day before is 09:00 on the 20th London, which is 01:00 on the 20th Pacific.
-    expect(computeRemindAt('2026-10-20 21:00:00', null, 1, '01:00', 'Europe/London')).toBe('2026-10-20 01:00:00');
+    // Due 23:59 on the 21st in Tokyo, still the 21st in UTC; 8am the day before is the 19th in UTC.
+    expect(computeRemindAt('2026-10-21 14:59:00', null, 1, '08:00', 'Asia/Tokyo')).toBe('2026-10-19 23:00:00');
   });
 
   it('is null without a deadline or an offset', () => {
     expect(computeRemindAt(null, 30, null, null, LA)).toBeNull();
     expect(computeRemindAt('2026-07-01 10:00:00', null, null, null, LA)).toBeNull();
-  });
-});
-
-describe('localRemindTime', () => {
-  it('is the stored time in Pacific', () => {
-    expect(localRemindTime('09:00', '2026-07-01 10:00:00', LA)).toBe('09:00');
-  });
-
-  it('converts to the viewer’s zone', () => {
-    expect(localRemindTime('09:00', '2026-07-01 10:00:00', 'America/New_York')).toBe('12:00');
   });
 });
 

@@ -1,16 +1,15 @@
 // Deadline and reminder maths for tasks.
 //
-// Everything here works on the app's Pacific wall-clock strings, the same
-// convention events use. Pure functions only — no DB, no cookies — so the
+// Deadlines come in as DB strings (UTC); anything in calendar days is worked out
+// in the viewer's timezone. Pure functions only — no DB, no cookies — so the
 // server action and the edit dialog's live preview can share them.
 
 import {
   shiftDateStr,
   dbStringToUtcMillis,
   dateToDbString,
-  convertDbString,
+  dbStringToWallClock,
   wallClockToDbString,
-  DEFAULT_TIMEZONE,
 } from './timezone';
 
 /** A date-only deadline is stored at the end of its day so it still sorts. */
@@ -79,29 +78,8 @@ export function splitOffset(offset: number, units: RemindUnit[]): { amount: numb
 }
 
 /**
- * The stored (Pacific) reminder time of day, as `timeZone` reads it on the
- * deadline's own date — the inverse of how it was saved.
- *
- * Saving converted the typed time on the deadline's local date, which can land
- * on the Pacific day before or after. Exactly one of those three Pacific dates
- * maps back onto the deadline's local date.
- */
-export function localRemindTime(pacificTime: string, dueDatetime: string, timeZone: string): string {
-  const localDue = convertDbString(dueDatetime, DEFAULT_TIMEZONE, timeZone).slice(0, 10);
-  for (const shift of [0, -1, 1]) {
-    const local = convertDbString(
-      `${shiftDateStr(localDue, shift)} ${pacificTime}:00`,
-      DEFAULT_TIMEZONE,
-      timeZone
-    );
-    if (local.startsWith(localDue)) return local.slice(11, 16);
-  }
-  return pacificTime;
-}
-
-/**
- * When a reminder should fire, as a wall-clock string in the same timezone as
- * `dueDatetime`.
+ * When a reminder should fire, as a DB string. `timeOfDay` is a wall clock in
+ * `timeZone`.
  *
  * The two offset shapes are computed differently on purpose:
  *
@@ -124,10 +102,9 @@ export function computeRemindAt(
   if (!dueDatetime) return null;
 
   if (offsetDays != null && timeOfDay) {
-    const localDue = convertDbString(dueDatetime, DEFAULT_TIMEZONE, timeZone).slice(0, 10);
-    const localTime = localRemindTime(timeOfDay, dueDatetime, timeZone);
+    const localDue = dbStringToWallClock(dueDatetime, timeZone).slice(0, 10);
     return wallClockToDbString(
-      `${shiftDateStr(localDue, -offsetDays)}T${localTime}`,
+      `${shiftDateStr(localDue, -offsetDays)}T${timeOfDay}`,
       timeZone
     );
   }
