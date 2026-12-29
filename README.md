@@ -1,5 +1,7 @@
 # trackurtime
 
+Live at [calendar.geodesync.com](https://calendar.geodesync.com).
+
 trackurtime is a personal time-tracking app you run on your own computer (or server). It gives you daily and weekly timeline views, a stats page, color-coded tags, recurring events, event search and ICS import/export.
 
 Built with Next.js, TypeScript, Tailwind CSS, SQLite, and Drizzle ORM.
