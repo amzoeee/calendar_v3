@@ -1,5 +1,6 @@
 'use client';
 
+import { navItem } from '@/app/components/buttonStyles';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 export interface SettingsCategory {
@@ -77,11 +78,7 @@ export default function CategoryNav({
           type="button"
           onClick={() => jump(id)}
           aria-current={active === id ? 'true' : undefined}
-          className={`shrink-0 h-9 lg:h-9.5 px-3 rounded-lg text-left text-[13px] lg:text-[15px] font-medium transition cursor-pointer ${
-            active === id
-              ? 'bg-secondary text-foreground'
-              : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
-          }`}
+          className={`${navItem(active === id)} shrink-0 h-9 px-3 text-left text-[13px] lg:text-[15px]`}
         >
           {label}
         </button>

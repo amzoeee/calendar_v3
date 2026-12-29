@@ -1,6 +1,6 @@
 'use client';
 
-import { button, iconButton, MENU_ITEM, ROUND_PRIMARY } from '@/app/components/buttonStyles';
+import { button, iconButton, MENU_ITEM, ROUND_PRIMARY, navItem } from '@/app/components/buttonStyles';
 import React, {
   useCallback,
   useEffect,
@@ -564,11 +564,7 @@ export default function TasksClient({
                 key={kind}
                 onClick={() => showList(kind)}
                 aria-current={shown ? 'page' : undefined}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                  shown
-                    ? 'bg-secondary text-foreground'
-                    : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
-                }`}
+                className={`${navItem(shown)} w-full flex items-center gap-2 px-2.5 py-2 text-sm`}
               >
                 {kind === 'starred' ? (
                   <Star className="h-3.5 w-3.5 shrink-0" />
@@ -640,7 +636,7 @@ export default function TasksClient({
         <div className="p-3 border-t border-border">
           <button
             onClick={() => setNewBoardOpen(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-secondary/60 hover:text-foreground transition-colors cursor-pointer"
+            className={`${navItem(false)} w-full flex items-center gap-2 px-3 py-2 text-sm`}
           >
             <Plus className="h-4 w-4" />
             New list
@@ -650,9 +646,7 @@ export default function TasksClient({
             role="switch"
             aria-checked={remindersOnly}
             title="Show only open tasks whose reminder has gone off, or that are due ASAP, in every list"
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium hover:bg-secondary/60 transition-colors cursor-pointer ${
-              remindersOnly ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={`${navItem(false)} w-full flex items-center gap-2 px-3 py-2 text-sm ${remindersOnly ? 'text-foreground!' : ''}`}
           >
             <span
               className={`h-4 w-4 shrink-0 rounded border flex items-center justify-center ${

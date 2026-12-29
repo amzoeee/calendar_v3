@@ -66,6 +66,13 @@ export function segment(on: boolean) {
   }`;
 }
 
+/** A page, category or list to go to. */
+export function navItem(active: boolean) {
+  return `rounded-lg font-medium ${BASE} ${
+    active ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+  }`;
+}
+
 /** A row in a menu, spaced like the options in Select. */
 export const MENU_ITEM = `w-full flex items-center gap-2 px-2.5 py-2 md:py-1.5 rounded text-left text-sm md:text-[13px] hover:bg-secondary active:bg-secondary ${BASE}`;
 
