@@ -72,11 +72,10 @@ export default function LifetimeClient({ data: allData, tags, todayStr, weekStar
   const openTag = (tag: number) => select({ kind: 'tag', tag, subtags: subtagsOf(tag) });
   const openTitle = (title: number) => select({ kind: 'title', title, part: null, event: null });
 
-  // With something selected, a click anywhere on the chart closes it, bars included.
   const onChartSelect = (event: number | null) => {
     setHover(null);
     setQuery('');
-    if (focus || event === null) select(null);
+    if (event === null) select(null);
     else select({ kind: 'title', title: data.titleIdx[event], part: null, event }, data.ids[event]);
   };
   const onHover = useCallback((event: number | null, x: number, y: number) => {
