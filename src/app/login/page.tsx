@@ -21,8 +21,8 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ ne
         <form action={formAction} className="space-y-6">
           {next && <input type="hidden" name="next" value={next} />}
           {state?.error && (
-            <div className="rounded-md bg-red-900/30 p-4 border border-red-500/50">
-              <p className="text-sm text-red-200">{state.error}</p>
+            <div className="rounded-lg bg-destructive/10 p-4 border border-destructive/40">
+              <p className="text-sm text-destructive">{state.error}</p>
             </div>
           )}
 

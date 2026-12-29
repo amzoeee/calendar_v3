@@ -48,7 +48,7 @@ export default function FilterOptions({
           className="w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-secondary transition-colors cursor-pointer"
         >
           {checkbox(starredOnly)}
-          <Star className="h-3.5 w-3.5 text-amber-400" fill="currentColor" />
+          <Star className="h-3.5 w-3.5 text-warning" fill="currentColor" />
           Starred
         </button>
       )}

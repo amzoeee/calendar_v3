@@ -74,7 +74,7 @@ function PasswordForm() {
       </form>
       <ErrorText>{error}</ErrorText>
       {saved && (
-        <p role="status" className="text-[13px] text-green-300">
+        <p role="status" className="text-[13px] text-success">
           Password changed.
         </p>
       )}

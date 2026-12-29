@@ -152,7 +152,7 @@ export default function TaskComposer({
               title="Due as soon as possible"
               className={`shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded border transition-colors cursor-pointer ${
                 draftAsap
-                  ? 'bg-amber-400/15 text-amber-400 border-amber-400/40'
+                  ? 'bg-warning/15 text-warning border-warning/40'
                   : 'text-muted-foreground border-border hover:text-foreground'
               }`}
             >

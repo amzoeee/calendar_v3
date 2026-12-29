@@ -107,7 +107,7 @@ export default function SchedulePicker({
             title={task.rrule ? 'A repeating task needs a date' : 'Due as soon as possible'}
             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               asap
-                ? 'bg-amber-400/15 text-amber-400 border-amber-400/40'
+                ? 'bg-warning/15 text-warning border-warning/40'
                 : 'text-muted-foreground border-border hover:text-foreground'
             }`}
           >

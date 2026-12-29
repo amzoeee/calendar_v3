@@ -803,10 +803,10 @@ export default function TasksClient({
 
           <button
             onClick={() => toggleStar(selected)}
-            className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-amber-400 transition-colors cursor-pointer"
+            className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-warning transition-colors cursor-pointer"
           >
             <Star
-              className={`h-3.5 w-3.5 ${selected.isStarred ? 'text-amber-400' : ''}`}
+              className={`h-3.5 w-3.5 ${selected.isStarred ? 'text-warning' : ''}`}
               fill={selected.isStarred ? 'currentColor' : 'none'}
             />
             {selected.isStarred ? 'Starred' : 'Add star'}
@@ -818,7 +818,7 @@ export default function TasksClient({
               <button
                 onClick={() => setReminderActive(selected, false)}
                 title="Turn the reminder off"
-                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-amber-400 transition-colors cursor-pointer"
+                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-warning transition-colors cursor-pointer"
               >
                 <BellOff className="h-3.5 w-3.5" />
                 Dismiss reminder
@@ -827,7 +827,7 @@ export default function TasksClient({
               <button
                 onClick={() => setReminderActive(selected, true)}
                 title="Count this task as reminded from now"
-                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-amber-400 transition-colors cursor-pointer"
+                className="flex items-center gap-2 text-sm md:text-xs text-foreground hover:text-warning transition-colors cursor-pointer"
               >
                 <Bell className="h-3.5 w-3.5" />
                 Set reminder active
@@ -849,7 +849,7 @@ export default function TasksClient({
                 });
                 if (ok) removeTask(selected.id);
               }}
-              className="flex items-center gap-2 px-2.5 py-1.5 -ml-2.5 rounded text-sm md:text-xs font-medium text-red-400 hover:bg-red-950/20 hover:text-red-300 transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-2.5 py-1.5 -ml-2.5 rounded text-sm md:text-xs font-medium btn-destructive transition-colors cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
               Delete task

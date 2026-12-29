@@ -151,7 +151,7 @@ export default function TaskItem({
               done={done}
             />
             {reminderFired(node) && (
-              <span title="Reminder has gone off" className="shrink-0 text-amber-400">
+              <span title="Reminder has gone off" className="shrink-0 text-warning">
                 <Bell className="h-2.5 w-2.5" />
               </span>
             )}
@@ -185,7 +185,7 @@ export default function TaskItem({
           aria-label={node.isStarred ? `Unstar “${node.title}”` : `Star “${node.title}”`}
           aria-pressed={node.isStarred === 1}
           className={`p-1 transition-colors cursor-pointer ${
-            node.isStarred ? 'text-amber-400' : 'text-muted-foreground/60 hover:text-foreground'
+            node.isStarred ? 'text-warning' : 'text-muted-foreground/60 hover:text-foreground'
           }`}
         >
           <Star className="h-3.5 w-3.5" fill={node.isStarred ? 'currentColor' : 'none'} />

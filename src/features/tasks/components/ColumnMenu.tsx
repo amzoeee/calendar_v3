@@ -204,7 +204,7 @@ export default function ColumnMenu({
               }}
               disabled={boards.length <= 1}
               title={boards.length <= 1 ? 'Your only list can’t be deleted' : undefined}
-              className="w-full text-left px-3 py-2 text-sm rounded text-red-400 hover:bg-red-950/20 hover:text-red-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-red-400"
+              className="w-full text-left px-3 py-2 text-sm rounded btn-destructive transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
               Delete list
             </button>

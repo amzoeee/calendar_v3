@@ -34,7 +34,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       className="shrink-0 h-8.5 w-8.5 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer transition"
       aria-label={label}
     >
-      {copied ? <Check className="h-4 w-4 text-green-300" /> : <Copy className="h-4 w-4" />}
+      {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
     </button>
   );
 }

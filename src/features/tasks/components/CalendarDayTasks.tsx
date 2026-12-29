@@ -158,7 +158,7 @@ function TaskChip({
       >
         {task.title}
       </Link>
-      {task.asap && !done && <span className="shrink-0 text-[9px] font-bold text-amber-400">ASAP</span>}
+      {task.asap && !done && <span className="shrink-0 text-[9px] font-bold text-warning">ASAP</span>}
       {task.time && <span className="shrink-0 text-[10px] text-muted-foreground">{task.time}</span>}
     </div>
   );

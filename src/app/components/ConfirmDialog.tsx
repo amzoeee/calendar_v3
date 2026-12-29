@@ -60,7 +60,7 @@ const TONE_CLASSES: Record<Tone, string> = {
   default:
     'text-muted-foreground hover:text-foreground hover:bg-secondary',
   primary: 'font-semibold bg-primary text-primary-foreground hover:opacity-90',
-  danger: 'font-semibold bg-red-600 text-white hover:bg-red-700',
+  danger: 'font-semibold bg-destructive text-destructive-foreground hover:brightness-110',
 };
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {

@@ -131,8 +131,8 @@ export function ResultBanner({
       role="status"
       className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-sm ${
         kind === 'success'
-          ? 'border-green-500/40 bg-green-500/10 text-green-300'
-          : 'border-red-500/40 bg-red-500/10 text-red-300'
+          ? 'border-success/30 bg-success/10 text-success'
+          : 'border-destructive/40 bg-destructive/10 text-destructive'
       }`}
     >
       <span className="flex-1">{text}</span>
