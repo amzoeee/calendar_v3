@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { BANNER_PRIMARY } from './bannerButtons';
+import { button } from '@/app/components/buttonStyles';
 import ReviewPanel from './ReviewPanel';
 
 export default function ReviewButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={BANNER_PRIMARY}>
+      <button type="button" onClick={() => setOpen(true)} className={button('primary', 'sm')}>
         Review
       </button>
       {open && <ReviewPanel onClose={() => setOpen(false)} />}

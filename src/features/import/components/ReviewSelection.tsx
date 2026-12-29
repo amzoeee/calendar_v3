@@ -1,7 +1,7 @@
 import Select from '@/app/components/Select';
 import { scopeAllows } from '@/lib/tags';
 import type { ImportReview } from '../useImportReview';
-import { BANNER_GHOST } from './bannerButtons';
+import { button, TEXT_LINK } from '@/app/components/buttonStyles';
 
 // Tag names can't be blank, so these can't clash with one.
 const UNSET = '';
@@ -16,7 +16,7 @@ export default function ReviewSelection({ review }: { review: ImportReview }) {
     return (
       <div className={BAR}>
         <span className="font-semibold text-foreground whitespace-nowrap">{selected.size} selected</span>
-        <button type="button" onClick={review.clear} className={BANNER_GHOST}>
+        <button type="button" onClick={review.clear} className={button('quiet', 'sm')}>
           Clear
         </button>
         <div className="flex-1 min-w-0">
@@ -49,7 +49,7 @@ export default function ReviewSelection({ review }: { review: ImportReview }) {
           type="button"
           onClick={() => review.undoTag(previous)}
           disabled={busy}
-          className="h-8 px-2 font-medium text-primary hover:underline cursor-pointer disabled:opacity-50"
+          className={TEXT_LINK}
         >
           Undo
         </button>

@@ -3,7 +3,7 @@
 import { Inbox } from 'lucide-react';
 import { usePhoneShell } from '@/app/components/phone/PhoneShell';
 import { useImportActions } from '../useImportActions';
-import { BANNER_OUTLINE } from './bannerButtons';
+import { button } from '@/app/components/buttonStyles';
 import ReviewButton from './ReviewButton';
 
 /** PendingBanner on one line, for the phone calendar. Moving and discarding are in the review panel. */
@@ -17,7 +17,7 @@ export default function PhoneImportBanner() {
       <span className="flex-1 min-w-0 truncate text-[13px]">
         {count} imported event{count === 1 ? '' : 's'}
       </span>
-      <button type="button" onClick={approve} disabled={busy} className={BANNER_OUTLINE}>
+      <button type="button" onClick={approve} disabled={busy} className={button('secondary', 'sm')}>
         Approve
       </button>
       <ReviewButton />

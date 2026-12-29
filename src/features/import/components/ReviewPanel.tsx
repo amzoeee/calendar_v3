@@ -1,5 +1,6 @@
 'use client';
 
+import { iconButton } from '@/app/components/buttonStyles';
 import { useRef } from 'react';
 import { X } from 'lucide-react';
 import Overlay from '@/app/components/Overlay';
@@ -32,7 +33,7 @@ export default function ReviewPanel({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+          className={iconButton()}
         >
           <X className="h-[18px] w-[18px]" />
         </button>

@@ -1,3 +1,4 @@
+import { button } from '@/app/components/buttonStyles';
 import type { Ref } from 'react';
 import { Search } from 'lucide-react';
 import SegmentedControl from '@/app/components/SegmentedControl';
@@ -32,7 +33,7 @@ export default function ReviewFilters({ review, searchRef }: { review: ImportRev
           type="button"
           onClick={selectShown}
           disabled={!shown.length}
-          className="h-9 px-3 rounded-lg border border-border bg-secondary text-[13px] font-medium text-foreground whitespace-nowrap hover:brightness-125 cursor-pointer disabled:opacity-50"
+          className={button('secondary')}
         >
           {allShown ? 'Select none' : review.query.trim() ? `Select ${shown.length}` : 'Select all'}
         </button>

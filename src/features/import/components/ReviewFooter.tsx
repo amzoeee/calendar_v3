@@ -2,7 +2,7 @@ import { useState } from 'react';
 import DateInput from '@/app/components/DateInput';
 import { useImportActions } from '../useImportActions';
 import type { ImportReview } from '../useImportReview';
-import { BANNER_GHOST, BANNER_OUTLINE, BANNER_PRIMARY } from './bannerButtons';
+import { button } from '@/app/components/buttonStyles';
 
 const FOOTER = 'shrink-0 flex items-center gap-2 px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-border';
 
@@ -23,7 +23,7 @@ export default function ReviewFooter({ review, onDone }: { review: ImportReview;
           setMoving(false);
         }}
       >
-        <button type="button" onClick={() => setMoving(false)} className={`${BANNER_GHOST} -ml-3`}>
+        <button type="button" onClick={() => setMoving(false)} className={`${button('quiet', 'sm')} -ml-3`}>
           Cancel
         </button>
         <span className="flex-1" />
@@ -32,9 +32,9 @@ export default function ReviewFooter({ review, onDone }: { review: ImportReview;
           onChange={setDate}
           autoFocus
           aria-label="Day to move them to"
-          className="h-8 w-32 px-2 rounded-md bg-background border border-border text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-8 w-32 px-2 rounded-lg bg-background border border-border text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
         />
-        <button type="submit" disabled={busy || !date} className={BANNER_PRIMARY}>
+        <button type="submit" disabled={busy || !date} className={button('primary', 'sm')}>
           Move to this day
         </button>
       </form>
@@ -48,7 +48,7 @@ export default function ReviewFooter({ review, onDone }: { review: ImportReview;
 
   return (
     <div className={FOOTER}>
-      <button type="button" onClick={finish(actions.discard)} disabled={busy} className={`${BANNER_GHOST} -ml-3`}>
+      <button type="button" onClick={finish(actions.discard)} disabled={busy} className={`${button('quiet', 'sm')} -ml-3`}>
         Discard
       </button>
       <span className="flex-1" />
@@ -59,11 +59,11 @@ export default function ReviewFooter({ review, onDone }: { review: ImportReview;
           setMoving(true);
         }}
         disabled={busy}
-        className={BANNER_OUTLINE}
+        className={button('secondary', 'sm')}
       >
         Move to another day
       </button>
-      <button type="button" onClick={finish(actions.approve)} disabled={busy} className={BANNER_PRIMARY}>
+      <button type="button" onClick={finish(actions.approve)} disabled={busy} className={button('primary', 'sm')}>
         Approve all
       </button>
     </div>

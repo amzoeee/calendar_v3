@@ -5,7 +5,7 @@ import { Inbox } from 'lucide-react';
 import DateInput from '@/app/components/DateInput';
 import { overridePendingDateAction } from '@/features/import/server/actions';
 import { useImportActions } from '../useImportActions';
-import { BANNER_GHOST, BANNER_OUTLINE } from './bannerButtons';
+import { button } from '@/app/components/buttonStyles';
 import ReviewButton from './ReviewButton';
 
 /**
@@ -27,7 +27,7 @@ export default function PendingBanner({ count, todayStr }: { count: number; toda
           <span className="@max-3xl:hidden">{count === 1 ? ' is' : ' are'} waiting for review.</span>
         </p>
         <ReviewButton />
-        <button type="button" onClick={approve} disabled={busy} className={BANNER_OUTLINE}>
+        <button type="button" onClick={approve} disabled={busy} className={button('secondary', 'sm')}>
           Approve all
         </button>
         <div className="@max-3xl:hidden flex items-center gap-2">
@@ -45,21 +45,21 @@ export default function PendingBanner({ count, todayStr }: { count: number; toda
                 autoFocus
                 defaultValue={todayStr}
                 aria-label="Day to move them to"
-                className="h-8 w-32 px-2 rounded-md bg-card border border-border text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                className="h-8 w-32 px-2 rounded-lg bg-card border border-border text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
               />
-              <button type="submit" className={BANNER_OUTLINE}>
+              <button type="submit" className={button('secondary', 'sm')}>
                 Move to this day
               </button>
-              <button type="button" onClick={() => setMoving(false)} className={BANNER_GHOST}>
+              <button type="button" onClick={() => setMoving(false)} className={button('quiet', 'sm')}>
                 Cancel
               </button>
             </form>
           ) : (
             <>
-              <button type="button" onClick={() => setMoving(true)} disabled={busy} className={BANNER_OUTLINE}>
+              <button type="button" onClick={() => setMoving(true)} disabled={busy} className={button('secondary', 'sm')}>
                 Move to another day
               </button>
-              <button type="button" onClick={discard} disabled={busy} className={BANNER_GHOST}>
+              <button type="button" onClick={discard} disabled={busy} className={button('quiet', 'sm')}>
                 Discard
               </button>
             </>
