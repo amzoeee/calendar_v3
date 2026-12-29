@@ -3,7 +3,8 @@
 import type { PositionedEvent } from '@/lib/overlap';
 import { contrastTextClass, UNTAGGED_COLOR } from '../positionEvents';
 
-// Below this an event has one line: its title, then when it starts.
+// Below this an event has one line: its title, then when it starts, or its
+// whole time where the day view has the width.
 const ONE_LINE_PX = 40;
 // Text shrinks to fit a short event, and is left out of one below MIN_TEXT_PX.
 const FONT_PX = 12;
@@ -66,7 +67,8 @@ export default function EventBlock({
         showText && (
           <div className="truncate">
             <span className="font-semibold">{ev.title}</span>
-            <span className="opacity-85">, {ev.start_time}</span>
+            <span className={`opacity-85 ${density === 'day' ? 'md:hidden' : ''}`}>, {ev.start_time}</span>
+            {density === 'day' && <span className="hidden md:inline ml-2.5 opacity-85">{ev.clock_range}</span>}
           </div>
         )
       ) : (

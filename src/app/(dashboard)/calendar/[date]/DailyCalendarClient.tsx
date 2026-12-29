@@ -360,6 +360,7 @@ export default function DailyCalendarClient({ date, weekStart, initialEvents, ta
                   title={dragPreview ? undefined : editor.fields.title}
                   color={dragPreview ? undefined : tags.find((t) => t.name === editor.fields.tag)?.color}
                   zoomLevel={zoomLevel}
+                  density="day"
                 />
               )}
             </div>

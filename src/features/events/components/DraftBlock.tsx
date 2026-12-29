@@ -10,19 +10,23 @@ export default function DraftBlock({
   title,
   color,
   zoomLevel,
+  density,
 }: {
   range: MinuteRange;
   title?: string;
   color?: string;
   zoomLevel: number;
+  density: 'day' | 'week';
 }) {
   const heightPx = ((range.endMin - range.startMin) / 60) * zoomLevel;
   const text = color ? contrastTextClass(color) : 'bg-secondary text-foreground';
   const oneLine = heightPx < 40;
+  // Laid out as EventBlock will be once it's saved.
+  const day = density === 'day' ? 'md:px-3 md:flex md:gap-2.5' : '';
   return (
     <div
       data-draft-block
-      className={`absolute left-px right-0.5 rounded-[7px] shadow-lg pointer-events-none px-2 text-xs overflow-hidden z-20 ${
+      className={`absolute left-px right-0.5 rounded-[7px] shadow-lg pointer-events-none px-2 ${day} text-xs overflow-hidden z-20 ${
         oneLine ? 'flex items-center gap-1.5 leading-none' : 'py-1.5 leading-snug'
       } ${text}`}
       style={{
