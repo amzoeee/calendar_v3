@@ -163,16 +163,6 @@ Writes apply immediately, with no pending review and no undo in the app. Each
 write tool returns the previous values or the deleted events so Claude can put
 them back.
 
-### Database
-
-Tokens live in the `mcp_tokens` table, added by migration 0011. A database with
-Drizzle's migration history picks it up on startup. One built by `drizzle-kit
-push` needs it created once by hand:
-
-```bash
-sqlite3 <path-to-calendar.db> < drizzle/0011_mcp_tokens.sql
-```
-
 ---
 
 ## Features
