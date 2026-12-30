@@ -17,7 +17,7 @@ the web UI. Nothing it does writes to your events directly.
 | `/manual-fetch [date] [merge] [lookback]` | Same scan as `/fetch`, but prints the lines back to you instead of staging anything. For copy-pasting somewhere else. |
 | `/debug-fetch [date] [merge] [military] [user] [lookback]` | Server admins only. Same scan as `/fetch`, but takes lines from `user` (or from everyone if left empty) and lists the events they would make, with their calculated times, links to the messages they came from, and a link to the `---` the scan stopped at. Stages nothing; times are read in **your** link's timezone. |
 | `/clear` | Throws away every event you have staged but not approved yet, same as discarding in the web UI. The reply to a `/fetch` also has a button that does this. |
-| `/channel-access [role-name]` | Make the channel it's run in public or private, share it with specific people, or block specific people (blocking wins). Pre-filled pickers show the current lists; shared people get a viewer role, auto-created with a random nine-digit name, and `role-name` renames it. Admins always see every channel (see below). |
+| `/channel-access` | Choose which people and roles can see the channel it's run in, or can't. Pre-filled pickers show the current lists, and a button hides the channel from @everyone. Needs Manage Channels on that channel. Admins always see every channel (see below). |
 | `/remind-log length [persistent]` | Pings you in this channel whenever you go `length` without a log line here. `length:off` turns it off. |
 | `/remind-fetch length [persistent]` | Pings you in this channel whenever you go `length` without running `/fetch`. `length:off` turns it off. |
 
@@ -62,64 +62,39 @@ Unlinking stops them.
 
 ## `/channel-access`
 
-Run it in a log channel and the bot shows whether the channel is public or
-private, who it's shared with, who's blocked — and two people-pickers and a
-button to change that:
+Run it in a log channel and the bot shows who can see it, with two pickers and
+a button to change that. Both pickers take people and roles.
 
-- **share with…** — opens pre-filled with the current shared list. Add or
-  remove chips and submit; the selection replaces the list, so deselecting
-  someone is how they're removed. Shared people can see the channel even
-  while it's private.
-- **block…** — same, for people who can never see it. Blocking wins over
-  sharing: blocking someone takes them off the shared list (and the viewer
-  role off them). The bot refuses to block you (you'd lock yourself out) or
-  itself (`/fetch` has to read the channel); you two can always see it and
-  never appear in the lists.
-- **make it private** / **make it public** — one button showing whichever
-  applies: private means only you, your shared list, the bot and admins see
-  the channel; public means the whole server does (minus the blocked list).
-  The lists survive the toggle.
+- **share with…** opens with the current list. The selection replaces it, so
+  deselecting someone removes them.
+- **block…** works the same way, for who can't see it.
+- **hide from @everyone** / **show to @everyone** makes the shared list the
+  only way in, or puts @everyone back to the server's default.
 
-### A named viewer role
+A person's own entry beats their roles: share with a role and block one person
+in it, or take the role off and share with just a few of its people. If someone
+has both a shared and a blocked role, they can see the channel.
 
-The first time you share the channel with someone, the bot creates a
-viewer role for the channel, grants it view access, and hands it to everyone
-on the list — so who can see your channel reads as a role on their profiles
-rather than a pile of anonymous permission entries. The role starts out
-named a random nine-digit number, so the name says nothing about the channel
-or whose it is; rename it to something of your own whenever you like with
-`/channel-access role-name:log crew` (everyone holding it keeps their
-access). Leaving the list takes the role back off. `role-name` on a channel
-with no viewer role yet creates it under your name directly, skipping the
-number.
+You and the bot can't be blocked, and get your own entries before a role or
+@everyone loses access, so nobody locks themselves out. If a role still lets in
+someone you removed, the bot says so.
 
-The bot stores nothing: "the viewer role" is simply the one ordinary role the
-channel grants view access to. If several roles qualify it says so and asks
-you to tidy up by hand, and with none everything behaves as before, through
-per-person entries. Naming a role needs the bot to have the server-wide
-**Manage Roles** permission with its own role sitting above the viewer role
-(bot-created roles start at the bottom, so that's automatic unless someone
-reorders them).
+It only edits the channel's own permissions, the same ones as in the channel
+settings. It never changes who has which role, and stores nothing.
 
-### What it can and can't change
+### Who may run it
 
-It edits the channel's own permission overwrites, so the result is exactly
-what you'd get doing it by hand in the channel settings — just without digging
-through them. Two Discord facts it can't change:
+Everyone sees the command, but it only works for people with **Manage
+Channels** on that channel. To let someone manage just their own log channel,
+give them Manage Channels in that channel's permission settings. They can then
+also rename or delete that channel.
 
-- **Admins see every channel.** The Administrator permission bypasses channel
-  permissions, so hiding a channel from an admin does nothing; the bot says so
-  when you try. The closest thing is for the admin to mute the channel
-  themselves (right-click it → Notification Settings → Mute) — muting is a
-  personal client setting no bot can flip for someone else.
-- **Who may run it.** The command defaults to members with **Manage
-  Channels**, since hiding channels is a moderation power. To let each person
-  manage their own log channel, a server admin can open the command up per
-  member or per channel under **Server Settings → Integrations → the bot →
-  `/channel-access`**.
+The bot needs **Manage Permissions** (Manage Roles) on the channel. Discord
+won't let it edit an entry holding a permission it lacks, so if people have
+Manage Channels on their own channels, give the bot that server-wide too, or
+**Manage Permissions** on those channels directly.
 
-The bot itself needs **Manage Permissions** (the Manage Roles permission) on
-the channel to apply changes; it asks for it by name when it's missing.
+Admins see every channel no matter what, but can mute it for themselves.
 
 ## How `/fetch` decides what to take
 
@@ -210,7 +185,8 @@ existed show no zone and fall back to the calendar's own.
 4. **OAuth2** -> **URL Generator**: tick the `bot` and `applications.commands`
    scopes, then the `Send Messages` and `Read Message History` bot permissions.
    Add `Manage Roles` too if you want `/channel-access` to work (it edits
-   channel permission overwrites, which is what that permission gates).
+   channel permission overwrites, which is what that permission gates), and
+   `Manage Channels` if people get that on their own channels.
    Open the generated URL to add the bot to a server. Repeat for as many
    servers as you like — the bot registers its commands globally and keys
    everything off Discord user IDs, not servers.

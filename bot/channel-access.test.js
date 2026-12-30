@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
-const { accessSummary, adminNote, diffSelection, hideLine, randomRoleName, roleLine, seeLine } = createRequire(
+const { accessSummary, adminNote, diffSelection, failedLine, hideLine, overflowNote, seeLine, shorten, stillSeesLine } = createRequire(
   import.meta.url,
 )('./channel-access.js');
 
 describe('accessSummary', () => {
   it('says the channel is open when @everyone is not denied', () => {
     const text = accessSummary({ everyoneHidden: false, allowed: [], denied: [] });
-    expect(text).toContain('public** — everyone in the server can see it');
+    expect(text).toContain('@everyone can see this channel');
     expect(text).not.toContain('shared with:');
   });
 
@@ -18,9 +18,15 @@ describe('accessSummary', () => {
       allowed: ['<@1>', '<@2>'],
       denied: ['<@3>'],
     });
-    expect(text).toContain('private**');
+    expect(text).toContain('hidden from @everyone**');
     expect(text).toContain('shared with: <@1>, <@2>');
     expect(text).toContain('blocked: <@3>');
+  });
+
+  it('does not claim everyone can see it when the server hides channels by default', () => {
+    const text = accessSummary({ everyoneHidden: false, everyoneSees: false, allowed: [], denied: [] });
+    expect(text).toContain('anyone whose server role');
+    expect(text).not.toContain('@everyone can see this channel');
   });
 
   it('notes the one discord rule that applies either way', () => {
@@ -49,6 +55,17 @@ describe('diffSelection', () => {
     expect(remove).toEqual(['a', 'b']);
   });
 
+  it('leaves anything the picker never showed alone', () => {
+    const { add, remove } = diffSelection(['a', 'b', 'c'], ['b'], { ...who, shownIds: ['a', 'b'] });
+    expect(add).toEqual([]);
+    expect(remove).toEqual(['a']);
+  });
+
+  it('only mentions the picker limit once a list passes it', () => {
+    expect(overflowNote(25, 0)).toBe('');
+    expect(overflowNote(0, 26)).toContain('only fits 25');
+  });
+
   it('never adds or removes the caller or the bot, and reports them as skipped', () => {
     const { add, remove, skipped } = diffSelection([], ['caller', 'bot', 'x'], who);
     expect(add).toEqual(['x']);
@@ -58,9 +75,8 @@ describe('diffSelection', () => {
 });
 
 describe('seeLine', () => {
-  it('credits the viewer role when there is one', () => {
-    expect(seeLine(['<@1>'], [], 'log crew')).toContain('**log crew** role');
-    expect(seeLine(['<@1>'], [], null)).not.toContain('role');
+  it('words an addition plainly', () => {
+    expect(seeLine(['<@1>'], [])).toContain('shared with <@1>');
   });
 
   it('words a removal plainly', () => {
@@ -69,6 +85,25 @@ describe('seeLine', () => {
 
   it('says so when nothing changed', () => {
     expect(seeLine([], [])).toContain('no change');
+  });
+});
+
+describe('shorten', () => {
+  it('stops a long list and counts the rest', () => {
+    expect(shorten(['a', 'b'], 2)).toBe('a, b');
+    expect(shorten(['a', 'b', 'c', 'd'], 2)).toBe('a, b and 2 more');
+  });
+});
+
+describe('warnings', () => {
+  it('are silent when there is nobody to warn about', () => {
+    expect(failedLine([])).toBe('');
+    expect(stillSeesLine([])).toBe('');
+  });
+
+  it('name who and what to try', () => {
+    expect(failedLine(['<@1>'])).toMatch(/couldn't change <@1>.*Manage Permissions/s);
+    expect(stillSeesLine(['<@1>'])).toMatch(/<@1> can still see it.*block/s);
   });
 });
 
@@ -102,40 +137,5 @@ describe('adminNote', () => {
 
   it('points admins at muting, which only they can do', () => {
     expect(adminNote(['**a**'])).toContain('mute');
-  });
-});
-
-describe('randomRoleName', () => {
-  it('spans 000000000 through 999999999, always nine digits', () => {
-    expect(randomRoleName(() => 0)).toBe('000000000');
-    expect(randomRoleName(() => 0.000000042)).toBe('000000042');
-    expect(randomRoleName(() => 0.5)).toBe('500000000');
-    expect(randomRoleName(() => 0.999999999)).toBe('999999999');
-  });
-
-  it('uses Math.random by default and stays in range', () => {
-    for (let i = 0; i < 50; i++) {
-      expect(randomRoleName()).toMatch(/^\d{9}$/);
-    }
-  });
-});
-
-describe('roleLine', () => {
-  it('explains an auto-created role and how to rename it', () => {
-    const text = roleLine('auto', '407138256');
-    expect(text).toContain('**407138256**');
-    expect(text).toContain('random name');
-    expect(text).toContain('role-name');
-  });
-
-  it('shows a rename as old → new, or says the name already matches', () => {
-    expect(roleLine('renamed', 'new crew', 'old crew')).toContain('**old crew** → **new crew**');
-    expect(roleLine('renamed', 'log crew', 'log crew')).toContain('already called **log crew**');
-  });
-
-  it('asks for a hand when several roles could be the viewer role', () => {
-    const text = roleLine('ambiguous', 'log crew', '**a**, **b**');
-    expect(text).toContain('**a**, **b**');
-    expect(text).toContain("can't tell which");
   });
 });
